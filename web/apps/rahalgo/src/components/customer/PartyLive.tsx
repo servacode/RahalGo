@@ -6,15 +6,16 @@
  * ══════════════════════════════════════════════════════════════════════
  *
  * (قرارُ المالك ٢٠٢٦-١١-٢٨؛ الحالةُ في `lib/customer/party.tsx`.) **البطاقةُ لا تُظهر إلّا**: العنوانَ
- * (رقمَ المرسل أو اسمَ المتجر) وحالةَ الطلب وسطرَ الكابتن **وكودَ الاستلام إن وُجد** — لا مالَ ولا غيرُه.
+ * (رقمَ المرسل أو اسمَ المتجر) وحالةَ الطلب وسطرَ الكابتن **وكودَ الاستلام إن وُجد** — ولا مال، إلّا خيارَ
+ * «ادفع الأجرة من محفظتي» حين يكون هو دافعَها ورصيدُه يكفي (قرارُ المالك ٢٠٢٦-١١-٢٨).
  * **والكابتنُ بالتسمية الثابتةِ لا باسمه**: المحرّكُ لا يبعث اسماً.
  */
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { getMessages, defaultLocale, withPlatform } from "@rahalgo/i18n";
+import { getMessages, defaultLocale, withPlatform, fmtMoney } from "@rahalgo/i18n";
 import { Alert, Button, IconLocation, usePlatform } from "@rahalgo/ui";
-import { usePartyOrders, type PartyView } from "@/lib/customer/party";
+import { canPayFee, usePartyOrders, type PartyView } from "@/lib/customer/party";
 import { statusLabel } from "@/lib/customer/texts";
 
 const m = getMessages(defaultLocale);
@@ -41,6 +42,7 @@ function Details({ o }: { o: PartyView }) {
       <li>{P.status.replace("{status}", statusLabel(o.status))}</li>
       {o.captain_assigned && <li>{withPlatform(P.captain, name)}</li>}
       {o.code ? <li className="font-bold text-ink">{P.code.replace("{code}", o.code)}</li> : null}
+      {o.fee_paid ? <li className="font-bold text-success">{P.feePaid.replace("{fee}", fmtMoney(o.fee ?? 0))}</li> : null}
     </ul>
   );
 }
@@ -51,13 +53,14 @@ export function PartyAsk() {
   const title = useTitle();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [payFee, setPayFee] = useState(false);
   const o = party.shownId ? (party.orders ?? []).find((x) => x.order_id === party.shownId) : undefined;
   if (!o || o.answer !== "" || typeof document === "undefined") return null;
 
   const send = async (a: "yes" | "no") => {
     setBusy(true);
     setErr("");
-    const e = await party.answer(o.order_id, a);
+    const e = await party.answer(o.order_id, a, a === "yes" && canPayFee(o) && payFee);
     setErr(e);
     setBusy(false);
   };
@@ -69,6 +72,21 @@ export function PartyAsk() {
           {title(o)}
         </h2>
         <Details o={o} />
+        {canPayFee(o) && (
+          <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 size-4 shrink-0"
+              checked={payFee}
+              disabled={busy}
+              onChange={(e) => setPayFee(e.target.checked)}
+            />
+            <span>
+              <span className="font-bold">{P.payFee.replace("{balance}", fmtMoney(o.wallet_balance ?? 0))}</span>
+              <span className="block text-xs text-ink-muted">{P.payFeeNote.replace("{fee}", fmtMoney(o.fee ?? 0))}</span>
+            </span>
+          </label>
+        )}
         {err && <Alert>{err}</Alert>}
         <div className="mt-4 flex flex-col gap-2">
           <button

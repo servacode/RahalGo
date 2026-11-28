@@ -457,6 +457,13 @@ class CustomerApi(private val api: ApiClient) {
             LiveInput(lat, lng, accuracyM),
         ).maxAccuracyM
 
+    /**
+     * **«ادفع الأجرة من محفظتي»** (قرارُ المالك ٢٠٢٦-١١-٢٨) — الأجرةُ كلُّها أو لا شيء، ومرّةً واحدة:
+     * إعادةُ الإرسال تردّ البطاقةَ «مدفوعة» بلا خصمٍ ثانٍ.
+     */
+    suspend fun partyPayFee(orderId: String): PartyView =
+        api.call("/api/v1/my/party-orders/$orderId/pay-fee", HttpMethod.Post, null)
+
     /** **«إيقاف»** — تُمحى نقطتُه. */
     suspend fun stopParty(orderId: String) {
         api.call<Ack>("/api/v1/my/party-orders/$orderId/live-location", HttpMethod.Delete, null)
@@ -874,7 +881,7 @@ data class LiveAck(
     @SerialName("max_accuracy_m") val maxAccuracyM: Int? = null,
 )
 
-/** **بطاقةُ الطرف الآخر** — كما يردّها المحرّك (`party_live.go`): لا أسماءَ كباتن ولا مبالغ. */
+/** **بطاقةُ الطرف الآخر** — كما يردّها المحرّك (`party_live.go`): لا أسماءَ كباتن، ولا مبالغ إلّا الأجرةَ ورصيدَه حين يدفعها هو. */
 @Serializable
 data class PartyView(
     @SerialName("order_id") val orderId: String = "",
@@ -891,6 +898,14 @@ data class PartyView(
     val answer: String = "",
     val shared: Boolean = false,
     val open: Boolean = false,
+    /** **هو دافعُ الأجرة نقداً حيث يقف** ويقدر يدفعها من محفظته (قرارُ المالك ٢٠٢٦-١١-٢٨). */
+    @SerialName("fee_payable") val feePayable: Boolean = false,
+    /** **الأجرةُ وحدَها** — لا بضاعة. */
+    val fee: Long = 0,
+    /** **دفعها من محفظته.** */
+    @SerialName("fee_paid") val feePaid: Boolean = false,
+    /** **رصيدُه المتاح** — مع الخيار وحدَه. */
+    @SerialName("wallet_balance") val walletBalance: Long = 0,
 )
 
 @Serializable

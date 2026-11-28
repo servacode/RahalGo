@@ -273,17 +273,17 @@ func (s *Service) settleMerchantDelivery(ctx context.Context, q wallet.Querier,
 		return s.returnWhatsAppCommission(ctx, q, in.orderID, in.actorID)
 
 	case refundOnEnter(in.to) && in.from != StDelivered:
-		var merchantID, ownerID, payer, fault, reason, origin string
+		var merchantID, ownerID, payer, fault, reason, origin, partyPaidBy string
 		var fee int64
 		// **ضمٌّ يساريّ** — طلبُ الواتساب بلا متجرٍ مربوط (قرارُ المالك ٢٠٢٦-١١-٠٥)، **وضمٌّ صلبٌ
 		// يردّ «لا صفوف» فيسقط إلغاؤه كلُّه.**
 		if err := q.QueryRow(ctx, `
 			SELECT COALESCE(o.merchant_id::text, ''), COALESCE(m.owner_user_id::text, ''),
 			       COALESCE(o.fee_payer, ''), COALESCE(o.fault, ''), COALESCE(o.fail_reason, ''),
-			       o.delivery_fee, o.origin
+			       o.delivery_fee, o.origin, COALESCE(o.party_fee_paid_by::text, '')
 			  FROM orders o LEFT JOIN merchants m ON m.id = o.merchant_id
 			 WHERE o.id = $1`, in.orderID).
-			Scan(&merchantID, &ownerID, &payer, &fault, &reason, &fee, &origin); err != nil {
+			Scan(&merchantID, &ownerID, &payer, &fault, &reason, &fee, &origin, &partyPaidBy); err != nil {
 			return err
 		}
 		collected, err := merchantDeliveryCollected(ctx, q, in.orderID)
@@ -291,6 +291,27 @@ func (s *Service) settleMerchantDelivery(ctx context.Context, q wallet.Querier,
 			return err
 		}
 		afterPickup := in.to == StFailed && in.driverID != nil && pastPickup[in.from]
+
+		// ══════════════════════════════════════════════════════════════
+		// **الطرفُ الآخر دفع الأجرةَ من محفظته** (`party_fee.go`، قرارُ المالك ٢٠٢٦-١١-٢٨)
+		// ══════════════════════════════════════════════════════════════
+		//
+		// **مالُه يرجع له هو — لا للمتجر** (`wallet_paid` كلُّه مالُه: دافعُه ليس المتجر). **إلّا ذنبَه بعد
+		// الاستلام**: يبقى كما يبقى نقدُ المستلِم المقبوضُ عند الاستلام (`merchantBearsFailedDelivery` يقرأ
+		// المدفوعَ فلا يُحمَّل المتجرُ ما دفعه المستلِم). **وبعد الردّ يُقرأ صفراً** فلا يُردّ ثانيةً للمتجر.
+		if partyPaidBy != "" && in.walletPaid > 0 && !(afterPickup && fault == FaultCustomer) {
+			if err := s.refundPartyFee(ctx, q, in.orderID, partyPaidBy, in.walletPaid, in.actorID, out); err != nil {
+				return err
+			}
+			in.walletPaid = 0
+			// **وذنبُ المتجر بعد الاستلام يحمّله الأجرةَ كاملةً** (`merchantBearsFailedDelivery` ← `debitMerchantWallet`
+			// يزيد العمود) — فيُصفَّر العمودُ أوّلاً ليبقى ما دفعه المتجرُ وحدَه.
+			if afterPickup && fault == FaultMerchant {
+				if _, err := q.Exec(ctx, `UPDATE orders SET wallet_paid = 0 WHERE id = $1`, in.orderID); err != nil {
+					return err
+				}
+			}
+		}
 
 		// **وطلبُ الواتساب لا متجرَ يُردّ له ولا يُحمَّل** — فرعُه وحدَه (`settleWhatsAppEnded`).
 		if origin == OriginWhatsApp {

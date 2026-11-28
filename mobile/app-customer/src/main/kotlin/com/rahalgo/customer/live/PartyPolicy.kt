@@ -42,6 +42,13 @@ object PartyPolicy {
         }
     }
 
+    /**
+     * **أيُعرض «ادفع الأجرة من محفظتي»؟** (قرارُ المالك ٢٠٢٦-١١-٢٨) — هو دافعُها، ورصيدُه يكفيها كلَّها.
+     * **ولا دفعَ جزئيّ**: رصيدٌ ناقصٌ لا خيار.
+     */
+    fun canPayFee(view: PartyView): Boolean =
+        view.open && view.feePayable && !view.feePaid && view.fee > 0 && view.walletBalance >= view.fee
+
     /** **أتقف الخدمةُ على هذا الرمز؟** — الطلبُ انتهى أو ليس لي أو سُحبت الموافقة. */
     fun shouldStop(code: String?): Boolean =
         code == "live_location_inactive" || code == "not_found" || code == "party_not_consented"

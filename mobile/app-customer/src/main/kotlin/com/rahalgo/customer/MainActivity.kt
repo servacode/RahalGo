@@ -1377,8 +1377,10 @@ private fun SignedIn(
                         com.rahalgo.customer.live.PartyDialog(
                             view = v,
                             busy = com.rahalgo.customer.live.Party.busy,
-                            onYes = {
-                                com.rahalgo.customer.live.Party.answer(liveCtx, scope, v, yes = true, onYes = beginParty)
+                            onYes = { payFee ->
+                                com.rahalgo.customer.live.Party.answer(
+                                    liveCtx, scope, v, yes = true, onYes = beginParty, payFee = payFee,
+                                )
                             },
                             onNo = {
                                 com.rahalgo.customer.live.Party.answer(liveCtx, scope, v, yes = false, onYes = {})

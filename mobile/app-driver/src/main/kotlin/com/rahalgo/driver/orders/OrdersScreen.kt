@@ -641,6 +641,7 @@ private fun OrderCard(
                     custom -> stringResource(R.string.card_custom_pay)
                     order.kind == "merchant_delivery" -> when (order.feePayer) {
                         "recipient" -> stringResource(R.string.card_pay_recipient)
+                        "recipient_wallet" -> stringResource(R.string.card_pay_recipient_wallet)
                         "merchant_cash" -> stringResource(R.string.card_pay_store)
                         else -> stringResource(R.string.card_pay_store_wallet)
                     }

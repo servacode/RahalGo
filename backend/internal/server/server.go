@@ -876,6 +876,7 @@ func (s *Server) Router() http.Handler {
 			r.Post("/my/party-orders/{id}/answer", s.handlePartyAnswer)
 			r.Post("/my/party-orders/{id}/live-location", s.handlePartyLiveLocation)
 			r.Delete("/my/party-orders/{id}/live-location", s.handleStopPartyLiveLocation)
+			r.Post("/my/party-orders/{id}/pay-fee", s.handlePartyPayFee)
 			// **أثرُ كود الخصم قبل الطلب** — والقواعدُ نفسُها لا نسخةٌ منها.
 			r.Post("/promo/preview", s.handlePromoPreview)
 			r.Post("/orders/{id}/rating", s.handleRateOrder)

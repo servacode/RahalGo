@@ -376,6 +376,9 @@ private val CODES: Map<String, Int> = mapOf(
     "location_request_invalid" to R.string.err_location_request_invalid,
     // **الطرفُ الآخر ما وافق بعد** (قرارُ المالك ٢٠٢٦-١١-٢٨).
     "party_not_consented" to R.string.err_party_not_consented,
+    "party_fee_not_payable" to R.string.err_party_fee_not_payable,
+    "party_fee_already_paid" to R.string.err_party_fee_already_paid,
+    "party_fee_insufficient" to R.string.err_party_fee_insufficient,
     "custom_photos_invalid" to R.string.err_custom_photos_invalid,
     "live_request_stage" to R.string.err_live_request_stage,
     "too_many_attempts" to R.string.err_rate_limited,

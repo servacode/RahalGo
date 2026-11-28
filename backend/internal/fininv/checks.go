@@ -456,8 +456,10 @@ var All = []Check{
 			FROM wallet_transactions t
 			LEFT JOIN orders o ON o.id::text = t.ref
 			WHERE t.kind = 'refund' AND t.ref <> ''
-			GROUP BY t.ref, o.kind, o.status, o.cash_due
-			HAVING CASE WHEN o.kind = 'standard' THEN
+			GROUP BY t.ref, o.kind, o.status, o.cash_due, o.party_fee_paid_by
+			-- **والتوصيلةُ التي دفع مستلمُها أجرتَها من محفظته بالمقدار كذلك** (orders/party_fee.go):
+			-- تعديلُ المكتب يردّ نقصاً ثمّ الإلغاءُ يردّ الباقي — سطران حقٌّ لا خطأ.
+			HAVING CASE WHEN o.kind = 'standard' OR o.party_fee_paid_by IS NOT NULL THEN
 			         sum(t.amount) > COALESCE((SELECT -sum(p.amount) FROM wallet_transactions p
 			                                   WHERE p.ref = t.ref AND p.kind = 'order_payment'), 0)
 			                       + CASE WHEN o.status = 'refunded' THEN o.cash_due ELSE 0 END
@@ -775,6 +777,10 @@ var All = []Check{
 			JOIN wallet_transactions t ON t.ref = o.id::text
 			WHERE o.origin = 'whatsapp'
 			  AND t.kind NOT IN ('driver_earning', 'platform_profit', 'compensation', 'platform_expense')
+			  -- **والمستلِمُ دفع الأجرةَ من محفظته** (قرارُ المالك ٢٠٢٦-١١-٢٨، orders/party_fee.go) — خصمُه
+			  -- وردُّه باسمه هو (party_fee_paid_by)، لا ثمنُ بضاعة.
+			  AND NOT (o.party_fee_paid_by IS NOT NULL AND t.user_id = o.party_fee_paid_by
+			           AND ((t.kind = 'order_payment' AND t.amount < 0) OR (t.kind = 'refund' AND t.amount > 0)))
 			  AND NOT (o.pickup_merchant_id IS NOT NULL
 			           AND ((t.kind = 'order_payment' AND t.amount < 0)
 			             OR (t.kind = 'refund' AND t.amount > 0 AND o.status = 'refunded')
@@ -796,7 +802,8 @@ var All = []Check{
 			                   WHERE e.ref = o.id::text AND e.kind = 'order_collection'), 0) - o.cash_due
 			      WHEN o.status = 'delivered' THEN
 			        COALESCE((SELECT -sum(t.amount) FROM wallet_transactions t
-			                   WHERE t.ref = o.id::text AND t.kind = 'order_payment'), 0)
+			                   WHERE t.ref = o.id::text AND t.kind = 'order_payment'
+			                     AND t.user_id IS DISTINCT FROM o.party_fee_paid_by), 0)
 			      + COALESCE((SELECT sum(f.amount) FROM financial_obligations f
 			                   WHERE f.order_id = o.id AND f.cause = 'whatsapp_order_commission'), 0)
 			      ELSE 0 END`,

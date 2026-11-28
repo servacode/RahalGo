@@ -684,6 +684,7 @@
     <string name="card_pay_recipient">من المستلم</string>
     <string name="card_pay_store">من المتجر</string>
     <string name="card_pay_store_wallet">محفظة المتجر</string>
+    <string name="card_pay_recipient_wallet">محفظة المستلم — مدفوعة</string>
     <string name="card_amanah_pay">استلام وتسليم — بلا شراء</string>
     <string name="total_collect_customer">اقبض من الزبون</string>
     <string name="total_collect_recipient">اقبض من المستلم</string>

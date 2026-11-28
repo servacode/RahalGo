@@ -18,6 +18,7 @@ package server
 //	POST   /api/v1/my/party-orders/{id}/answer         {answer: yes|no}
 //	POST   /api/v1/my/party-orders/{id}/live-location  {lat, lng, accuracy_m}
 //	DELETE /api/v1/my/party-orders/{id}/live-location  «إيقاف»
+//	POST   /api/v1/my/party-orders/{id}/pay-fee        «ادفع الأجرة من محفظتي» (`orders/party_fee.go`)
 //
 // # من هو الطرف
 //
@@ -27,7 +28,8 @@ package server
 // # وما تعرضه البطاقة — لا غير (`qa.PartyViewPrivacy`)
 //
 // رقمُ المرسل (بالأمانة — قرارُ المالك) أو اسمُ المتجر، وحالُ الطلب، **و«كابتن رحّال غو» بلا اسمه**
-// (`captain_assigned`)، وكودُ التسليم إذا هو اللي بيعطيه للكابتن. **ولا مبالغ أبداً.**
+// (`captain_assigned`)، وكودُ التسليم إذا هو اللي بيعطيه للكابتن. **ولا مبالغ** — إلّا الأجرةَ
+// ورصيدَه هو حين يكون هو دافعَها (`fee_payable` — «ادفع الأجرة من محفظتي»، قرارُ المالك ٢٠٢٦-١١-٢٨).
 //
 // # الإشعارُ مرّة والتذكيرُ مرّة
 //
@@ -102,6 +104,18 @@ type partyOrderRow struct {
 	senderPhone, storeName, code               string
 	captain, received, open                    bool
 	number                                     int64
+	// ── «ادفع الأجرة من محفظتي» (`orders/party_fee.go`) ──
+	orderKind, feePayer, mode, merchantID, feePaidBy string
+	fee, cashDue, walletPaid, balance                int64
+	pickedUp, collected                              bool
+	uid                                              string
+}
+
+// feePayable **يقدر يدفع الأجرةَ من محفظته الآن؟** — هو دافعُها، ودورُه قائم، وما انقبضت ولا انخصمت.
+func (p partyOrderRow) feePayable() bool {
+	return p.open && p.feePaidBy == "" && p.walletPaid == 0 && !p.collected && p.cashDue > 0 &&
+		!(p.role != orders.PartyDropoff && p.pickedUp) &&
+		orders.PartyPaysFee(p.orderKind, p.feePayer, p.mode, p.role, p.merchantID)
 }
 
 // partyView **بطاقةُ الطرف** — كلُّ ما يخرج له، ولا غيره (`qa.PartyViewPrivacy`).
@@ -126,6 +140,15 @@ type partyView struct {
 	Shared bool `json:"shared"`
 	// Open **دورُه قائم** — والمشاركةُ تقف حين يصير `false`.
 	Open bool `json:"open"`
+	// FeePayable **«ادفع الأجرة من محفظتي»** (قرارُ المالك ٢٠٢٦-١١-٢٨) — هو اللي بيدفع الأجرة نقداً حيث يقف،
+	// وما انقبضت ولا انخصمت. **والشاشةُ تعرض الخيارَ إن كفى رصيدُه `Fee`** (والخادمُ يرفض غيرَه).
+	FeePayable bool `json:"fee_payable"`
+	// Fee **الأجرةُ وحدَها** — ما يُخصم إن اختار (أو ما خُصم إن دفع). صفرٌ لغيره.
+	Fee int64 `json:"fee"`
+	// FeePaid **دفعها هو من محفظته.**
+	FeePaid bool `json:"fee_paid"`
+	// WalletBalance **رصيدُه المتاح** — مع الخيار وحدَه.
+	WalletBalance int64 `json:"wallet_balance"`
 }
 
 func (p partyOrderRow) view() partyView {
@@ -142,6 +165,12 @@ func (p partyOrderRow) view() partyView {
 	if p.role == orders.PartyDropoff && p.open {
 		v.Code = p.code
 	}
+	switch {
+	case p.uid != "" && p.feePaidBy == p.uid:
+		v.FeePaid, v.Fee = true, p.walletPaid
+	case p.feePayable():
+		v.FeePayable, v.Fee, v.WalletBalance = true, min(p.cashDue, p.fee), p.balance
+	}
 	return v
 }
 
@@ -151,7 +180,11 @@ const partyQuery = `
 	       l.id::text, o.id::text, r.role, COALESCE(l.party_answer, ''), o.status,
 	       ` + partySenderPhoneSQL + `, COALESCE(m.name, ''), COALESCE(o.delivery_code, ''),
 	       ` + partyKindSQL + `, o.driver_id IS NOT NULL, l.received_at IS NOT NULL,
-	       ` + partyOpenSQL + `, o.number
+	       ` + partyOpenSQL + `, o.number,
+	       o.kind, COALESCE(o.fee_payer, ''), COALESCE(o.delivery_mode, ''), COALESCE(o.merchant_id::text, ''),
+	       COALESCE(o.party_fee_paid_by::text, ''), o.delivery_fee, o.cash_due, o.wallet_paid,
+	       o.picked_up_at IS NOT NULL,
+	       EXISTS (SELECT 1 FROM driver_cash_entries e WHERE e.ref = o.id::text AND e.kind = 'order_collection')
 	  FROM recipient_location_requests l
 	  JOIN orders o ON o.id = l.order_id
 	  LEFT JOIN users cu ON cu.id = o.customer_id
@@ -182,13 +215,29 @@ func (s *Server) partyFind(ctx context.Context, uid, orderID string) ([]partyOrd
 		var p partyOrderRow
 		if err := rows.Scan(&p.reqID, &p.orderID, &p.role, &p.answer, &p.status,
 			&p.senderPhone, &p.storeName, &p.code, &p.kind, &p.captain, &p.received,
-			&p.open, &p.number); err != nil {
+			&p.open, &p.number, &p.orderKind, &p.feePayer, &p.mode, &p.merchantID, &p.feePaidBy,
+			&p.fee, &p.cashDue, &p.walletPaid, &p.pickedUp, &p.collected); err != nil {
 			return nil, err
 		}
 		p.senderPhone = partyLocalPhone(p.senderPhone)
+		p.uid = uid
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	// **ورصيدُه مع خيار «ادفع الأجرة من محفظتي» وحدَه** — المتاحُ (الرصيدُ − المحجوز) كما يُخصم.
+	for i := range out {
+		if out[i].feePayable() {
+			l, err := s.wallet.LayersOf(ctx, uid)
+			if err != nil {
+				return nil, err
+			}
+			out[i].balance = l.Available
+		}
+	}
+	return out, nil
 }
 
 // partyOne **طلبٌ وحدَه** — وطلبُ غيري أو معرّفٌ مجهول ٤٠٤.
@@ -415,6 +464,31 @@ func (s *Server) partySaveDropoffLive(ctx context.Context, orderID, uid string, 
 	s.notifyCustomerLive(driverID, orderID)
 	s.publishCustomerLiveToOps(orderID, &lat, &lng, acc)
 	return nil
+}
+
+// handlePartyPayFee — `POST /my/party-orders/{id}/pay-fee` — «ادفع الأجرة من محفظتي» (قرارُ المالك ٢٠٢٦-١١-٢٨).
+//
+// **الأجرةُ كلُّها من محفظته أو لا شيء** (`orders.PayFeeFromPartyWallet`)، ومرّةً واحدة: إعادةُ الضغط تردّ
+// البطاقةَ نفسَها «مدفوعة» بلا خصمٍ ثانٍ. **وطلبُ غيره ٤٠٤** كسائر أبواب البطاقة.
+func (s *Server) handlePartyPayFee(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid := userIDFrom(r)
+	p, err := s.partyOne(ctx, uid, chi.URLParam(r, "id"))
+	if err != nil {
+		s.respondErr(w, err)
+		return
+	}
+	if _, err := s.orders.PayFeeFromPartyWallet(ctx, p.orderID, uid, p.role); err != nil {
+		s.respondErr(w, err)
+		return
+	}
+	s.touch("orders", "ops")
+	s.touchUser(uid, "party_orders")
+	if p, err = s.partyOne(ctx, uid, p.orderID); err != nil {
+		s.respondErr(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, p.view())
 }
 
 // handleStopPartyLiveLocation — `DELETE /my/party-orders/{id}/live-location` — «إيقاف».

@@ -113,7 +113,9 @@ type feeOrderRow struct {
 	subtotal, deliveryFee, discount, total, walletPaid     int64
 	cashDue, waived, sourcesFee, driverFee                 int64
 	sharePct, shareFixed                                   int64
-	driverID                                               *string
+	// partyPaidBy **الطرفُ الآخر دفع الأجرةَ من محفظته** (`party_fee.go`) — فراغٌ: لا.
+	partyPaidBy string
+	driverID    *string
 }
 
 // EditDeliveryFee **يعدّل أجرةَ التوصيل أو يعاينها** — ذرّيّاً، لكلّ أنواع الطلب.
@@ -151,12 +153,13 @@ func (s *Service) EditDeliveryFee(ctx context.Context, actorID, orderID string, 
 		       COALESCE(promo_code, ''), wallet_scope, COALESCE(fee_payer, ''), delivery_mode, origin,
 		       number, subtotal, delivery_fee, discount, total, wallet_paid, cash_due,
 		       promo_delivery_waived, sources_fee, driver_fee,
-		       snap_platform_delivery_percent, snap_platform_delivery_fixed, driver_id::text
+		       snap_platform_delivery_percent, snap_platform_delivery_fixed, driver_id::text,
+		       COALESCE(party_fee_paid_by::text, '')
 		  FROM orders WHERE id = $1 FOR UPDATE`, orderID).
 		Scan(&o.kind, &o.status, &o.customerID, &o.merchantID, &o.promoCode, &o.scope, &o.payer,
 			&o.mode, &o.origin, &o.number, &o.subtotal, &o.deliveryFee, &o.discount, &o.total,
 			&o.walletPaid, &o.cashDue, &o.waived, &o.sourcesFee, &o.driverFee,
-			&o.sharePct, &o.shareFixed, &o.driverID)
+			&o.sharePct, &o.shareFixed, &o.driverID, &o.partyPaidBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, res, httpx.ErrNotFound
 	}
@@ -409,6 +412,19 @@ func (s *Service) feeEditMerchantDeliveryTx(ctx context.Context, tx pgx.Tx, acto
 			return "", ErrFeeEditCashCollected
 		}
 		cashDue = charge
+		// **والطرفُ الآخر دفعها من محفظته** (`party_fee.go`، قرارُ المالك ٢٠٢٦-١١-٢٨): نقصٌ يُردّ لمحفظته هو،
+		// **وزيادةٌ يقبضها الكابتنُ نقداً** كباقي «المحفظة ما كفّت» — ولا خصمَ ثانٍ بلا موافقته.
+		if o.partyPaidBy != "" && walletPaid > 0 {
+			if charge < walletPaid {
+				diff := walletPaid - charge
+				if _, err := s.wallet.ApplyTx(ctx, tx, o.partyPaidBy, diff, "refund", orderID, note, &actorID); err != nil {
+					return "", err
+				}
+				res.Refunded = diff
+				walletPaid = charge
+			}
+			cashDue = charge - walletPaid
+		}
 	default:
 		return "", ErrOrderEditKind
 	}
@@ -475,6 +491,24 @@ func (s *Service) feeEditTrailTx(ctx context.Context, q dbtx.Querier, actorID, o
 			Title: t.feeEdited, Body: body,
 			Entity: "order", EntityID: orderID, Href: "/portal",
 			Apps: []string{notifications.AppMerchant},
+		}); err != nil {
+			return err
+		}
+	}
+	// **والطرفُ الآخر الذي دفع الأجرةَ من محفظته** (`party_fee.go`) — يعرف ما رجع وما بقي عليه نقداً.
+	if o.kind == KindMerchantDelivery && o.partyPaidBy != "" && o.walletPaid > 0 {
+		body := fmt.Sprintf("طلب #%d: %s — السبب: %s", o.number, change, res.Reason)
+		if res.Refunded > 0 {
+			body += fmt.Sprintf("، ورجع %s ل.س إلى محفظتك", groupDigits(res.Refunded))
+		}
+		if res.CashDue > 0 {
+			body += fmt.Sprintf(". الباقي %s ل.س بتدفعه للكابتن نقداً", groupDigits(res.CashDue))
+		}
+		if err := notifications.NotifyUserTx(ctx, q, notifications.Input{
+			UserID: o.partyPaidBy, Kind: notifications.KindOrder,
+			Title: t.feeEdited, Body: body,
+			Entity: "party_order", EntityID: orderID, Href: "/shop?party=" + orderID,
+			Apps: []string{notifications.AppCustomer},
 		}); err != nil {
 			return err
 		}

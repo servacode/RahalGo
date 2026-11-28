@@ -67,4 +67,15 @@ class PartyPolicyTest {
         assertFalse(PartyPolicy.isAmanah("delivery"))
         assertFalse(PartyPolicy.isAmanah("order"))
     }
+    @Test
+    fun `pay fee from wallet offered only to the payer with enough balance`() {
+        val base = PartyView(orderId = "f", open = true, feePayable = true, fee = 500, walletBalance = 500)
+        assertTrue(PartyPolicy.canPayFee(base))
+        // **ولا دفعَ جزئيّ** — رصيدٌ ناقصٌ لا خيار.
+        assertFalse(PartyPolicy.canPayFee(base.copy(walletBalance = 499)))
+        assertFalse(PartyPolicy.canPayFee(base.copy(feePayable = false)))
+        assertFalse(PartyPolicy.canPayFee(base.copy(feePaid = true)))
+        assertFalse(PartyPolicy.canPayFee(base.copy(open = false)))
+        assertFalse(PartyPolicy.canPayFee(base.copy(fee = 0, walletBalance = 0)))
+    }
 }

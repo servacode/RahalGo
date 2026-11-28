@@ -580,7 +580,8 @@ type driverOrder struct {
 	// CustomerNote **«ملاحظات للسائق» اللي كتبها الزبون** بالعاديّ والخاصّ (قرارُ المالك ٢٠٢٦-١١-٢٠) —
 	// كانت تُكتب ولا تصل الكابتن. **بلا رقم تواصل** كنصّ الطلب، وفارغةٌ في «لدي توصيلة» (هناك `DriverNote`).
 	CustomerNote string `json:"customer_note"`
-	// FeePayer **من يدفع الأجرة** — و`merchant_cash` يقبضها من المتجر عند الاستلام.
+	// FeePayer **من يدفع الأجرة** — و`merchant_cash` يقبضها من المتجر عند الاستلام، و`recipient_wallet` دفعها
+	// المستلِمُ (الطرفُ الآخر) من محفظته فلا يقبض شيئاً (قرارُ المالك ٢٠٢٦-١١-٢٨).
 	FeePayer string `json:"fee_payer"`
 	// DoorInstruction **أمرُ الإدارة عند باب الزبون** — `deliver_now` أو فارغ
 	// (مساءَ ٢٠٢٦-١٠-٠٢). **يُقرأ هنا ولو ضاع الإشعار**: «الإدارة: سلّم الآن».
@@ -755,7 +756,11 @@ const driverOrderSelect = `
 	           ELSE COALESCE(NULLIF(m.address_text, ''), o.pickup_address, '')
 	       END,
 	       -- **وحقولُ «لدي توصيلة»** — فارغةٌ لغيرها، و«معروفة» صحيحٌ لغيرها.
-	       o.dropoff_known, COALESCE(o.parcel_note, ''), COALESCE(o.fee_payer, ''),
+	       -- **والأجرةُ دفعها الطرفُ الآخر من محفظته كلَّها** (orders/party_fee.go) ⇒ recipient_wallet:
+	       -- لا يقبض شيئاً (والتطبيقُ القديمُ يقرؤه «تم الدفع من المحفظة — لا تقبض شيئاً»).
+	       o.dropoff_known, COALESCE(o.parcel_note, ''),
+	       CASE WHEN o.party_fee_paid_by IS NOT NULL AND o.wallet_paid > 0 AND o.cash_due = 0
+	            THEN 'recipient_wallet' ELSE COALESCE(o.fee_payer, '') END,
 	       COALESCE(o.notes, ''),
 	       -- **وأمرُ الإدارة عند الباب** — مساءَ ٢٠٢٦-١٠-٠٢.
 	       o.door_instruction, o.door_instruction_note,

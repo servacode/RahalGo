@@ -4,14 +4,20 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import com.rahalgo.customer.R
 import com.rahalgo.customer.orders.statusText
@@ -99,12 +105,25 @@ object Party {
         view: PartyView,
         yes: Boolean,
         onYes: (PartyView) -> Unit,
+        payFee: Boolean = false,
     ) {
         if (busy) return
         busy = true
         scope.launch {
             try {
-                val updated = CustomerApi(AppCore.get().api).partyAnswer(view.orderId, if (yes) "yes" else "no")
+                val api = CustomerApi(AppCore.get().api)
+                var updated = api.partyAnswer(view.orderId, if (yes) "yes" else "no")
+                // **«ادفع الأجرة من محفظتي» مع «نعم»** (قرارُ المالك ٢٠٢٦-١١-٢٨) — وفشلُه لا يُلغي «نعم».
+                if (yes && payFee) {
+                    try {
+                        updated = api.partyPayFee(view.orderId)
+                        com.rahalgo.ui.Flash.ok(context.getString(R.string.party_fee_paid, com.rahalgo.ui.money(updated.fee)))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        com.rahalgo.ui.Flash.fail(com.rahalgo.ui.apiError(context, e))
+                    }
+                }
                 orders = orders.map { if (it.orderId == view.orderId) updated else it }
                 promptId = null
                 // **و«نعم» تمحو «أوقفتُها» القديمة** — من غيّر رأيه وأعاد الموافقة أراد المشاركة.
@@ -153,16 +172,20 @@ private fun partyQuestion(v: PartyView): String = when {
 }
 
 /**
- * **بطاقةُ «هل تريد استقبال…؟»** — العنوانُ والحالُ و«كابتن رحّال غو» (بلا اسم) والكودُ إن وُجد. **لا مبالغ.**
+ * **بطاقةُ «هل تريد استقبال…؟»** — العنوانُ والحالُ و«كابتن رحّال غو» (بلا اسم) والكودُ إن وُجد. **ولا مبالغ** إلّا
+ * خيارَ «ادفع الأجرة من محفظتي» حين يكون هو دافعَها ورصيدُه يكفي (قرارُ المالك ٢٠٢٦-١١-٢٨).
  */
 @Composable
 fun PartyDialog(
     view: PartyView,
     busy: Boolean,
-    onYes: () -> Unit,
+    onYes: (payFee: Boolean) -> Unit,
     onNo: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // **«ادفع الأجرة من محفظتي»** — مربّعٌ جنب «نعم»، لا يُختار تلقائيّاً.
+    val canPay = PartyPolicy.canPayFee(view)
+    var payFee by rememberSaveable(view.orderId) { mutableStateOf(false) }
     com.rahalgo.ui.RahalDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -190,6 +213,25 @@ fun PartyDialog(
                         fontWeight = FontWeight.Bold,
                     )
                 }
+                if (canPay) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                            .toggleable(value = payFee, enabled = !busy, role = Role.Checkbox) { payFee = it },
+                    ) {
+                        Checkbox(checked = payFee, onCheckedChange = null, enabled = !busy)
+                        Text(
+                            text = stringResource(R.string.party_pay_fee, com.rahalgo.ui.money(view.walletBalance)),
+                            color = Rahal.colors.ink,
+                            style = Rahal.type.body,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.party_pay_fee_note, com.rahalgo.ui.money(view.fee)),
+                        color = Rahal.colors.inkMuted,
+                        style = Rahal.type.body,
+                    )
+                }
             }
         },
         confirmButton = {
@@ -197,7 +239,7 @@ fun PartyDialog(
                 verticalArrangement = Arrangement.spacedBy(Rahal.space.sm),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                RahalButton(onClick = onYes, enabled = !busy, tone = Tone.Success, modifier = Modifier.fillMaxWidth()) {
+                RahalButton(onClick = { onYes(canPay && payFee) }, enabled = !busy, tone = Tone.Success, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.party_yes), fontWeight = FontWeight.Bold)
                 }
                 RahalButton(onClick = onNo, enabled = !busy, tone = Tone.Danger, modifier = Modifier.fillMaxWidth()) {

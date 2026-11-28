@@ -383,6 +383,9 @@
     <string name="party_q_order">لديك طلب من رحّال غو — هل تريد استقباله؟</string>
     <string name="party_yes">نعم</string>
     <string name="party_no">لا</string>
+    <string name="party_pay_fee">ادفع الأجرة من محفظتي (الرصيد: %1$s)</string>
+    <string name="party_pay_fee_note">أجرة التوصيل %1$s — بتنخصم من محفظتك وما بتدفع شي للكابتن</string>
+    <string name="party_fee_paid">دفعت أجرة التوصيل %1$s من محفظتك — ما تدفع شي للكابتن</string>
     <string name="party_status">حالة الطلب: %1$s</string>
     <string name="party_captain">كابتن رحّال غو</string>
     <string name="party_code">كود الاستلام: %1$s — أعطه للكابتن عند الاستلام</string>

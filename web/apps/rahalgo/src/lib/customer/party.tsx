@@ -34,6 +34,19 @@ export interface PartyView {
   answer: "" | "yes" | "no" | string;
   shared: boolean;
   open: boolean;
+  /** **«ادفع الأجرة من محفظتي»** (قرارُ المالك ٢٠٢٦-١١-٢٨) — هو دافعُ الأجرة نقداً حيث يقف. */
+  fee_payable?: boolean;
+  /** **الأجرةُ وحدَها** — لا بضاعة. */
+  fee?: number;
+  fee_paid?: boolean;
+  /** **رصيدُه المتاح** — مع الخيار وحدَه. */
+  wallet_balance?: number;
+}
+
+/** **أيُعرض الخيار؟** — هو دافعُها ورصيدُه يكفيها كلَّها؛ ولا دفعَ جزئيّ. */
+export function canPayFee(o: PartyView): boolean {
+  const fee = o.fee ?? 0;
+  return !!o.open && !!o.fee_payable && !o.fee_paid && fee > 0 && (o.wallet_balance ?? 0) >= fee;
 }
 
 /** **ولا أسرعَ من هذا** — مرآةُ مشاركة الطلب العاديّ. */
@@ -62,7 +75,7 @@ interface PartyState {
   hide: () => void;
   /** **ما تجري مشاركتُه الآن.** */
   sharingIds: string[];
-  answer: (id: string, answer: "yes" | "no") => Promise<string>;
+  answer: (id: string, answer: "yes" | "no", payFee?: boolean) => Promise<string>;
   stop: (id: string) => Promise<void>;
 }
 
@@ -138,12 +151,21 @@ export function PartyProvider({ children }: { children: ReactNode }) {
   );
 
   const answer = useCallback(
-    async (id: string, ans: "yes" | "no"): Promise<string> => {
+    async (id: string, ans: "yes" | "no", payFee = false): Promise<string> => {
       try {
-        const v = await api<PartyView>(`/api/v1/my/party-orders/${id}/answer`, {
+        let v = await api<PartyView>(`/api/v1/my/party-orders/${id}/answer`, {
           method: "POST",
           body: JSON.stringify({ answer: ans }),
         });
+        // **«ادفع الأجرة من محفظتي» مع «نعم»** — وفشلُه لا يُلغي «نعم»: يُعرض خطؤه وتبقى المشاركة.
+        let payErr = "";
+        if (ans === "yes" && payFee) {
+          try {
+            v = await api<PartyView>(`/api/v1/my/party-orders/${id}/pay-fee`, { method: "POST", body: "{}" });
+          } catch (e) {
+            payErr = errorText(e);
+          }
+        }
         if (ans === "yes") {
           stopped.current.delete(id);
           dead.current.delete(id);
@@ -151,7 +173,7 @@ export function PartyProvider({ children }: { children: ReactNode }) {
         }
         replace(v);
         setShownId("");
-        return "";
+        return payErr;
       } catch (err) {
         if (errCode(err) === "live_location_inactive") {
           setShownId("");
