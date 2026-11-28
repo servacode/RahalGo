@@ -1783,6 +1783,8 @@ func (s *Server) Router() http.Handler {
 			r.Post("/whatsapp-orders", s.idempotent(s.handleCreateWhatsAppOrder))
 			r.Get("/whatsapp-orders/stores", s.handleWhatsAppStores)
 			r.Get("/whatsapp-orders/quote", s.handleWhatsAppQuote)
+			// **زبونٌ بالرقم** (قرارُ المالك ٢٠٢٦-١١-٢٨) — `wa_customer_lookup.go`.
+			r.Get("/whatsapp-orders/lookup", s.handleWhatsAppLookup)
 			r.Post("/whatsapp-orders/resolve-location", s.handleWhatsAppResolveLocation)
 			r.Post("/whatsapp-orders/{id}/cancel", s.handleCancelWhatsAppOrder)
 			// **و«اطلب الموقع» وتصحيحُ العنوان** (ملحقُ المالك ٢٠٢٦-١١-٠٥، أ ود).

@@ -119,6 +119,8 @@ var adminPolicy = []Rule{
 	{"POST", "/whatsapp-orders", OrdersWhatsApp},
 	{"GET", "/whatsapp-orders/stores", OrdersWhatsApp},
 	{"GET", "/whatsapp-orders/quote", OrdersWhatsApp},
+	// **زبونٌ بالرقم: اسمُه وطلباتُه ورصيدُه وعناوينُه** (قرارُ المالك ٢٠٢٦-١١-٢٨).
+	{"GET", "/whatsapp-orders/lookup", OrdersWhatsApp},
 	{"POST", "/whatsapp-orders/resolve-location", OrdersWhatsApp},
 	{"POST", "/whatsapp-orders/{id}/cancel", OrdersWhatsApp},
 	// **و«اطلب الموقع» من رقم المستلِم وتصحيحُ عنوانه** (ملحقُ المالك ٢٠٢٦-١١-٠٥، أ ود).

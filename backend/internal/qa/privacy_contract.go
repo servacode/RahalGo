@@ -566,3 +566,25 @@ func isEmpty(val any) bool {
 	}
 	return false
 }
+
+// WALookupFields **زبونٌ بالرقم لنموذج طلب الواتساب** (`server/wa_customer_lookup.go`، قرارُ المالك ٢٠٢٦-١١-٢٨:
+// «الرقم هو اللي بيحدّد») — **كلُّ ما يخرج ولا غيره**، ولمن يملك `orders.whatsapp` وحدَه. لا رقمَ ولا بريدَ
+// ولا معرّفَ حساب، ولا سجلَّ طلبات (عددُها وحسب). وحقلٌ جديدٌ لا يمرّ قبل أن يُكتب هون
+// (`TestWALOOKUP01_PhoneLookup`). ورقمٌ بلا حساب ⇒ `found` وحدَه.
+var WALookupFields = map[string]string{
+	"found":            "أللرقم حسابُ زبون",
+	"name":             "اسمُ الحساب — يملأ خانةَ الاسم",
+	"delivered_orders": "عددُ طلباته المسلَّمة",
+	"wallet_balance":   "رصيدُه المتاح",
+	"debt_total":       "دينُه إن كان",
+	"addresses":        "عناوينُه المحفوظة — `WALookupAddressFields`",
+}
+
+// WALookupAddressFields **العنوانُ المحفوظ في ردّ `WALookupFields`** — اختيارُه نقطةُ التسليم مباشرةً.
+var WALookupAddressFields = map[string]string{
+	"id":           "معرّفُ العنوان — مفتاحُ الشريحة",
+	"label":        "تسميتُه",
+	"address_text": "نصُّه — يملأ العنوانَ المكتوب",
+	"lat":          "النقطة",
+	"lng":          "النقطة",
+}

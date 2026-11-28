@@ -45,6 +45,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/servacode/rahalgo/backend/internal/authz"
+	"github.com/servacode/rahalgo/backend/internal/dbtx"
 	"github.com/servacode/rahalgo/backend/internal/identity"
 	"github.com/servacode/rahalgo/backend/internal/notifications"
 	"github.com/servacode/rahalgo/backend/internal/notify"
@@ -55,9 +56,13 @@ import (
 // ── نصوصُ البوت (فصحى مبسّطة — قرارُ المالك) ─────────────────────────────
 
 const (
-	waBotMenuText = "أهلاً بك في رحّال غو 👋\nيرجى اختيار رقم الخدمة:\n" +
+	waBotMenuHead = "أهلاً بك في رحّال غو 👋"
+	waBotMenuBody = "يرجى اختيار رقم الخدمة:\n" +
 		"1️⃣ طلب جديد عبر الواتساب\n2️⃣ متابعة طلبي\n3️⃣ محادثة مع الإدارة\n" +
 		"4️⃣ استعادة كلمة المرور\n5️⃣ تحميل تطبيق رحّال غو\n6️⃣ التسجيل ككابتن\n7️⃣ إرسال أو استلام أمانة"
+	waBotMenuText = waBotMenuHead + "\n" + waBotMenuBody
+	// waBotMenuHeadNamed **ترحيبُ صاحب الحساب باسمه** (قرارُ المالك ٢٠٢٦-١١-٢٨) — وباقي القائمة كما هو.
+	waBotMenuHeadNamed = "أهلاً %s 🌷"
 
 	waBotUnclear     = "عذراً، لم أفهم ردّك. يرجى كتابة الجواب بشكل واضح لأتمكّن من مساعدتك."
 	waBotAskMenu     = "يرجى إرسال رقم الخدمة من 1 إلى 7، أو 0 لعرض القائمة."
@@ -107,6 +112,13 @@ const (
 	waBotAmanahLocRecv   = "يرجى إرسال موقعك (العادي أو المباشر)، وهو مكان تسليم الأمانة إليك."
 	waBotAmanahDone      = "شكراً لك، تم تسجيل طلب الأمانة برقم #%d.\nسيصل إلى الشخص الآخر رابط عبر الواتساب ليرسل موقعه، والطلب الآن بانتظار موافقة الإدارة."
 
+	// **عناوينُ صاحب الحساب المحفوظة** (قرارُ المالك ٢٠٢٦-١١-٢٨) — مكانَ «أرسل موقعك»، و«موقع جديد» آخرَها.
+	waBotAddrOrderQ  = "وين بدك يوصل الطلب؟"
+	waBotAddrAmRecvQ = "وين بدك توصل الأمانة؟"
+	waBotAddrAmSendQ = "من وين نستلم الأمانة منك؟"
+	waBotAddrNew     = "موقع جديد — أرسل موقعك"
+	waBotAddrBadPick = "عذراً، يرجى اختيار رقم من القائمة، أو إرسال موقعك."
+
 	waBotClosedPrefix = "أهلاً بك في رحّال غو 🌙\n"
 	waBotClosedLater  = "انتهى دوامنا لهذا اليوم، ونسعد بخدمتك %s من الساعة %s."
 	waBotClosedToday  = "لم يبدأ دوامنا بعد، ونسعد بخدمتك اليوم من الساعة %s."
@@ -153,6 +165,10 @@ type waBotData struct {
 	AmCur    string `json:"am_cur,omitempty"`
 	// AmFeeBy **من يدفع الأجرة** — `customer` أو `other` (قرارُ المالك ٢٠٢٦-١١-٢٧).
 	AmFeeBy string `json:"am_fee_by,omitempty"`
+
+	// Addrs **عناوينُ صاحب الحساب كما عُرضت عليه** (قرارُ المالك ٢٠٢٦-١١-٢٨) — فرقمُ اختياره يقع على ما
+	// رآه ولو تبدّلت عناوينُه بعدها.
+	Addrs []savedAddr `json:"addrs,omitempty"`
 }
 
 type waBotChat struct {
@@ -301,15 +317,15 @@ func (s *Server) waBotStep(ctx context.Context, tx pgx.Tx, c *waBotChat, in noti
 			return notify.MenuReply{Text: txt}, nil
 		}
 		c.state = "menu"
-		return notify.MenuReply{Text: waBotMenuText}, nil
+		return notify.MenuReply{Text: s.waBotMenuFor(ctx, tx, c.phone)}, nil
 	}
 	switch c.state {
 	case "menu":
 		return s.waBotMenuChoice(ctx, c, in, t, isText)
 	case "order":
-		return s.waBotOrderStep(c, in, t, isText)
+		return s.waBotOrderStep(ctx, tx, c, in, t, isText)
 	case "amanah":
-		return s.waBotAmanahStep(c, in, t, isText)
+		return s.waBotAmanahStep(ctx, tx, c, in, t, isText)
 	case "track":
 		return s.waBotTrackStep(ctx, c, t, isText)
 	case "signup":
@@ -334,6 +350,89 @@ func (c *waBotChat) unclearReply(lead, question string) notify.MenuReply {
 func (c *waBotChat) ask(state, step, text string) notify.MenuReply {
 	c.state, c.step, c.unclear = state, step, 0
 	return notify.MenuReply{Text: text}
+}
+
+// ── صاحبُ الحساب (قرارُ المالك ٢٠٢٦-١١-٢٨: «الرقم هو اللي بيحدّد») ───────────────
+
+// waBotMenuFor **القائمةُ باسم صاحب الحساب** — «أهلاً [الاسم] 🌷» مكانَ الترحيب العامّ، وباقيها كما هو.
+// **وتعذّرُ القراءة ترحيبٌ عامّ** — لا يُسقط القائمة.
+func (s *Server) waBotMenuFor(ctx context.Context, q dbtx.Querier, phone string) string {
+	cu, err := s.customerByPhone(ctx, q, phone)
+	if err != nil {
+		s.logger.Warn("قائمة البوت: قراءةُ الحساب سقطت", "error", err)
+		return waBotMenuText
+	}
+	if cu == nil || firstName(cu.Name) == "" {
+		return waBotMenuText
+	}
+	return fmt.Sprintf(waBotMenuHeadNamed, firstName(cu.Name)) + "\n" + waBotMenuBody
+}
+
+// waBotOwnLocation **سؤالُ موقع الشخص نفسِه** — بعناوينه المحفوظة إن كان صاحبَ حسابٍ له عناوين
+// («وين بدك يوصل الطلب؟» وأرقامُها و«موقع جديد» آخرَها)، وإلّا «أرسل موقعك» كما كان.
+func (s *Server) waBotOwnLocation(ctx context.Context, q dbtx.Querier, c *waBotChat, addrQ, locQ string) notify.MenuReply {
+	c.data.Addrs = nil
+	if cu, err := s.customerByPhone(ctx, q, c.phone); err != nil {
+		s.logger.Warn("قائمة البوت: قراءةُ العناوين سقطت", "error", err)
+	} else if cu != nil {
+		c.data.Addrs = cu.Addresses
+	}
+	if len(c.data.Addrs) == 0 {
+		return c.ask(c.state, "location", locQ)
+	}
+	return c.ask(c.state, "address", waBotAddrList(addrQ, c.data.Addrs))
+}
+
+// waBotAddrList **نصُّ العناوين بأرقامها** — التسميةُ ونصٌّ مختصر، و«موقع جديد» آخرَها.
+func waBotAddrList(q string, addrs []savedAddr) string {
+	var b strings.Builder
+	b.WriteString(q)
+	for i, a := range addrs {
+		txt := strings.Join(strings.Fields(a.Text), " ")
+		if r := []rune(txt); len(r) > 40 {
+			txt = string(r[:40]) + "…"
+		}
+		line := strings.TrimSpace(a.Label)
+		if txt != "" && txt != line {
+			if line != "" {
+				line += " — "
+			}
+			line += txt
+		}
+		fmt.Fprintf(&b, "\n%d\uFE0F\u20E3 %s", i+1, line)
+	}
+	fmt.Fprintf(&b, "\n%d\uFE0F\u20E3 %s", len(addrs)+1, waBotAddrNew)
+	return b.String()
+}
+
+// waBotAddrPick **اختيارُ عنوان** — رقمُ عنوانٍ ⇒ (العنوان، 1) · رقمُ «موقع جديد» أو كلمتُه ⇒ 0 · غيرُهما ⇒ −1.
+func waBotAddrPick(t string, addrs []savedAddr) (savedAddr, int) {
+	switch t {
+	case "موقع جديد", "جديد", "موقع اخر", "موقع ثاني", "موقع تاني":
+		return savedAddr{}, 0
+	}
+	n, err := strconv.Atoi(t)
+	switch {
+	case err != nil:
+		return savedAddr{}, -1
+	case n >= 1 && n <= len(addrs):
+		return addrs[n-1], 1
+	case n == len(addrs)+1:
+		return savedAddr{}, 0
+	}
+	return savedAddr{}, -1
+}
+
+// waBotAccountName **اسمُ صاحب الحساب للطلب** — فلا يُسأل عن اسمه، وفارغٌ لغيره (فيبقى «زبون»).
+func (s *Server) waBotAccountName(ctx context.Context, phone string) string {
+	cu, err := s.customerByPhone(ctx, s.pg, phone)
+	if err != nil || cu == nil {
+		return ""
+	}
+	if r := []rune(cu.Name); len(r) > 120 {
+		return string(r[:120])
+	}
+	return cu.Name
 }
 
 // ── ١ … ٦ ─────────────────────────────────────────────────────────────
@@ -402,8 +501,8 @@ func (s *Server) waBotMenuChoice(ctx context.Context, c *waBotChat, in notify.Me
 	return c.unclearReply(waBotUnclear, waBotAskMenu), nil
 }
 
-// waBotOrderStep **طلبٌ موجَّه**: النصّ ← تعديل؟ ← المتجر ← الموقع.
-func (s *Server) waBotOrderStep(c *waBotChat, in notify.MenuInbound, t string,
+// waBotOrderStep **طلبٌ موجَّه**: النصّ ← تعديل؟ ← المتجر ← الموقع (أو عنوانٌ محفوظ لصاحب الحساب).
+func (s *Server) waBotOrderStep(ctx context.Context, tx pgx.Tx, c *waBotChat, in notify.MenuInbound, t string,
 	isText bool) (notify.MenuReply, []waBotEffect) {
 	raw := strings.TrimSpace(in.Text)
 	switch c.step {
@@ -438,13 +537,14 @@ func (s *Server) waBotOrderStep(c *waBotChat, in notify.MenuInbound, t string,
 		} else {
 			c.data.Store = raw
 		}
-		return c.ask("order", "location", waBotOrderLocAsk), nil
-	case "location":
-		if in.Kind != notify.MenuLocation || !orders.ValidPoint(in.Loc.Lat, in.Loc.Lng) {
-			return c.unclearReply(waBotUnclear, waBotOrderLocAsk), nil
+		return s.waBotOwnLocation(ctx, tx, c, waBotAddrOrderQ, waBotOrderLocAsk), nil
+	case "address", "location":
+		lat, lng, ok, r := c.waBotPoint(in, t, isText, waBotAddrOrderQ, waBotOrderLocAsk)
+		if !ok {
+			return r, nil
 		}
-		data, phone, lat, lng := c.data, c.phone, in.Loc.Lat, in.Loc.Lng
-		r := c.ask("done", "", "")
+		data, phone := c.data, c.phone
+		r = c.ask("done", "", "")
 		c.data = waBotData{}
 		return r, []waBotEffect{func(ctx context.Context, reply *notify.MenuReply) {
 			reply.Text = s.waBotCreateOrder(ctx, phone, data, lat, lng)
@@ -452,6 +552,30 @@ func (s *Server) waBotOrderStep(c *waBotChat, in notify.MenuInbound, t string,
 	}
 	// خطوةٌ مجهولة (حالٌ قديمة) ⇒ من أوّل الطلب.
 	return c.ask("order", "text", waBotOrderAsk), nil
+}
+
+// waBotPoint **نقطةُ الشخص نفسِه** — موقعٌ أرسله، أو رقمُ عنوانٍ محفوظٍ **كأنّه موقعٌ أُرسل** (بالتحقّق
+// نفسِه والإنشاء نفسِه)، أو «موقع جديد» فسؤالُ الموقع كما كان. و`ok=false` معه الردُّ.
+func (c *waBotChat) waBotPoint(in notify.MenuInbound, t string, isText bool,
+	addrQ, locQ string) (lat, lng float64, ok bool, r notify.MenuReply) {
+	lat, lng = in.Loc.Lat, in.Loc.Lng
+	switch {
+	case c.step == "address" && in.Kind != notify.MenuLocation:
+		a, pick := waBotAddrPick(t, c.data.Addrs)
+		switch {
+		case !isText || pick < 0:
+			return 0, 0, false, c.unclearReply(waBotAddrBadPick, waBotAddrList(addrQ, c.data.Addrs))
+		case pick == 0:
+			return 0, 0, false, c.ask(c.state, "location", locQ)
+		}
+		lat, lng = a.Lat, a.Lng
+	case in.Kind != notify.MenuLocation:
+		return 0, 0, false, c.unclearReply(waBotUnclear, locQ)
+	}
+	if !orders.ValidPoint(lat, lng) {
+		return 0, 0, false, c.unclearReply(waBotUnclear, locQ)
+	}
+	return lat, lng, true, notify.MenuReply{}
 }
 
 // waBotDetails **نصُّ الطلب كما يُكتب على الطلب** — الأصلُ ثمّ التعديلاتُ بترتيبها.
@@ -472,6 +596,7 @@ func waBotDetails(d waBotData) string {
 func (s *Server) waBotCreateOrder(ctx context.Context, phone string, d waBotData, lat, lng float64) string {
 	c, err := s.orders.CreateWABotOrder(ctx, orders.WABotOrderInput{
 		Phone: phone, Details: waBotDetails(d), StoreName: d.Store, Lat: lat, Lng: lng,
+		CustomerName: s.waBotAccountName(ctx, phone),
 	})
 	if err != nil {
 		s.logger.Error("قائمة البوت: إنشاءُ الطلب سقط", "error", err)
@@ -488,13 +613,13 @@ func (s *Server) waBotCreateOrder(ctx context.Context, phone string, d waBotData
 
 // waBotAmanahStep **أمانةٌ** (الخيار ٧، قرارُ المالك ٢٠٢٦-١١-٢٧): الاتّجاه ← اسمُ الطرف الآخر ← رقمُه ← الوصف ←
 // مبلغٌ؟ (نعم/لا ← المبلغ ← العملة) ← من يدفع الأجرة ← موقعُ الزبون ⇒ طلبٌ معلّقٌ، ورابطُ موقعٍ للطرف الآخر.
-func (s *Server) waBotAmanahStep(c *waBotChat, in notify.MenuInbound, t string,
+func (s *Server) waBotAmanahStep(ctx context.Context, tx pgx.Tx, c *waBotChat, in notify.MenuInbound, t string,
 	isText bool) (notify.MenuReply, []waBotEffect) {
 	raw := strings.TrimSpace(in.Text)
 	nameQ := waBotAmanahNameRecv
-	locQ := waBotAmanahLocRecv
+	locQ, addrQ := waBotAmanahLocRecv, waBotAddrAmRecvQ
 	if c.data.AmDir == orders.AmanahSend {
-		nameQ, locQ = waBotAmanahNameSend, waBotAmanahLocSend
+		nameQ, locQ, addrQ = waBotAmanahNameSend, waBotAmanahLocSend, waBotAddrAmSendQ
 	}
 	switch c.step {
 	case "dir":
@@ -588,13 +713,14 @@ func (s *Server) waBotAmanahStep(c *waBotChat, in notify.MenuInbound, t string,
 		default:
 			return c.unclearReply(waBotUnclear, waBotAmanahPayerQ), nil
 		}
-		return c.ask("amanah", "location", locQ), nil
-	case "location":
-		if in.Kind != notify.MenuLocation || !orders.ValidPoint(in.Loc.Lat, in.Loc.Lng) {
-			return c.unclearReply(waBotUnclear, locQ), nil
+		return s.waBotOwnLocation(ctx, tx, c, addrQ, locQ), nil
+	case "address", "location":
+		lat, lng, ok, r := c.waBotPoint(in, t, isText, addrQ, locQ)
+		if !ok {
+			return r, nil
 		}
-		data, phone, lat, lng := c.data, c.phone, in.Loc.Lat, in.Loc.Lng
-		r := c.ask("done", "", "")
+		data, phone := c.data, c.phone
+		r = c.ask("done", "", "")
 		c.data = waBotData{}
 		return r, []waBotEffect{func(ctx context.Context, reply *notify.MenuReply) {
 			reply.Text = s.waBotCreateAmanah(ctx, phone, data, lat, lng)
@@ -625,6 +751,7 @@ func (s *Server) waBotCreateAmanah(ctx context.Context, phone string, d waBotDat
 		Phone: phone, Details: d.AmDesc, Lat: lat, Lng: lng,
 		Amanah: true, Direction: d.AmDir, OtherName: d.AmName, OtherPhone: d.AmPhone,
 		GoodsAmount: amount, Currency: d.AmCur, FeeBy: d.AmFeeBy,
+		CustomerName: s.waBotAccountName(ctx, phone),
 		InTx: func(ctx context.Context, tx pgx.Tx, orderID string) error {
 			a, err := newWALocReqTx(ctx, tx, "", d.AmPhone, "", orderID, mode)
 			req = a

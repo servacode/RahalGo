@@ -8144,6 +8144,46 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/admin/whatsapp-orders/lookup",
+      "handler": "handleWhatsAppLookup",
+      "auth": true,
+      "capability": "orders.whatsapp",
+      "response": [
+        {
+          "name": "@notFound",
+          "type": "unknown"
+        },
+        {
+          "name": "addresses",
+          "type": "unknown"
+        },
+        {
+          "name": "debt_total",
+          "type": "unknown"
+        },
+        {
+          "name": "delivered_orders",
+          "type": "unknown"
+        },
+        {
+          "name": "found",
+          "type": "bool"
+        },
+        {
+          "name": "name",
+          "type": "unknown"
+        },
+        {
+          "name": "wallet_balance",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/admin/whatsapp-orders/quote",
       "handler": "handleWhatsAppQuote",
       "auth": true,

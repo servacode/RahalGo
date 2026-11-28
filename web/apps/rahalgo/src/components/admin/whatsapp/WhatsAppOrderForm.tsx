@@ -57,6 +57,25 @@ interface WaPoint {
   lng: number;
 }
 
+/** **عنوانٌ محفوظ لصاحب الحساب** — `GET /admin/whatsapp-orders/lookup` (قرارُ المالك ٢٠٢٦-١١-٢٨). */
+interface WaLookupAddr {
+  id: string;
+  label: string;
+  address_text: string;
+  lat: number;
+  lng: number;
+}
+
+/** **زبونٌ بالرقم** — «الرقم هو اللي بيحدّد»: اسمُه وطلباتُه ورصيدُه ودينُه وعناوينُه. */
+interface WaLookup {
+  found: boolean;
+  name?: string;
+  delivered_orders?: number;
+  wallet_balance?: number;
+  debt_total?: number;
+  addresses?: WaLookupAddr[];
+}
+
 export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
   const [source, setSource] = useState<"store" | "amanah">("store");
   const [senderName, setSenderName] = useState("");
@@ -76,6 +95,8 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
   const [quoteError, setQuoteError] = useState("");
   const [feeText, setFeeText] = useState("");
   const [openFor, setOpenFor] = useState<number | null>(null);
+  const [lookup, setLookup] = useState<WaLookup | null>(null);
+  const [addrId, setAddrId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tried, setTried] = useState(false);
@@ -120,6 +141,23 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
     }, 500);
     return () => clearTimeout(t);
   }, [phone]);
+
+  // ── زبونٌ مسجّلٌ بهالرقم؟ (قرارُ المالك ٢٠٢٦-١١-٢٨) — اسمُه وعناوينُه، واختيارُ عنوانٍ نقطةُ التسليم ─────
+  useEffect(() => {
+    const p = phone.trim();
+    setLookup(null);
+    setAddrId("");
+    if (p.replace(/\D/g, "").length < 9) return;
+    const t = setTimeout(async () => {
+      try {
+        setLookup(await api<WaLookup>(`/api/v1/admin/whatsapp-orders/lookup?phone=${encodeURIComponent(p)}`));
+      } catch {
+        /* **تلميحٌ لا شرط** — تعذّرُه يُبقي النموذجَ كما كان (البوتُ يطلب الموقع). */
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [phone]);
+  const pickedAddr = lookup?.found ? lookup.addresses?.find((a) => a.id === addrId) : undefined;
 
   // ── رابطُ موقع صاحب الأمانة ← نقطة (اختياريّ) — والمحرّكُ يقرؤه (`geolink`) ─────
   async function resolveSenderLink() {
@@ -194,6 +232,13 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
         details: details.trim(),
         fee: feeValue,
       };
+      // **صاحبُ الحساب باسمه، وعنوانُه المختارُ نقطةُ التسليم** — فلا يُطلب موقعُه على الواتساب.
+      if (lookup?.found && lookup.name) body.recipient_name = lookup.name;
+      if (pickedAddr) {
+        body.lat = pickedAddr.lat;
+        body.lng = pickedAddr.lng;
+        body.address_text = pickedAddr.address_text;
+      }
       if (amanah) {
         body.amanah = true;
         body.sender_name = senderName.trim();
@@ -346,6 +391,45 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
             <p className="text-sm text-ink-muted">{amanah ? W.recipientPhoneHint : W.customerPhoneHint}</p>
             {openFor != null && <Alert tone="warning">{fill(W.openForPhone, { n: openFor })}</Alert>}
           </div>
+          {lookup?.found && (
+            <div className="space-y-2 rounded-lg border border-line p-3">
+              <p className="font-bold">{lookup.name ? fill(W.lookupFound, { name: lookup.name }) : W.lookupNoName}</p>
+              <p className="text-sm text-ink-muted">
+                {fill(W.lookupOrders, { n: fmtNum(lookup.delivered_orders ?? 0) })} ·{" "}
+                {fill(W.lookupWallet, { amount: fmtMoney(lookup.wallet_balance ?? 0) })}
+              </p>
+              {(lookup.debt_total ?? 0) > 0 && (
+                <p className="text-sm text-danger">{fill(W.lookupDebt, { amount: fmtMoney(lookup.debt_total ?? 0) })}</p>
+              )}
+              {(lookup.addresses?.length ?? 0) > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-sm text-ink-muted">{W.lookupAddresses}</p>
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={W.lookupAddresses}>
+                    {lookup.addresses?.map((a) => (
+                      <Button
+                        key={a.id}
+                        size="sm"
+                        variant={addrId === a.id ? "primary" : "secondary"}
+                        role="radio"
+                        aria-checked={addrId === a.id}
+                        disabled={busy}
+                        onClick={() => setAddrId(addrId === a.id ? "" : a.id)}
+                      >
+                        {a.label}
+                      </Button>
+                    ))}
+                  </div>
+                  {pickedAddr && (
+                    <p className="text-sm text-success">
+                      {pickedAddr.address_text} — {W.lookupAddressPicked}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-ink-muted">{W.lookupNoAddresses}</p>
+              )}
+            </div>
+          )}
           <Textarea
             label={W.note}
             placeholder={W.detailsHint}

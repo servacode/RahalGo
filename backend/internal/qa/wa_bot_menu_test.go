@@ -142,9 +142,9 @@ func TestWABOT02_RoleExclusions(t *testing.T) {
 	if r := wbSay(h, staff, "مرحبا"); r != "" {
 		t.Fatalf("**موظّفُ المتجر وصلته القائمة**: %q", r)
 	}
-	// **والزبونُ تصله.**
+	// **والزبونُ تصله — باسمه الأوّل** (قرارُ المالك ٢٠٢٦-١١-٢٨؛ اسمُ الهيكل «QA customer»).
 	c := h.Customer()
-	wbMust(t, wbSay(h, c.Phone, "مرحبا"), wbMenuHead, "الزبون")
+	wbMust(t, wbSay(h, c.Phone, "مرحبا"), "أهلاً QA 🌷\n", "الزبون")
 	// **والمفتاحُ مطفأ ⇒ لا شيء.**
 	h.Setting("whatsapp.bot_menu_enabled", `false`)
 	if r := wbSay(h, uniqPhone(), "مرحبا"); r != "" {

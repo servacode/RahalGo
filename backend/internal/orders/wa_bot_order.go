@@ -43,6 +43,9 @@ type WABotOrderInput struct {
 	// StoreName **اسمُ المتجر إن كتبه** — وفارغٌ «لا يوجد».
 	StoreName string
 	Lat, Lng  float64
+	// CustomerName **اسمُ صاحب الحساب إن كان رقمُه مسجّلاً** (قرارُ المالك ٢٠٢٦-١١-٢٨: «الرقم هو اللي
+	// بيحدّد») — على طرف الزبون مكانَ «زبون»/«صاحب الأمانة»، فلا يُسأل عن اسمه. وفارغٌ: الاسمُ الافتراضيّ.
+	CustomerName string
 
 	// Amanah **«أمانة» من قائمة البوت** (قرارُ المالك ٢٠٢٦-١١-٢٧) — طرفُها الآخرُ شخصٌ لا متجر:
 	//
@@ -66,6 +69,18 @@ type WABotOrderInput struct {
 	FeeBy string
 	// InTx **ما يُكتب في معاملة الإنشاء نفسِها** — طلبُ موقع الشخص الآخر مربوطاً بالطلب.
 	InTx func(ctx context.Context, tx pgx.Tx, orderID string) error
+}
+
+// customerOr **اسمُ صاحب الحساب أو الافتراضيّ.**
+func customerOr(name, def string) string {
+	name = strings.TrimSpace(name)
+	if r := []rune(name); len(r) > 120 {
+		name = string(r[:120])
+	}
+	if name == "" {
+		return def
+	}
+	return name
 }
 
 // WABotCreated **رقمُ الطلب ومعرّفُه.**
@@ -147,7 +162,7 @@ func (s *Service) CreateWABotOrder(ctx context.Context, in WABotOrderInput) (*WA
 			        true, 'send', $12)
 			RETURNING id::text, number`,
 			in.StoreName, in.Lat, in.Lng, zoneID,
-			WhatsAppRecipientName, in.Phone, in.Details,
+			customerOr(in.CustomerName, WhatsAppRecipientName), in.Phone, in.Details,
 			snap.MerchantCommission, snap.RepCommissionPercent, snap.CommissionSource, snap.ActivationOrders,
 			s.newOrderMoneyModel(ctx, tx)).Scan(&out.ID, &out.Number); err != nil {
 			return err
@@ -210,13 +225,13 @@ func (s *Service) createWABotAmanah(ctx context.Context, in WABotOrderInput) (*W
 	feePayer := waBotAmanahFeePayer(in.Direction, in.FeeBy)
 	// **الطرفان على الطلب** — من يُستلَم منه ومن يُسلَّم إليه.
 	pickName, pickPhone := in.OtherName, in.OtherPhone
-	recName, recPhone := WhatsAppRecipientName, in.Phone
+	recName, recPhone := customerOr(in.CustomerName, WhatsAppRecipientName), in.Phone
 	send := in.Direction == AmanahSend
 	if pickName == "" {
 		pickName = WAAmanahSenderName
 	}
 	if send {
-		pickName, pickPhone = WAAmanahSenderName, in.Phone
+		pickName, pickPhone = customerOr(in.CustomerName, WAAmanahSenderName), in.Phone
 		recName, recPhone = in.OtherName, in.OtherPhone
 		if recName == "" {
 			recName = WhatsAppRecipientName

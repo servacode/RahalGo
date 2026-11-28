@@ -389,6 +389,7 @@ export const ADMIN_POLICY: ReadonlyArray<readonly [string, string, string]> = [
   ["POST", "/whatsapp-orders", "orders.whatsapp"],
   ["POST", "/whatsapp-orders/location-requests", "orders.whatsapp"],
   ["GET", "/whatsapp-orders/location-requests/{id}", "orders.whatsapp"],
+  ["GET", "/whatsapp-orders/lookup", "orders.whatsapp"],
   ["GET", "/whatsapp-orders/quote", "orders.whatsapp"],
   ["POST", "/whatsapp-orders/resolve-location", "orders.whatsapp"],
   ["GET", "/whatsapp-orders/stores", "orders.whatsapp"],
