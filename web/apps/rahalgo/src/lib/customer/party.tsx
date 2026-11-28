@@ -223,7 +223,7 @@ export function PartyProvider({ children }: { children: ReactNode }) {
       }
     };
     // **منعُ الموقع أو غيابُه** — عنوانُه المحفوظ مرّةً واحدةً لكلّ طلب، بلا دقّة.
-    const useFallback = () => {
+    const applyFallback = () => {
       const f = fallback.current;
       if (!f) return;
       for (const id of ids) {
@@ -234,7 +234,7 @@ export function PartyProvider({ children }: { children: ReactNode }) {
     };
 
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      useFallback();
+      applyFallback();
       return;
     }
     try {
@@ -249,14 +249,14 @@ export function PartyProvider({ children }: { children: ReactNode }) {
         },
         (e) => {
           if (e.code === e.PERMISSION_DENIED || e.code === e.POSITION_UNAVAILABLE) {
-            if (!last) useFallback();
+            if (!last) applyFallback();
           }
         },
         { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
       );
       timer = setInterval(() => sendAll(false), EVERY_MS);
     } catch {
-      useFallback();
+      applyFallback();
     }
     return () => {
       if (watchId != null) {
