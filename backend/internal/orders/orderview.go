@@ -337,8 +337,10 @@ var audienceAllow = map[Audience]map[string]bool{
 		"tip":        true,
 		"tip_driver": true,
 		// **وعمولةُ الطلب المسلَّم كما تُعرض في سجلّ اللوحة** (٢٠٢٦-١٠-٣٠) — البثُّ لا يضيّقها.
-		"commission_taken":     true,
-		"commission_waived":    true,
+		"commission_taken":  true,
+		"commission_waived": true,
+		// **«ادفع الأجرة من محفظتي»** (٢٠٢٦-١١-٢٨) — الطرفُ الآخر دفع الأجرةَ من محفظته.
+		"party_fee_paid_at":    true,
 		"driver_fee":           true,
 		"parcel_note":          true,
 		"pickup_note":          true,

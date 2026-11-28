@@ -19,6 +19,7 @@ export type PayerKey =
   | "merchantCash"
   | "senderCash"
   | "recipientCash"
+  | "recipientWallet"
   | "free";
 
 export interface PayerInput {
@@ -33,6 +34,8 @@ export interface PayerInput {
   wallet_paid?: number;
   cash_due?: number;
   free_waived?: number;
+  /** **«ادفع الأجرة من محفظتي»** (قرارُ المالك ٢٠٢٦-١١-٢٨) — الطرفُ الآخر دفع الأجرةَ من محفظته؛ للوحة وحدَها. */
+  party_fee_paid_at?: string | null;
 }
 
 export function payerOf(o: PayerInput): PayerKey {
@@ -41,6 +44,8 @@ export function payerOf(o: PayerInput): PayerKey {
   const free = (o.free_waived ?? 0) > 0;
   if (o.kind === "merchant_delivery") {
     if (free && w === 0 && c === 0) return "free";
+    // **دفعها المستلمُ من محفظته** والكابتنُ لا يقبض شيئاً — وإن زاد المكتبُ الأجرةَ بعدها فالباقي نقد.
+    if (o.party_fee_paid_at && w > 0 && c === 0) return "recipientWallet";
     if (o.fee_payer === "recipient") return "recipientCash";
     if (o.fee_payer === "merchant_cash") return o.origin === "whatsapp" && o.wa_amanah ? "senderCash" : "merchantCash";
     return "merchantWallet";
@@ -58,7 +63,7 @@ export function payerOf(o: PayerInput): PayerKey {
 export type PayerGroup = "cash" | "customerWallet" | "merchantWallet" | "free";
 
 export function payerGroup(k: PayerKey): PayerGroup {
-  if (k === "walletCustomer") return "customerWallet";
+  if (k === "walletCustomer" || k === "recipientWallet") return "customerWallet";
   if (k === "merchantWallet") return "merchantWallet";
   if (k === "free") return "free";
   return "cash";

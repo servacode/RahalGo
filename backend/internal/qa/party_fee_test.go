@@ -297,3 +297,61 @@ func TestPFEE06_NonPayerHasNoOption(t *testing.T) {
 		t.Fatalf("**انخصم من مستلمٍ لا يدفع**: %d", got)
 	}
 }
+
+// TestPFEE07_LatePaymentAfterPlainYes **«نعم» بلا الخيار ثمّ الدفعُ لاحقاً** (قرارُ المالك ٢٠٢٦-١١-٢٩) — والكابتنُ
+// في الطريق: الزرُّ على البطاقة يدفع بالبابِ نفسِه، ومرّةً واحدة. **واللوحةُ تعرف أنّها انخصمت من محفظته**
+// (`party_fee_paid_at` للأدمن وحدَه) — قبلها غائبٌ وبعدها حاضر.
+func TestPFEE07_LatePaymentAfterPlainYes(t *testing.T) {
+	h := New(t)
+	base := mdaBaseline(t, h)
+	f := newPfeeFx(t, h, "منطقةُ PFEE-07", 1000, nil)
+
+	adminSees := func() bool {
+		t.Helper()
+		r := h.GET("/api/v1/admin/orders/"+f.id, f.m.admin.Token)
+		if r.Code != http.StatusOK {
+			t.Fatalf("ملفُّ الطلب في اللوحة: %s", r)
+		}
+		return strings.Contains(string(r.Body), `"party_fee_paid_at"`)
+	}
+	if v := f.card(t, h); v["answer"] != "yes" || v["fee_payable"] != true || v["fee_paid"] != false {
+		t.Fatalf("البطاقةُ بعد «نعم» وحدَها: %v", v)
+	}
+	if adminSees() {
+		t.Fatal("**اللوحةُ تقول مدفوعة ولم يدفع**")
+	}
+	// **الكابتنُ استلم وصار بالطريق** — والمستلمُ يدفع عند التسليم، فما زال وقتُه.
+	mdDriveTo(t, h, f.id, f.drv, "on_the_way")
+	if v := f.card(t, h); v["fee_payable"] != true || v["wallet_balance"] != float64(1000) {
+		t.Fatalf("البطاقةُ والكابتنُ بالطريق: %v", v)
+	}
+	r := f.pay(h, f.party.Token)
+	if r.Code != http.StatusOK || r.JSON()["fee_paid"] != true || r.JSON()["fee_payable"] != false {
+		t.Fatalf("الدفعُ المتأخّر: %s", r)
+	}
+	// **وإعادةُ الضغط** — نفسُ الجواب بلا خصمٍ ثانٍ.
+	if r := f.pay(h, f.party.Token); r.Code != http.StatusOK || r.JSON()["fee_paid"] != true {
+		t.Fatalf("إعادةُ الضغط: %s", r)
+	}
+	if n, sum := pfeeDebits(t, h, f.id, f.party.ID); n != 1 || sum != 500 {
+		t.Fatalf("**الخصمُ تكرّر**: %d قيود بمجموع %d", n, sum)
+	}
+	if got := walletOf(t, h, f.party.ID); got != 500 {
+		t.Fatalf("محفظةُ المستلم %d والمنتظَر 500", got)
+	}
+	if !adminSees() {
+		t.Fatal("**اللوحةُ لا تعرف أنّه دفع من محفظته**")
+	}
+	if got := driverOrderOf(t, h, f.drv.Token, f.id); got["fee_payer"] != "recipient_wallet" || got["cash_due"] != float64(0) {
+		t.Fatalf("الكابتنُ بعد الدفع: %v / %v", got["fee_payer"], got["cash_due"])
+	}
+	mdDriveTo(t, h, f.id, f.drv, "at_dropoff")
+	mdmDeliver(t, h, f.id, f.drv)
+	if sum, rows := mdCollected(t, h, f.id); sum != 0 || rows != 0 {
+		t.Fatalf("**الكابتنُ قبض %d** والأجرةُ مدفوعة", sum)
+	}
+	if got := walletOf(t, h, f.drv.ID); got != 450 {
+		t.Fatalf("أجرُ الكابتن %d والمنتظَر 450", got)
+	}
+	mdaNoNewViolations(t, h, base)
+}

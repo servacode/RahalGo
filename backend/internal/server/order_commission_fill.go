@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"time"
 
 	"github.com/servacode/rahalgo/backend/internal/orders"
 	"github.com/servacode/rahalgo/backend/internal/pricing"
@@ -92,6 +93,40 @@ func settledMoney(base int64, live pricing.Percent2, frozen *pricing.Percent2, d
 		return c, live, true
 	}
 	return c, pricing.Percent2(c * 10000 / base), true
+}
+
+// fillPartyFeePaid **«ادفع الأجرة من محفظتي»** (قرارُ المالك ٢٠٢٦-١١-٢٨) — متى دفع الطرفُ الآخر أجرةَ التوصيلة
+// من محفظته، لكرت «مين دفع» في اللوحة. قراءةٌ للعرض، وتعذّرُها لا يُسقط القائمة.
+func (s *Server) fillPartyFeePaid(ctx context.Context, list []orders.Order) {
+	ids := make([]string, 0, len(list))
+	for i := range list {
+		if list[i].Kind == orders.KindMerchantDelivery {
+			ids = append(ids, list[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	rows, err := s.pg.Query(ctx, `
+		SELECT id::text, party_fee_paid_at FROM orders
+		 WHERE id = ANY($1) AND party_fee_paid_by IS NOT NULL AND party_fee_paid_at IS NOT NULL`, ids)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	got := map[string]time.Time{}
+	for rows.Next() {
+		var id string
+		var at time.Time
+		if rows.Scan(&id, &at) == nil {
+			got[id] = at
+		}
+	}
+	for i := range list {
+		if at, ok := got[list[i].ID]; ok {
+			list[i].PartyFeePaidAt = &at
+		}
+	}
 }
 
 // fillCommissionTaken **العمولةُ المخزّنةُ وما مُحي منها للطلب المسلَّم** — كرتُ السجلّ في اللوحة

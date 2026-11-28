@@ -49,6 +49,13 @@ object PartyPolicy {
     fun canPayFee(view: PartyView): Boolean =
         view.open && view.feePayable && !view.feePaid && view.fee > 0 && view.walletBalance >= view.fee
 
+    /**
+     * **«ادفع الأجرة من محفظتي» لاحقاً** (قرارُ المالك ٢٠٢٦-١١-٢٩) — قال «نعم» بلا الخيار، والأجرةُ ما زالت عليه
+     * ويقدر يدفعها كلَّها (الشروطُ نفسُها: دورُه قائم، قبل التسليم، والرصيدُ يكفي — والمحرّكُ يقرّرها في `fee_payable`).
+     */
+    fun latePayTarget(orders: List<PartyView>): PartyView? =
+        orders.firstOrNull { it.answer == "yes" && canPayFee(it) }
+
     /** **أتقف الخدمةُ على هذا الرمز؟** — الطلبُ انتهى أو ليس لي أو سُحبت الموافقة. */
     fun shouldStop(code: String?): Boolean =
         code == "live_location_inactive" || code == "not_found" || code == "party_not_consented"

@@ -142,6 +142,29 @@ object Party {
     }
 
     /**
+     * **«ادفع الأجرة من محفظتي» بعد «نعم»** (قرارُ المالك ٢٠٢٦-١١-٢٩) — البابُ نفسُه (`pay-fee`): الأجرةُ كلُّها
+     * أو لا شيء، ومرّةً واحدة؛ إعادةُ الضغط تردّ «مدفوعة» بلا خصمٍ ثانٍ.
+     */
+    fun payFee(context: Context, scope: CoroutineScope, view: PartyView) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                val updated = CustomerApi(AppCore.get().api).partyPayFee(view.orderId)
+                orders = orders.map { if (it.orderId == view.orderId) updated else it }
+                com.rahalgo.ui.Flash.ok(context.getString(R.string.party_fee_paid, com.rahalgo.ui.money(updated.fee)))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.rahalgo.ui.Flash.fail(com.rahalgo.ui.apiError(context, e))
+                refresh(scope)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /**
      * **بلا موقعٍ حيّ — عنوانُه المحفوظ الافتراضيّ مرّةً واحدة** (قرارُ المالك ٢٠٢٦-١١-٢٨)، **وبعد «نعم»
      * وحدَها**: لا إذنَ أو لا موقعَ فتصل الكابتنَ نقطةٌ أقربُ من لا شيء. بلا دقّة، ولا تتكرّر.
      */
@@ -266,5 +289,31 @@ fun PartyBanner(view: PartyView, modifier: Modifier = Modifier, onClick: () -> U
             style = Rahal.type.body,
             fontWeight = FontWeight.Bold,
         )
+    }
+}
+
+/**
+ * **بطاقةُ «ادفع الأجرة من محفظتي» بعد «نعم»** (قرارُ المالك ٢٠٢٦-١١-٢٩) — لمن قال «نعم» بلا الخيار والأجرةُ ما زالت
+ * عليه ورصيدُه يكفيها كلَّها. **الأجرةُ ورصيدُه وحدَهما** — لا مبالغَ غيرُها.
+ */
+@Composable
+fun PartyPayFeeCard(view: PartyView, busy: Boolean, modifier: Modifier = Modifier, onPay: () -> Unit) {
+    RahalCard(
+        modifier = modifier.fillMaxWidth().padding(horizontal = Rahal.space.md, vertical = Rahal.space.sm),
+        tone = StatusTone.Info,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Rahal.space.sm)) {
+            Text(
+                text = stringResource(R.string.party_pay_fee_note, com.rahalgo.ui.money(view.fee)),
+                color = Rahal.colors.ink,
+                style = Rahal.type.body,
+            )
+            RahalButton(onClick = onPay, enabled = !busy, tone = Tone.Success, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.party_pay_fee, com.rahalgo.ui.money(view.walletBalance)),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }

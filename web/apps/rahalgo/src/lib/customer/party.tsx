@@ -49,6 +49,14 @@ export function canPayFee(o: PartyView): boolean {
   return !!o.open && !!o.fee_payable && !o.fee_paid && fee > 0 && (o.wallet_balance ?? 0) >= fee;
 }
 
+/**
+ * **«ادفع الأجرة من محفظتي» لاحقاً** (قرارُ المالك ٢٠٢٦-١١-٢٩) — قال «نعم» بلا الخيار والأجرةُ ما زالت عليه
+ * ويقدر يدفعها كلَّها (المحرّكُ يقرّر الأهليّةَ في `fee_payable`).
+ */
+export function canPayFeeLate(o: PartyView): boolean {
+  return o.answer === "yes" && canPayFee(o);
+}
+
 /** **ولا أسرعَ من هذا** — مرآةُ مشاركة الطلب العاديّ. */
 const MIN_GAP_MS = 8_000;
 /** **ويُعاد آخرُ ما قُرئ كلَّ عشر.** */
@@ -76,6 +84,8 @@ interface PartyState {
   /** **ما تجري مشاركتُه الآن.** */
   sharingIds: string[];
   answer: (id: string, answer: "yes" | "no", payFee?: boolean) => Promise<string>;
+  /** **«ادفع الأجرة من محفظتي» بعد «نعم»** — يردّ نصَّ الخطأ أو فراغاً. */
+  payFee: (id: string) => Promise<string>;
   stop: (id: string) => Promise<void>;
 }
 
@@ -86,6 +96,7 @@ const Ctx = createContext<PartyState>({
   hide: () => undefined,
   sharingIds: [],
   answer: async () => "",
+  payFee: async () => "",
   stop: async () => undefined,
 });
 
@@ -184,6 +195,21 @@ export function PartyProvider({ children }: { children: ReactNode }) {
       }
     },
     [replace, markDead],
+  );
+
+  // **«ادفع الأجرة من محفظتي» بعد «نعم»** (قرارُ المالك ٢٠٢٦-١١-٢٩) — البابُ نفسُه: كلُّها أو لا شيء، ومرّةً واحدة.
+  const payFee = useCallback(
+    async (id: string): Promise<string> => {
+      try {
+        const v = await api<PartyView>(`/api/v1/my/party-orders/${id}/pay-fee`, { method: "POST", body: "{}" });
+        replace(v);
+        return "";
+      } catch (err) {
+        reload();
+        return errorText(err);
+      }
+    },
+    [replace, reload],
   );
 
   const stop = useCallback(
@@ -293,8 +319,8 @@ export function PartyProvider({ children }: { children: ReactNode }) {
   }, [sharingIds, markDead, reload]);
 
   const value = useMemo<PartyState>(
-    () => ({ orders, shownId, show: setShownId, hide: () => setShownId(""), sharingIds, answer, stop }),
-    [orders, shownId, sharingIds, answer, stop],
+    () => ({ orders, shownId, show: setShownId, hide: () => setShownId(""), sharingIds, answer, payFee, stop }),
+    [orders, shownId, sharingIds, answer, payFee, stop],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

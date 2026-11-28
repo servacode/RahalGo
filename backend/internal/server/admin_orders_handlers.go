@@ -171,6 +171,7 @@ func (s *Server) handleListOrders(w http.ResponseWriter, r *http.Request) {
 	// **وعمولةُ المنصّة من المتجر على البطاقة** (قرارُ المالك ٢٠٢٦-١٠-٢٦).
 	s.fillOrderCommission(r.Context(), res.Orders)
 	s.fillCommissionTaken(r.Context(), res.Orders)
+	s.fillPartyFeePaid(r.Context(), res.Orders)
 	s.orders.FillPayMerchantList(r.Context(), res.Orders)
 	// **وتفاصيلُ الزبون لثلاثةٍ وحدَهم** (قرارُ المالك ٢٠٢٦-١٠-٠٤، البند ٣).
 	s.writeOrdersJSON(w, s.maskOrderDetails(r, res.Orders), res)
@@ -281,6 +282,7 @@ func (s *Server) handleGetOrder(w http.ResponseWriter, r *http.Request) {
 	// **وعمولتُه وصافي المتجر كما على كرت السجلّ** — لقسم «المال» في ملفّ الطلب (٢٠٢٦-١٠-٣٠).
 	s.fillOrderCommission(r.Context(), one)
 	s.fillCommissionTaken(r.Context(), one)
+	s.fillPartyFeePaid(r.Context(), one)
 	strip := s.maskOrderDetails(r, one)
 	o = &one[0]
 	// **وموقعُ الزبون المباشر لمن يرى عنوانَه** (قرارُ المالك ٢٠٢٦-١٠-١٦) — ومن حُجب عنه

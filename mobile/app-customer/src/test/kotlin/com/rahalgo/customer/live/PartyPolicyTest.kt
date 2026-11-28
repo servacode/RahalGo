@@ -78,4 +78,16 @@ class PartyPolicyTest {
         assertFalse(PartyPolicy.canPayFee(base.copy(open = false)))
         assertFalse(PartyPolicy.canPayFee(base.copy(fee = 0, walletBalance = 0)))
     }
+    @Test
+    fun `late pay offered after a plain yes only while payable`() {
+        val yes = PartyView(orderId = "l", open = true, answer = "yes", feePayable = true, fee = 500, walletBalance = 700)
+        assertEquals("l", PartyPolicy.latePayTarget(listOf(yes))?.orderId)
+        // **لم يُجب بعد** ⇒ الخيارُ في بطاقة «نعم/لا» لا هنا؛ و«لا» لا دفع.
+        assertNull(PartyPolicy.latePayTarget(listOf(yes.copy(answer = ""))))
+        assertNull(PartyPolicy.latePayTarget(listOf(yes.copy(answer = "no"))))
+        assertNull(PartyPolicy.latePayTarget(listOf(yes.copy(feePaid = true))))
+        assertNull(PartyPolicy.latePayTarget(listOf(yes.copy(feePayable = false))))
+        assertNull(PartyPolicy.latePayTarget(listOf(yes.copy(walletBalance = 499))))
+        assertNull(PartyPolicy.latePayTarget(listOf(yes.copy(open = false))))
+    }
 }

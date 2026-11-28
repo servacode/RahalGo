@@ -15,7 +15,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { getMessages, defaultLocale, withPlatform, fmtMoney } from "@rahalgo/i18n";
 import { Alert, Button, IconLocation, usePlatform } from "@rahalgo/ui";
-import { canPayFee, usePartyOrders, type PartyView } from "@/lib/customer/party";
+import { canPayFee, canPayFeeLate, usePartyOrders, type PartyView } from "@/lib/customer/party";
 import { statusLabel } from "@/lib/customer/texts";
 
 const m = getMessages(defaultLocale);
@@ -129,14 +129,53 @@ export function PartyWaiting() {
   );
 }
 
-/** **لافتةُ «عم نشارك موقعك»** مع «إيقاف» — لكلّ طلبٍ يشارك. */
+/**
+ * **زرُّ «ادفع الأجرة من محفظتي» بعد «نعم»** (قرارُ المالك ٢٠٢٦-١١-٢٩) — لمن لم يختره مع «نعم» والأجرةُ ما زالت عليه
+ * ورصيدُه يكفيها كلَّها. البابُ نفسُه (`pay-fee`): مرّةً واحدة.
+ */
+function PayFeeLate({ o }: { o: PartyView }) {
+  const party = usePartyOrders();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (!canPayFeeLate(o)) return null;
+  const pay = async () => {
+    setBusy(true);
+    setErr("");
+    setErr(await party.payFee(o.order_id));
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-1 pt-1">
+      <p className="text-xs text-ink-muted">{P.payFeeNote.replace("{fee}", fmtMoney(o.fee ?? 0))}</p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void pay()}
+        className="w-full rounded-control bg-success px-4 py-2 text-sm font-bold text-on-bright transition-opacity hover:opacity-90 disabled:opacity-60"
+      >
+        {P.payFee.replace("{balance}", fmtMoney(o.wallet_balance ?? 0))}
+      </button>
+      {err && <Alert>{err}</Alert>}
+    </div>
+  );
+}
+
+/** **لافتةُ «عم نشارك موقعك»** مع «إيقاف» — لكلّ طلبٍ يشارك؛ ومعها «ادفع الأجرة من محفظتي» إن بقيت عليه. */
 export function PartySharing() {
   const party = usePartyOrders();
   const { name } = usePlatform();
   const rows = (party.orders ?? []).filter((o) => party.sharingIds.includes(o.order_id));
-  if (rows.length === 0) return null;
+  // **وقال «نعم» ثمّ أوقف المشاركة** — والأجرةُ ما زالت عليه: الزرُّ في بطاقةٍ وحدَه.
+  const payOnly = (party.orders ?? []).filter((o) => !party.sharingIds.includes(o.order_id) && canPayFeeLate(o));
+  if (rows.length === 0 && payOnly.length === 0) return null;
   return (
     <>
+      {payOnly.map((o) => (
+        <div key={o.order_id} className="surface-inset space-y-1 p-3">
+          <Details o={o} />
+          <PayFeeLate o={o} />
+        </div>
+      ))}
       {rows.map((o) => (
         <div key={o.order_id} className="surface-inset space-y-1 p-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -149,6 +188,7 @@ export function PartySharing() {
             </Button>
           </div>
           <Details o={o} />
+          <PayFeeLate o={o} />
         </div>
       ))}
     </>

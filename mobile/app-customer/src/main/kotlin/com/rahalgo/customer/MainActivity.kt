@@ -1553,12 +1553,24 @@ private fun SignedIn(
                     // والحديثُ يُفتح من «طلباتي» أو من الإشعار.
                     // **لافتةُ «لديك أمانة بانتظار ردّك»** في البيت (قرارُ المالك ٢٠٢٦-١١-٢٨) — والضغطُ يفتح البطاقة.
                     if (tab == Tab.Shop && over == Overlay.None) {
-                        com.rahalgo.customer.live.PartyPolicy.bannerTarget(com.rahalgo.customer.live.Party.orders)?.let { v ->
+                        val askV = com.rahalgo.customer.live.PartyPolicy.bannerTarget(com.rahalgo.customer.live.Party.orders)
+                        askV?.let { v ->
                             com.rahalgo.customer.live.PartyBanner(
                                 view = v,
                                 modifier = Modifier.align(Alignment.TopCenter),
                                 onClick = { com.rahalgo.customer.live.Party.open(scope, v.orderId) },
                             )
+                        }
+                        // **«ادفع الأجرة من محفظتي» بعد «نعم»** (قرارُ المالك ٢٠٢٦-١١-٢٩) — لمن لم يختره مع «نعم».
+                        if (askV == null) {
+                            com.rahalgo.customer.live.PartyPolicy.latePayTarget(com.rahalgo.customer.live.Party.orders)?.let { v ->
+                                com.rahalgo.customer.live.PartyPayFeeCard(
+                                    view = v,
+                                    busy = com.rahalgo.customer.live.Party.busy,
+                                    modifier = Modifier.align(Alignment.TopCenter),
+                                    onPay = { com.rahalgo.customer.live.Party.payFee(liveCtx, scope, v) },
+                                )
+                            }
                         }
                     }
                     if (liveChat.chats.isNotEmpty() && !((tab == Tab.Cart || tab == Tab.Custom) && over == Overlay.None)) {

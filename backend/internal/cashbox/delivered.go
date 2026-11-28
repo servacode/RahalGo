@@ -17,17 +17,19 @@ type DeliveredOrder struct {
 	DeliveryMode string `json:"delivery_mode"`
 	FeePayer     string `json:"fee_payer"`
 	// Origin/WAAmanah **أمانةُ واتساب بـ`merchant_cash`** — المرسِلُ دفع عند الاستلام لا متجر (٢٠٢٦-١١-٢٧).
-	Origin       string    `json:"origin"`
-	WAAmanah     bool      `json:"wa_amanah"`
-	Payment      string    `json:"payment_method"`
-	WalletPaid   int64     `json:"wallet_paid"`
-	CashDue      int64     `json:"cash_due"`
-	DeliveryFee  int64     `json:"delivery_fee"`
-	Commission   int64     `json:"platform_commission"`
-	Waived       int64     `json:"commission_waived"`
-	FreeWaived   int64     `json:"free_waived"`
-	MerchantName string    `json:"merchant_name"`
-	DeliveredAt  time.Time `json:"delivered_at"`
+	Origin   string `json:"origin"`
+	WAAmanah bool   `json:"wa_amanah"`
+	// PartyFeePaidAt **الطرفُ الآخر دفع الأجرةَ من محفظته** («ادفع الأجرة من محفظتي»، ٢٠٢٦-١١-٢٨) — فلا نقد.
+	PartyFeePaidAt *time.Time `json:"party_fee_paid_at,omitempty"`
+	Payment        string     `json:"payment_method"`
+	WalletPaid     int64      `json:"wallet_paid"`
+	CashDue        int64      `json:"cash_due"`
+	DeliveryFee    int64      `json:"delivery_fee"`
+	Commission     int64      `json:"platform_commission"`
+	Waived         int64      `json:"commission_waived"`
+	FreeWaived     int64      `json:"free_waived"`
+	MerchantName   string     `json:"merchant_name"`
+	DeliveredAt    time.Time  `json:"delivered_at"`
 	// CashCollected **ما قُيّد بذمّته من هذا الطلب** — مجموعُ سطور التحصيل، وصفرٌ لما لم يُقبض نقداً.
 	CashCollected int64 `json:"cash_collected"`
 }
@@ -39,7 +41,8 @@ const MaxDelivered = 500
 func (s *Service) Delivered(ctx context.Context, driverID string, from, to time.Time) ([]DeliveredOrder, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT o.id::text, o.number, o.kind, COALESCE(o.custom_mode, ''), COALESCE(o.delivery_mode, ''),
-		       COALESCE(o.fee_payer, ''), o.origin, o.wa_amanah, o.payment_method, o.wallet_paid, o.cash_due,
+		       COALESCE(o.fee_payer, ''), o.origin, o.wa_amanah,
+		       CASE WHEN o.party_fee_paid_by IS NOT NULL THEN o.party_fee_paid_at END, o.payment_method, o.wallet_paid, o.cash_due,
 		       o.delivery_fee, o.platform_commission, o.commission_waived, o.promo_delivery_waived,
 		       COALESCE(
 		           (SELECT string_agg(DISTINCT m.name, ' · ' ORDER BY m.name)
@@ -67,7 +70,7 @@ func (s *Service) Delivered(ctx context.Context, driverID string, from, to time.
 	for rows.Next() {
 		var d DeliveredOrder
 		if err := rows.Scan(&d.OrderID, &d.Number, &d.Kind, &d.CustomMode, &d.DeliveryMode,
-			&d.FeePayer, &d.Origin, &d.WAAmanah, &d.Payment, &d.WalletPaid, &d.CashDue,
+			&d.FeePayer, &d.Origin, &d.WAAmanah, &d.PartyFeePaidAt, &d.Payment, &d.WalletPaid, &d.CashDue,
 			&d.DeliveryFee, &d.Commission, &d.Waived, &d.FreeWaived,
 			&d.MerchantName, &d.DeliveredAt, &d.CashCollected); err != nil {
 			return nil, err

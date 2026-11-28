@@ -2111,6 +2111,16 @@ private fun TripCard(
                                 tint = CollectTint(),
                             )
                         }
+                        // **المستلمُ دفع الأجرةَ من محفظته** («ادفع الأجرة من محفظتي»، قرارُ المالك ٢٠٢٦-١١-٢٨) —
+                        // لا يقبض منه شيئاً، **ويُقال له صراحةً** كي لا يطالبه عند الباب.
+                        if (order.kind == "merchant_delivery" && order.feePayer == "recipient_wallet") {
+                            InfoBox(
+                                icon = R.drawable.ic_check_circle,
+                                text = stringResource(R.string.card_pay_recipient_wallet),
+                                tint = Rahal.colors.success,
+                                bold = true,
+                            )
+                        }
                         // **«ادفع للمتجر X من جيبك، واقبض من المستلم X»** (قرارُ المالك ٢٠٢٦-١٠-١٥) —
                         // خارجَ حساب المنصّة: لا يدخل صندوقَه ولا محفظتَه. **وفي «إحضار» بالعكس** (٢٠٢٦-١٠-١٦).
                         collectForStore(order)?.let { amt ->

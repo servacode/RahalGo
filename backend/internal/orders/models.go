@@ -441,6 +441,10 @@ type Order struct {
 	CommissionTaken *int64 `json:"commission_taken,omitempty"`
 	// CommissionWaived **ما مُحي من عمولته** («ما استلمت العمولة») — للوحة وحدَها، وصفرٌ يغيب.
 	CommissionWaived int64 `json:"commission_waived,omitempty"`
+	// PartyFeePaidAt **متى دفع الطرفُ الآخر أجرةَ التوصيل من محفظته** («ادفع الأجرة من محفظتي»، قرارُ المالك
+	// ٢٠٢٦-١١-٢٨) — للوحة وحدَها: كرتُ «مين دفع» يقول «من محفظة المستلم — مدفوعة» لا «نقداً». عرضٌ لا حساب،
+	// ويُملأ في ردّ الإدارة وحدَه (`server.fillPartyFeePaid`)، وفارغُه لا يخرج.
+	PartyFeePaidAt *time.Time `json:"party_fee_paid_at,omitempty"`
 	// **صافي المتجر** — `subtotal - commission`. **ويُحسب في المحرّك
 	// لا في التطبيق**: أربعةُ تطبيقاتٍ تحسبه أربعَ مرّاتٍ وتختلف.
 	MerchantNet int64 `json:"merchant_net,omitempty"`

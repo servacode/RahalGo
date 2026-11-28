@@ -32,9 +32,9 @@
     ],
     "setting_defs": 335,
     "behaviour_settings": 288,
-    "order_fields": 153,
+    "order_fields": 154,
     "test_files": 887,
-    "test_funcs": 3393
+    "test_funcs": 3394
   },
   "flows": [
     {
@@ -25440,6 +25440,12 @@
     },
     {
       "name": "TestPFEE06_NonPayerHasNoOption",
+      "file": "internal/qa/party_fee_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPFEE07_LatePaymentAfterPlainYes",
       "file": "internal/qa/party_fee_test.go",
       "package": "qa",
       "orphan": true
