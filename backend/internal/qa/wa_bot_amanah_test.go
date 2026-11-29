@@ -300,10 +300,7 @@ func TestWABOT11_AmanahSendUSD(t *testing.T) {
 	if st := h.statusOf(r.id); st != "accepted" {
 		t.Fatalf("**نزلت بلا موقع المستلِم**: %s", st)
 	}
-	if tr := h.POST("/api/v1/admin/orders/"+r.id+"/transition", admin.Token,
-		map[string]any{"to": "dispatching"}); tr.Code < 400 {
-		t.Fatalf("**المكتبُ أنزلها قبل موقع المستلِم**: %d", tr.Code)
-	}
+	// **والمكتبُ يقدر ينزلها بيده قبل الموقع** (قرارُ المالك ٢٠٢٦-١١-٢٩، TestWAAMN007) — لا يُجرَّب هنا.
 	if reply := h.API.HandleWALocation(ctxBG(), other, w.md.dropLat, w.md.dropLng, 6); reply == "" {
 		t.Fatal("**لا ردَّ على موقع المستلِم**")
 	}

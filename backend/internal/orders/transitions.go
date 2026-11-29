@@ -270,7 +270,11 @@ func (s *Service) applyTransitionTx(ctx context.Context, tx pgx.Tx, lo *lockedOr
 	}
 	// **وأمانةُ الواتساب لا تنزل للسائقين قبل موقع صاحبها** (قرارُ المالك ٢٠٢٦-١١-١١) — لا بيد المكتب
 	// ولا بكنسة: سائقٌ يُرسَل إلى لا مكان. **وتنزل وحدَها حين يصل** (`ApplyWhatsAppPickup`).
-	if origin == OriginWhatsApp && to == StDispatching {
+	//
+	// **إلّا إنزالَ الموظّف بيده** (قرارُ المالك ٢٠٢٦-١١-٢٩: «إذا ما بعتو الموقع فينا ننزّل الطلب
+	// للكباتن») — الكابتنُ يتّصل بالطرف الآخر. فالحارسُ للإنزال التلقائيّ وحدَه: بلا فاعل، أو
+	// إنزالُ موافقة البوت (`waBotApproveNote`)، أو الإنزالُ التلقائيّ بعد القبول (`autoDispatchNote`).
+	if origin == OriginWhatsApp && to == StDispatching && (actorID == "" || note == waBotApproveNote || note == autoDispatchNote) {
 		var waiting bool
 		if err := tx.QueryRow(ctx,
 			`SELECT `+WAHeldSQL("")+` FROM orders WHERE id = $1`, orderID).

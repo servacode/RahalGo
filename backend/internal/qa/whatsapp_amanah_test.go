@@ -133,14 +133,10 @@ func TestWAAMN002_WaitsForSenderThenDispatches(t *testing.T) {
 		}
 	}
 
-	// ── ٣ · لا يراه سائقٌ، ولا ينزله المكتبُ بيده ───────────────────────────
+	// ── ٣ · لا يراه سائقٌ وحدَه (والمكتبُ ينزلها بيده — TestWAAMN007) ───────────
 	if containsID(h.GET("/api/v1/driver/queue", drv.Token), id) ||
 		containsID(h.GET("/api/v1/driver/orders", drv.Token), id) {
 		t.Fatalf("**السائقُ يرى أمانةً بلا نقطة استلام**")
-	}
-	if tr := h.POST("/api/v1/admin/orders/"+id+"/transition", ops.Token,
-		map[string]any{"to": "dispatching"}); tr.Err() != "wa_pickup_pending" {
-		t.Fatalf("**المكتبُ أنزلها قبل الموقع**: %d / %s", tr.Code, tr.Err())
 	}
 
 	// ── ٤ · موقعُ المستلِم يملأ التسليمَ وحدَه ────────────────────────────
@@ -335,5 +331,27 @@ func TestWAAMN006_RecipientToldOnPickup(t *testing.T) {
 			t.Fatalf("**المستلِمُ لم يصله «تم استلام أمانتك»**: %+v", n.to(recipient))
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// TestWAAMN007_OpsDispatchesWithoutLocation **الموظّفُ ينزّل الأمانةَ للكباتن بيده قبل الموقع**
+// (قرارُ المالك ٢٠٢٦-١١-٢٩) — الطرفان لم يبعثا موقعَيهما، والكابتنُ يتّصل بهما.
+//
+// **وعلى الشيفرة القديمة**: يُردّ `wa_pickup_pending` ويبقى «مقبولاً».
+func TestWAAMN007_OpsDispatchesWithoutLocation(t *testing.T) {
+	h := New(t)
+	_ = waSimpleFx(t, h, "منطقةُ WA-AMN-007")
+	ops := h.NewUser("operations")
+	r := waPost(t, h, ops.Token, waAmanahBody(uniqPhone(), uniqPhone(), 600))
+	id := waCreated(t, r)
+	if st := h.statusOf(id); st != "accepted" {
+		t.Fatalf("**نزلت وحدَها قبل الموقع**: %s", st)
+	}
+	if tr := h.POST("/api/v1/admin/orders/"+id+"/transition", ops.Token,
+		map[string]any{"to": "dispatching"}); tr.Code >= 400 {
+		t.Fatalf("**المكتبُ لم يستطع إنزالَها**: %d / %s", tr.Code, tr.Err())
+	}
+	if st := h.statusOf(id); st != "dispatching" && st != "assigned" {
+		t.Fatalf("**لم تنزل للكباتن**: %s", st)
 	}
 }
