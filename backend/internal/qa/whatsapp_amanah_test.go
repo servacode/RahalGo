@@ -42,6 +42,25 @@ func waLocReqCount(t *testing.T, h *Harness, orderID, target, phone string) int 
 	return n
 }
 
+// waLocReqRows **طلباتُ الموقع المكتوبة** — وصلت رسالتُها أو لا.
+func waLocReqRows(t *testing.T, h *Harness, orderID, target, phone string) int {
+	t.Helper()
+	var n int
+	if err := h.Pool.QueryRow(ctxBG(), `SELECT count(*) FROM recipient_location_requests
+		WHERE order_id = $1 AND mode = 'whatsapp' AND target = $2 AND phone = $3`,
+		orderID, target, phone).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// waAmanahRegisteredFor **رسالةُ مستلم أمانة المكتب** — نصُّ `server.waAmanahRecipientRegistered`.
+func waAmanahRegisteredFor(sender string) string {
+	return "السلام عليكم ورحمة الله وبركاته\n" +
+		"لديك أمانة من " + sender + " عن طريق تطبيق رحّال غو للتسوق وطلبات التوصيل بالرقة ✅\n" +
+		"لما يكون الكابتن بالطريق لعندك منبعتلك رسالة."
+}
+
 // TestWAAMN001_Validations **حرّاسُ الإنشاء** — رقمُ صاحب الأمانة، ورقمان مختلفان، ولا متجرَ ولا ثمن.
 //
 // **وعلى الشيفرة القديمة**: `amanah` يُهمَل فيُردّ الطلبُ بـ`wa_store_required` في كلّ حال.
@@ -124,13 +143,17 @@ func TestWAAMN002_WaitsForSenderThenDispatches(t *testing.T) {
 	}
 
 	// ── ٢ · رسالتان لرقمين: «لديك أمانة» ─────────────────────────────────
-	if waLocReqCount(t, h, id, "dropoff", recipient) != 1 || waLocReqCount(t, h, id, "pickup", sender) != 1 {
-		t.Fatalf("**طلبا الموقع لم يُكتبا للطرفين**")
+	// **والمستلمُ ما بينطلب موقعُه بالأوّل** (قرارُ المالك ٢٠٢٦-١٢-٠١) — طلبُ موقعه مكتوبٌ بلا رسالة،
+	// ورسالتُه «لديك أمانة» بلا طلب موقع.
+	if waLocReqRows(t, h, id, "dropoff", recipient) != 1 || waLocReqCount(t, h, id, "dropoff", recipient) != 0 ||
+		waLocReqCount(t, h, id, "pickup", sender) != 1 {
+		t.Fatalf("**طلبا الموقع للطرفين**")
 	}
-	for name, p := range map[string]string{"صاحب الأمانة": sender, "المستلم": recipient} {
-		if msgs := n.to(p); len(msgs) != 1 || msgs[0].text != waLocText(true) {
-			t.Fatalf("**رسالةُ %s**: %+v", name, msgs)
-		}
+	if msgs := n.to(sender); len(msgs) != 1 || msgs[0].text != waLocText(true) {
+		t.Fatalf("**رسالةُ صاحب الأمانة**: %+v", msgs)
+	}
+	if msgs := n.to(recipient); len(msgs) != 1 || msgs[0].text != waAmanahRegisteredFor("أبو خالد") {
+		t.Fatalf("**رسالةُ المستلم**: %+v", msgs)
 	}
 
 	// ── ٣ · لا يراه سائقٌ وحدَه (والمكتبُ ينزلها بيده — TestWAAMN007) ───────────
@@ -226,7 +249,7 @@ func TestWAAMN003_PinnedSenderGoesStraightToDrivers(t *testing.T) {
 	if waLocReqCount(t, h, id, "pickup", sender) != 0 || len(n.to(sender)) != 0 {
 		t.Fatalf("**طُلب الموقعُ من صاحب أمانةٍ نقطتُه معروفة**")
 	}
-	if msgs := n.to(recipient); len(msgs) != 1 || msgs[0].text != waLocText(true) {
+	if msgs := n.to(recipient); len(msgs) != 1 || msgs[0].text != waAmanahRegisteredFor("أبو خالد") {
 		t.Fatalf("**رسالةُ المستلِم**: %+v", msgs)
 	}
 }
@@ -255,9 +278,9 @@ func TestWAAMN004_StoreModeUnchanged(t *testing.T) {
 	if (status != "dispatching" && status != "assigned") || amanah || fetchStatus != nil || pickups != 0 {
 		t.Fatalf("**وضعُ المتجر تغيّر**: %s · أمانة %v · ثمن %v · طلباتُ استلام %d", status, amanah, fetchStatus, pickups)
 	}
-	// **رقمُ الطلب وأجرتُه أوّلاً** (قرارُ المالك ٢٠٢٦-١١-٢٧) ثمّ رسالةُ الموقع.
-	if msgs := n.to(phone); len(msgs) != 2 || !strings.HasPrefix(msgs[0].text, "تم تسجيل طلبك رقم #") ||
-		msgs[1].text != waLocTextWA() {
+	// **رقمُ الطلب وأجرتُه واسمُ المتجر** (قرارُ المالك ٢٠٢٦-١١-٢٧ و٢٠٢٦-١٢-٠١) — وبلا طلب موقع.
+	if msgs := n.to(phone); len(msgs) != 1 || !strings.HasPrefix(msgs[0].text, "تم تسجيل طلبك رقم #") ||
+		!strings.HasSuffix(msgs[0].text, "الطلب من: فلافل الأمير") {
 		t.Fatalf("**رسالةُ الزبون**: %+v", msgs)
 	}
 	if r.JSON()["pickup_pending"] != false {

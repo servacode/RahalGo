@@ -459,15 +459,27 @@ func (s *Server) handleCreateWhatsAppOrder(w http.ResponseWriter, r *http.Reques
 				// **والأمانةُ تقول «لديك أمانة» للطرفين** (`locReqText`).
 				// **ورقمُ الطلب وأجرتُه للزبون** (قرارُ المالك ٢٠٢٦-١١-٢٧) — قبل رسالة الموقع. والأمانةُ
 				// لها طرفان ورسالتُها الخاصّة، فلا تُرسل لها هنا.
-				if !c.Amanah && c.Fee > 0 && strings.TrimSpace(phone) != "" {
-					s.sendText(ctx, phone, fmt.Sprintf(waOrderFeeText, c.Number, c.Fee))
+				//
+				// **وموقعُ المستلم ما بينطلب بالأوّل** (قرارُ المالك ٢٠٢٦-١٢-٠١): «مانطلب من الزبون الموقع بس
+				// نبلغه ان سجلنا طلبه». طلبُ الموقع بينكتب مربوط بالطلب بلا رسالة، **ورسالة «شارك موقعك
+				// المباشر» بتوصله لما يستلم الكابتن** (`SweepWAPartyLiveNudge`) — وقتها المشاركة ما بتخلص
+				// قبل ما يوصل. وإذا بعت موقعه لحاله قبلها بينقبل متل قبل.
+				if strings.TrimSpace(phone) != "" {
+					switch {
+					case c.Amanah:
+						s.sendText(ctx, phone, waAmanahRecipientRegistered(req.SenderName))
+					case c.Fee > 0:
+						s.sendText(ctx, phone, waFrom(fmt.Sprintf(waOrderFeeText, c.Number, c.Fee), c.StoreName))
+					default:
+						s.sendText(ctx, phone, waFrom(fmt.Sprintf(waOrderRegisteredText, c.Number), c.StoreName))
+					}
+				}
+				if auto != nil {
+					s.partyInvite(ctx, auto.id)
 				}
 				text := locReqModeWhatsApp
 				if c.Amanah {
 					text = "amanah"
-				}
-				if auto != nil {
-					s.locReqSend(ctx, auto.id, phone, text, auto.token, auto.expires)
 				}
 				if sender != nil {
 					s.locReqSend(ctx, sender.id, senderPhone, text, sender.token, sender.expires)

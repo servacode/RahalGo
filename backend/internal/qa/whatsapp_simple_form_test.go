@@ -79,12 +79,13 @@ func TestWAORD040_StoreNameAndPhoneOnly(t *testing.T) {
 	// **وطلبُ الموقع والعنوان كُتب مربوطاً ووصلت رسالتُه** — نصُّ المالك ومعه سطرُ العنوان.
 	var linked int
 	_ = h.Pool.QueryRow(ctxBG(), `SELECT count(*) FROM recipient_location_requests
-		WHERE order_id = $1 AND mode = 'whatsapp' AND phone = $2 AND whatsapp_sent`, id, phone).Scan(&linked)
+		WHERE order_id = $1 AND mode = 'whatsapp' AND phone = $2 AND NOT whatsapp_sent`, id, phone).Scan(&linked)
 	if linked != 1 {
 		t.Fatalf("**طلبُ الموقع لم يُكتب تلقائيّاً مربوطاً بالطلب**: %d", linked)
 	}
-	if msgs := n.toNoFee(phone); len(msgs) != 1 || msgs[0].text != waLocTextWA() {
-		t.Fatalf("**رسالةُ الموقع والعنوان**: %+v", msgs)
+	// **ولا طلبَ موقعٍ بالأوّل** (قرارُ المالك ٢٠٢٦-١٢-٠١) — رسالةُ التسجيل وحدَها.
+	if msgs := n.toNoFee(phone); len(msgs) != 0 || len(n.to(phone)) != 1 {
+		t.Fatalf("**رسالةُ الزبون**: %+v", n.to(phone))
 	}
 	// **والسائقُ يراه** — بلا نقطة استلام، واسمُ المتجر وحدَه.
 	drv := h.driverOf(id)
@@ -104,7 +105,7 @@ func TestWAORD040_StoreNameAndPhoneOnly(t *testing.T) {
 	if pm == nil || *pm != w.md.fx.M.ID || !pk {
 		t.Fatalf("**متجرُنا بمعرّفه**: %v / %v", pm, pk)
 	}
-	if msgs := n.toNoFee(p2); len(msgs) != 1 {
+	if msgs := n.to(p2); len(msgs) != 1 {
 		t.Fatalf("**رسالةُ متجرنا**: %+v", msgs)
 	}
 }
@@ -120,7 +121,7 @@ func TestWAORD041_LocationOnlyNoAddressLine(t *testing.T) {
 	ops := h.NewUser("operations")
 	phone := uniqPhone()
 	_ = waCreated(t, waPost(t, h, ops.Token, waSimpleBody(phone, 600)))
-	msgs := n.toNoFee(phone)
+	msgs := n.to(phone)
 	if len(msgs) == 0 {
 		t.Fatal("**لا رسالةَ للزبون**")
 	}
@@ -129,8 +130,9 @@ func TestWAORD041_LocationOnlyNoAddressLine(t *testing.T) {
 			t.Fatalf("**الرسالةُ تطلب عنواناً مكتوباً**: %q", m)
 		}
 	}
-	if !strings.Contains(msgs[0].text, "موقعك") {
-		t.Fatalf("**الرسالةُ لا تطلب الموقع**: %q", msgs[0])
+	// **والموقعُ ما بينطلب بالأوّل** (قرارُ المالك ٢٠٢٦-١٢-٠١) — بيوصل طلبه بعد الاستلام (TestWAPLIVE01).
+	if strings.Contains(msgs[0].text, "موقعك") {
+		t.Fatalf("**الرسالةُ الأولى تطلب الموقع**: %q", msgs[0])
 	}
 }
 

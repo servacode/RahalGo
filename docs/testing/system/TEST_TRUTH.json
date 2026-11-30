@@ -33,8 +33,8 @@
     "setting_defs": 335,
     "behaviour_settings": 288,
     "order_fields": 154,
-    "test_files": 887,
-    "test_funcs": 3395
+    "test_files": 888,
+    "test_funcs": 3396
   },
   "flows": [
     {
@@ -30492,6 +30492,12 @@
     {
       "name": "TestWALocationReplyIgnoredWhenNothingOpen",
       "file": "internal/qa/wa_location_reply_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAPLIVE01_RecipientNudgedAfterPickupThenLive",
+      "file": "internal/qa/wa_party_live_test.go",
       "package": "qa",
       "orphan": true
     },

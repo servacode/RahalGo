@@ -21,6 +21,7 @@ package server
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -94,13 +95,42 @@ func (s *Server) waPartyLive(ctx context.Context, phone string, lat, lng, accura
 	return waPartyLiveReply, true
 }
 
-// waPartyNudgeDropoff / waPartyNudgePickup **نصّا التذكير** — بلا رابط (قرار المالك ٢٠٢٦-١١-٠٦).
-const (
-	waPartyNudgeDropoff = "الكابتن استلم الطلب وجاي لعندك 🚗 شارك موقعك المباشر ليوصلك بالضبط: " +
-		"اضغط 📎 ← الموقع ← شارك الموقع المباشر"
-	waPartyNudgePickup = "الكابتن جاي لعندك ياخد الطلب 🚗 شارك موقعك المباشر ليوصلك بالضبط: " +
-		"اضغط 📎 ← الموقع ← شارك الموقع المباشر"
-)
+// waPartyNudgeHowTo **كيف يشارك** — بلا رابط (قرار المالك ٢٠٢٦-١١-٠٦).
+const waPartyNudgeHowTo = "شارك موقعك المباشر ليوصلك بالضبط: اضغط 📎 ← الموقع ← شارك الموقع المباشر"
+
+// waPartyNudgeText **نصُّ التذكير باسم صاحب العلاقة** (قرارُ المالك ٢٠٢٦-١٢-٠١: «لازم يعرف مين الي بدو
+// الموقع وليش») — المستلم بيعرف من مين الطلب أو الأمانة، والمسلّم بيعرف لمين.
+//
+//	dropoff  «لديك طلب من متجر فلان» · «لديك أمانة من فلان» — والكابتن استلم وجاي.
+//	pickup   «الكابتن جاي ياخد الأمانة لـ فلان» · fetch «ياخد طلب متجر فلان».
+func waPartyNudgeText(role string, amanah bool, name string) string {
+	name = strings.TrimSpace(name)
+	what := "طلب"
+	if amanah {
+		what = "أمانة"
+	}
+	var line string
+	if role == orders.PartyDropoff {
+		line = "لديك " + what
+		if name != "" {
+			line += " من " + name
+		}
+		line += " عن طريق تطبيق رحّال غو 🚗 الكابتن استلم"
+		if amanah {
+			line += "ها"
+		} else {
+			line += "ه"
+		}
+		line += " وجاي لعندك."
+	} else {
+		line = "الكابتن جاي لعندك من تطبيق رحّال غو ياخد ال" + what
+		if name != "" {
+			line += " لـ " + name
+		}
+		line += " 🚗"
+	}
+	return line + "\n" + waPartyNudgeHowTo
+}
 
 // waPartyNudgeAfter **كم منستنّى بعد الاستلام أو القبول** قبل التذكير.
 const waPartyNudgeAfter = time.Minute
@@ -112,11 +142,24 @@ func (s *Server) SweepWAPartyLiveNudge(ctx context.Context) int {
 		return 0
 	}
 	rows, err := s.pg.Query(ctx, `
-		SELECT l.id::text, l.phone, r.role
+		SELECT l.id::text, l.phone, r.role,
+		       o.wa_amanah OR (o.kind = 'custom' AND o.custom_mode = 'amanah'),
+		       CASE WHEN r.role = 'dropoff' THEN
+		            CASE WHEN o.kind = 'custom' AND o.custom_mode = 'amanah' AND o.amanah_direction = 'send'
+		                      THEN COALESCE(cu.full_name, '')
+		                 WHEN o.wa_amanah OR (o.kind = 'custom' AND o.custom_mode = 'amanah')
+		                      THEN COALESCE(NULLIF(o.amanah_holder_name, ''), NULLIF(o.pickup_name, ''), '')
+		                 ELSE COALESCE(NULLIF(m.name, ''), NULLIF(o.pickup_name, ''), NULLIF(l.store_label, ''), '') END
+		       ELSE
+		            CASE WHEN o.kind = 'merchant_delivery' THEN COALESCE(m.name, '')
+		                 ELSE COALESCE(NULLIF(o.recipient_name, ''), NULLIF(cu.full_name, ''), '') END
+		       END
 		  FROM recipient_location_requests l
 		  JOIN orders o ON o.id = l.order_id
+		  LEFT JOIN users cu ON cu.id = o.customer_id
+		  LEFT JOIN merchants m ON m.id = o.merchant_id
 		  CROSS JOIN LATERAL (SELECT `+partyRoleSQL+` AS role) r
-		 WHERE l.live_nudge_at IS NULL AND l.whatsapp_sent AND l.expires_at > now()
+		 WHERE l.live_nudge_at IS NULL AND l.expires_at > now()
 		   AND l.created_at > now() - interval '1 day'
 		   AND o.driver_id IS NOT NULL AND `+partyOpenSQL+`
 		   AND CASE WHEN r.role = 'dropoff' THEN
@@ -137,11 +180,14 @@ func (s *Server) SweepWAPartyLiveNudge(ctx context.Context) int {
 		s.logger.Warn("تذكير موقع الطرف: القراءة سقطت", "error", err)
 		return 0
 	}
-	type cand struct{ id, phone, role string }
+	type cand struct {
+		id, phone, role, name string
+		amanah                bool
+	}
 	var cands []cand
 	for rows.Next() {
 		var c cand
-		if err := rows.Scan(&c.id, &c.phone, &c.role); err != nil {
+		if err := rows.Scan(&c.id, &c.phone, &c.role, &c.amanah, &c.name); err != nil {
 			rows.Close()
 			s.logger.Warn("تذكير موقع الطرف: القراءة سقطت", "error", err)
 			return 0
@@ -160,10 +206,7 @@ func (s *Server) SweepWAPartyLiveNudge(ctx context.Context) int {
 		if err != nil || tag.RowsAffected() == 0 {
 			continue
 		}
-		text := waPartyNudgePickup
-		if c.role == orders.PartyDropoff {
-			text = waPartyNudgeDropoff
-		}
+		text := waPartyNudgeText(c.role, c.amanah, c.name)
 		sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 		ok := s.sendText(sendCtx, c.phone, text)
 		cancel()
