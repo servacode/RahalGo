@@ -2473,32 +2473,21 @@ private fun TripCard(
                         // **فيتّصل به السائقُ أو يراسله** ليعرف أين الأمانة إن لم يشارك موقعَه.
                         // **و«أبعت أمانة»: المستلِمُ بعد الاستلام** (٢٠٢٦-١١-١٩) — هو اللي بتسلّمه.
                         val send = isAmanahSend(order)
-                        val holder = order.holderPhone.takeIf {
+                        // **والاسمُ وحدَه بلا رقم** (قرارُ المالك ٢٠٢٦-١١-٣٠: «الرقم ما لازم يشوفه السائق») —
+                        // الخادمُ لا يرسله أصلاً، فلا زرَّ اتّصال؛ والكابتنُ يتّصل بالمكتب.
+                        val holderName = order.holderName.takeIf {
                             order.kind == "custom" && order.customMode == "amanah" && it.isNotBlank() && pickedUp == send
                         }
-                        if (holder != null) {
+                        if (holderName != null) {
                             Text(
                                 stringResource(
-                                    if (send) R.string.amanah_recipient_line else R.string.amanah_holder_line,
-                                    order.holderName.ifBlank { "—" },
-                                    holder,
+                                    if (send) R.string.amanah_recipient_name_line else R.string.amanah_holder_name_line,
+                                    holderName,
                                 ),
                                 color = Rahal.colors.ink,
                                 fontWeight = FontWeight.Bold,
                                 style = Rahal.type.body,
                             )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rahal.space.sm)) {
-                                ContactButton(
-                                    icon = com.rahalgo.ui.R.drawable.ic_phone,
-                                    label = R.string.contact_call_short,
-                                    modifier = Modifier.weight(1f),
-                                ) { dial(ctx, holder) }
-                                ContactButton(
-                                    icon = com.rahalgo.ui.R.drawable.ic_whatsapp,
-                                    label = R.string.contact_wa_short,
-                                    modifier = Modifier.weight(1f),
-                                ) { openWhatsApp(ctx, holder, "") }
-                            }
                         }
                         val canEdit = canRequestEdit(order)
                         if (storePhone != null || recipient != null || canEdit) {

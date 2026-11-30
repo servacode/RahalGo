@@ -176,10 +176,10 @@ func TestWAAMN002_WaitsForSenderThenDispatches(t *testing.T) {
 		t.Fatalf("**السائقُ القريبُ لا يرى الأمانةَ بعد نزولها**")
 	}
 
-	// ── ٦ · السائقُ يقرأ «استلام من» صاحب الأمانة ورقمَه — بلا تحديث تطبيقه ────────
+	// ── ٦ · السائقُ يقرأ «استلام من» صاحب الأمانة باسمه وحدَه — لا رقم (المالك ٢٠٢٦-١١-٣٠) ──
 	d2 := h.driverOf(id)
 	got := driverOrderOf(t, h, d2.Token, id)
-	if got["merchant_name"] != "أبو خالد" || got["merchant_phone"] != sender {
+	if got["merchant_name"] != "أبو خالد" || got["merchant_phone"] != nil {
 		t.Fatalf("**السائقُ لا يرى صاحبَ الأمانة**: %v / %v", got["merchant_name"], got["merchant_phone"])
 	}
 	// **والمبلغُ يُكتب في الأمانة كثمن البضاعة** (قرارُ المالك ٢٠٢٦-١١-٢٧، يلغي «لا ثمن» ٢٠٢٦-١١-١١).

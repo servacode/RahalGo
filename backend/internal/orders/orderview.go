@@ -197,14 +197,14 @@ var audienceAllow = map[Audience]map[string]bool{
 		// **«طلب واتساب» على بطاقته** (قرارُ المالك ٢٠٢٦-١١-٠٥).
 		"origin": true,
 		// **و«استلم الأمانة من» / «سلّمها لـ»** لأمانة الواتساب (قرارُ المالك ٢٠٢٦-١١-١٢).
-		"wa_amanah":                    true,
-		"custom_fee_source":            true,
-		"custom_goods_pending":         true,
-		"custom_mode":                  true,
-		"amanah_pickup_lat":            true,
-		"amanah_pickup_lng":            true,
-		"holder_name":                  true,
-		"holder_phone":                 true,
+		"wa_amanah":            true,
+		"custom_fee_source":    true,
+		"custom_goods_pending": true,
+		"custom_mode":          true,
+		"amanah_pickup_lat":    true,
+		"amanah_pickup_lng":    true,
+		"holder_name":          true,
+		// **ولا رقمَ لصاحب الأمانة** (قرارُ المالك ٢٠٢٦-١١-٣٠): الكابتنُ يرى الاسمَ وحدَه.
 		"amanah_direction":             true,
 		"custom_fee_snapshot":          true,
 		"custom_driver_may_change_fee": true,
@@ -595,8 +595,8 @@ func ViewFor(a Audience, o *Order) map[string]any {
 // maskDriverContacts **ما كتبه الزبونُ بيده يُقرأ للسائق بلا رقم تواصل** (قرارُ المالك
 // ٢٠٢٦-١١-٠٥، البند ١ج): الملاحظاتُ ونصُّ الطلب الخاصّ والعنوانُ وملاحظةُ كلّ صنف —
 // **فرقمٌ مُخفى في الحديث لا يصل من بطاقة الطلب.** **وبالقراءة وحدَها**: الأصلُ في
-// القاعدة للإدارة. **ولا يُمسّ رقمُ صاحب الأمانة** (`holder_phone`): السائقُ يتّصل به
-// بقرار المالك ٢٠٢٦-١٠-٣٠.
+// القاعدة للإدارة. **ورقمُ صاحب الأمانة لا يصل السائقَ أصلاً** (`holder_phone`، قرارُ
+// المالك ٢٠٢٦-١١-٣٠ يلغي اتّصالَه به ٢٠٢٦-١٠-٣٠).
 func maskDriverContacts(out map[string]any) {
 	for _, k := range []string{"notes", "custom_request", "address_text"} {
 		if v, ok := out[k].(string); ok && v != "" {

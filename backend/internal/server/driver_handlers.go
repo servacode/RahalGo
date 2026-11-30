@@ -658,7 +658,9 @@ const driverOrderSelect = `
 	       -- **والعمودُ باقٍ في القاعدة ولا يُقرأ** — وحذفُ عمودٍ فيه
 	       -- بياناتٌ قرارُ مالكٍ لا تنظيفُ شيفرة.
 	       -- **وفي طلب الواتساب رقمُ المتجر المكتوب** — زرُّ الاتّصال عند السائق (٢٠٢٦-١١-٠٥).
-	       COALESCE(NULLIF(mo.phone::text, ''), NULLIF(o.pickup_phone, '')),
+	       -- **ولا رقمَ لصاحب أمانة الواتساب** (قرارُ المالك ٢٠٢٦-١١-٣٠) — pickup_phone فيها رقمُ شخص.
+	       CASE WHEN o.wa_amanah THEN NULL
+	            ELSE COALESCE(NULLIF(mo.phone::text, ''), NULLIF(o.pickup_phone, '')) END,
 	       -- **وأقربُ معلمٍ ملصقاً بالعنوان** (قرارُ المالك ٢٠٢٦-١٠-٢١، هجرة ٠٤٦٧) —
 	       -- كما في orders.ViewFor للسائق: الحقلُ نفسُه فلا تحديثَ للتطبيق.
 	       concat_ws(' · ', NULLIF(o.address_text, ''), NULLIF(o.near_landmark, '')),
@@ -794,8 +796,9 @@ const driverOrderSelect = `
 	       -- **وللسائق المُسنَد وحدَه** — لا لمن يرى الطلبَ في الطابور ($1 السائلُ نفسُه).
 	       CASE WHEN o.kind = 'custom' AND o.custom_mode = 'amanah' AND o.driver_id = $1::uuid
 	            THEN COALESCE(o.amanah_holder_name, '') ELSE '' END,
-	       CASE WHEN o.kind = 'custom' AND o.custom_mode = 'amanah' AND o.driver_id = $1::uuid
-	            THEN COALESCE(o.amanah_holder_phone, '') ELSE '' END,
+	       -- **ولا رقمَ لصاحب الأمانة أبداً** (قرارُ المالك ٢٠٢٦-١١-٣٠: «الرقم ما لازم يشوفه السائق ولا
+	       -- يقدر ياخذه أصلاً») — الاسمُ وحدَه. والحقلُ باقٍ فارغاً كي لا ينكسر التطبيقُ القديم.
+	       '',
 	       -- **وأصلُ الطلب** — «طلب واتساب» على البطاقة (قرارُ المالك ٢٠٢٦-١١-٠٥).
 	       o.origin, o.wa_amanah,
 	       CASE WHEN o.kind = 'custom' AND o.custom_mode = 'amanah' THEN o.amanah_direction ELSE '' END,

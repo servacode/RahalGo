@@ -93,8 +93,9 @@ func TestAmanahHolder_RequiredAndVisible(t *testing.T) {
 	drv := h.NewUser("driver")
 	assignDriver(t, h, id, drv.ID)
 	got := driverOrderOf(t, h, drv.Token, id)
-	if got["holder_name"] != "أبو علي" || got["holder_phone"] != "+963933123456" {
-		t.Fatalf("السائقُ لا يرى صاحبَ الأمانة: %v / %v", got["holder_name"], got["holder_phone"])
+	// **الاسمُ وحدَه والرقمُ لا** (قرارُ المالك ٢٠٢٦-١١-٣٠).
+	if got["holder_name"] != "أبو علي" || (got["holder_phone"] != nil && got["holder_phone"] != "") {
+		t.Fatalf("السائقُ وصاحبُ الأمانة: %v / %v", got["holder_name"], got["holder_phone"])
 	}
 	// **وبلا موقعٍ لا نقطةَ استلام** — يتّصل به.
 	if got["pickup_lat"] != nil {

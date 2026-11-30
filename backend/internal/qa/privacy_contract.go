@@ -271,7 +271,7 @@ var OrderPrivacy = map[string]FieldRule{
 	"amanah_pickup_lng": {Ref: "موقعُ الأمانة — حدّده الزبون ويراه السائق (٢٠٢٦-١٠-٣٠)", Vis: v(VisAllowed, VisForbidden, VisAllowed, VisForbidden, VisAllowed)},
 	"holder_name":       {Ref: "صاحبُ الأمانة — كتبه الزبون ويتّصل به السائق (٢٠٢٦-١٠-٣٠)", Vis: v(VisAllowed, VisForbidden, VisAllowed, VisForbidden, VisAllowed)},
 	"amanah_direction":  {Ref: "أمانة «أبعت» أم «أستقبل» (٢٠٢٦-١١-١٩)", Vis: v(VisAllowed, VisForbidden, VisAllowed, VisForbidden, VisAllowed)},
-	"holder_phone":      {Ref: "رقمُ صاحب الأمانة — كتبه الزبون ويتّصل به السائق (٢٠٢٦-١٠-٣٠)", Vis: v(VisAllowed, VisForbidden, VisAllowed, VisForbidden, VisAllowed)},
+	"holder_phone":      {Ref: "رقمُ صاحب الأمانة — كتبه الزبون، ولا يصل السائقَ (٢٠٢٦-١١-٣٠)", Vis: v(VisAllowed, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
 	"dropoff_known":     {Ref: "أنقطةُ التسليم معروفة — وإلّا لا يُتبَع المسار", Vis: v(VisForbidden, VisForbidden, VisAllowed, VisForbidden, VisAllowed)},
 	// **ووضعُ التوصيلة والمبلغُ الذي يُقبض من المستلِم** (قرارُ المالك ٢٠٢٦-١٠-١٥) — للسائق والإدارة،
 	// **وللمتجر في توصيلته وحدَها** (`AudienceMerchantDelivery`). والمبلغُ عرضٌ لا يدخل الدفتر.
