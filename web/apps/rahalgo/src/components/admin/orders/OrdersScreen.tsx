@@ -2703,7 +2703,6 @@ function HistoryCard({
 }) {
   const C = H.card;
   const { can } = useAuth();
-  const [chatOpen, setChatOpen] = useState(false);
   const closed = CLOSED_STATUSES.has(o.status);
   const delivered = o.status === "delivered" || o.status === "refunded";
   const ended = closed && o.status !== "delivered";
@@ -3001,12 +3000,7 @@ function HistoryCard({
           {H.detailsBtn}
         </Button>
         {!NO_INVOICE.has(o.status) && <InvoiceButton order={o} />}
-        {can("orders.communications.read") && (
-          <Button variant="secondary" onClick={() => setChatOpen(true)}>
-            <IconChat size={14} />
-            {C.chatBtn}
-          </Button>
-        )}
+        {/* **والدردشةُ من `actions`** (`OrderActions`) — كانت هنا أيضاً فظهر زرّان (المالك ٢٠٢٦-١١-٣٠). */}
         {!NO_INVOICE.has(o.status) && customerWaDigits !== "" && (
           <Button variant="secondary" onClick={sendInvoiceWa}>
             <IconWhatsApp size={14} />
@@ -3019,7 +3013,6 @@ function HistoryCard({
           </Button>
         )}
         {actions}
-        {chatOpen && <OrderChatModal orderId={o.id} orderNumber={o.number} onClose={() => setChatOpen(false)} />}
         {waiving && (
           <WaiveCommissionDialog
             orderId={o.id}
