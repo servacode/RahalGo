@@ -2702,7 +2702,6 @@ function HistoryCard({
   staleMin: number;
 }) {
   const C = H.card;
-  const { can } = useAuth();
   const closed = CLOSED_STATUSES.has(o.status);
   const delivered = o.status === "delivered" || o.status === "refunded";
   const ended = closed && o.status !== "delivered";

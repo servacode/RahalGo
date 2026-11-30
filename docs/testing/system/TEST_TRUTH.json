@@ -34,7 +34,7 @@
     "behaviour_settings": 288,
     "order_fields": 154,
     "test_files": 887,
-    "test_funcs": 3394
+    "test_funcs": 3395
   },
   "flows": [
     {
@@ -31058,6 +31058,12 @@
     },
     {
       "name": "TestWAAMN006_RecipientToldOnPickup",
+      "file": "internal/qa/whatsapp_amanah_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAAMN007_OpsDispatchesWithoutLocation",
       "file": "internal/qa/whatsapp_amanah_test.go",
       "package": "qa",
       "orphan": true
