@@ -375,6 +375,8 @@ var errQRExpired = errors.New("whatsapp: qr expired unscanned")
 // العميل، **ولا تبقى الحلقةُ تنتظر رمزاً لجهازٍ حُذف.**
 func (s *WhatsAppSender) connectOnce() error {
 	c, ctx := s.cli()
+	// **ونسخةُ واتساب من المصدر قبل الاتصال** (`wa_version.go`) — لا «client-outdated» بعد اليوم.
+	s.refreshWAVersion(ctx)
 	// **وجهازٌ بلا هويّةٍ يحتاج اقتراناً** — والقناةُ تُطلب قبل الاتصال.
 	if c.Store.ID == nil {
 		qrChan, err := c.GetQRChannel(ctx)

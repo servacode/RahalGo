@@ -1,0 +1,12 @@
+# Weekly dependency update PRs (owner decision 2026-12-01) — reviewed before merge, nothing merges itself.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      whatsapp:
+        patterns:
+          - "go.mau.fi/*"

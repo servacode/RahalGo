@@ -7,7 +7,7 @@
 # **ومرحلتان لا واحدة**: صورةُ Go كاملةً نحوَ ٨٠٠ ميغا، **والثنائيُّ وحدَه
 # نحوَ ٣٠** — والفرقُ وقتُ رفعٍ في كلّ نشرةٍ وذاكرةٌ في خطّةٍ مجّانيّة.
 
-FROM golang:1.25-alpine AS build
+FROM golang:1.26-alpine AS build
 WORKDIR /src
 
 # **والاعتماديّاتُ في طبقةٍ وحدَها** — تتبدّل نادراً، **فبناءٌ بعد تعديل
@@ -37,7 +37,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build 	-ldflags="-s -w 	  -X github.com/servacod
 
 # ══════════════════════════════════════════════════════════════════════
 # ── ساعي الأمين لكمبيوتر المول (ويندوز) — يُبنى مع كلّ نشرٍ فيحمل الخادمُ أحدثَه (٢٠٢٦-١٠-١٩) ──
-FROM golang:1.25-alpine AS agent
+FROM golang:1.26-alpine AS agent
 WORKDIR /agent
 COPY agent/ameen-sync/go.mod agent/ameen-sync/go.sum ./
 RUN go mod download
