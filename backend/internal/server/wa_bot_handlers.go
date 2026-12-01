@@ -158,37 +158,12 @@ func (s *Server) handleApproveWABotOrder(w http.ResponseWriter, r *http.Request)
 			s.sendText(ctx, phone, text)
 		}()
 	}
-	if o.WAAmanah && o.AmanahDirection == orders.AmanahSend {
-		go s.waBotAmanahRecipientRegistered(context.WithoutCancel(r.Context()), o.ID)
-	}
 	view, err := orderView(orders.AudienceOps, o)
 	if err != nil {
 		s.respondErr(w, err)
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"order": view})
-}
-
-// waBotAmanahRecipientRegistered **مستلِمُ أمانة البوت «أبعت» عند الموافقة** (قرارُ المالك ٢٠٢٦-١٢-٠١) —
-// «لديك أمانة من فلان… لما يكون الكابتن بالطريق لعندك منبعتلك رسالة»، **ولا طلبَ موقعٍ الآن**؛ وصاحبُ
-// الحساب يوصله إشعارٌ بالتطبيق كمان (`partyInvite`).
-func (s *Server) waBotAmanahRecipientRegistered(ctx context.Context, orderID string) {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	var phone, sender string
-	var reqID *string
-	if err := s.pg.QueryRow(ctx, `
-		SELECT COALESCE(o.recipient_phone, ''), COALESCE(NULLIF(o.pickup_name, $2), ''),
-		       (SELECT l.id::text FROM recipient_location_requests l
-		         WHERE l.order_id = o.id AND l.received_at IS NULL ORDER BY l.created_at DESC LIMIT 1)
-		  FROM orders o WHERE o.id = $1`, orderID, orders.WAAmanahSenderName).
-		Scan(&phone, &sender, &reqID); err != nil || phone == "" {
-		return
-	}
-	s.sendText(ctx, phone, waAmanahRecipientRegistered(sender))
-	if reqID != nil {
-		s.partyInvite(ctx, *reqID)
-	}
 }
 
 // waBotApprovedText **رسالةُ الزبون حين يُوافَق على طلبه** — رقمُه وأجرةُ التوصيل.

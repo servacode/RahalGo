@@ -460,26 +460,27 @@ func (s *Server) handleCreateWhatsAppOrder(w http.ResponseWriter, r *http.Reques
 				// **ورقمُ الطلب وأجرتُه للزبون** (قرارُ المالك ٢٠٢٦-١١-٢٧) — قبل رسالة الموقع. والأمانةُ
 				// لها طرفان ورسالتُها الخاصّة، فلا تُرسل لها هنا.
 				//
-				// **وموقعُ المستلم ما بينطلب بالأوّل** (قرارُ المالك ٢٠٢٦-١٢-٠١): «مانطلب من الزبون الموقع بس
-				// نبلغه ان سجلنا طلبه». طلبُ الموقع بينكتب مربوط بالطلب بلا رسالة، **ورسالة «شارك موقعك
-				// المباشر» بتوصله لما يستلم الكابتن** (`SweepWAPartyLiveNudge`) — وقتها المشاركة ما بتخلص
-				// قبل ما يوصل. وإذا بعت موقعه لحاله قبلها بينقبل متل قبل.
+				// **وموقعُ المستلم المباشر بينطلب من لحظة الإنشاء** (قرارُ المالك ٢٠٢٦-١٢-٠١، ثانياً: «الافضل
+				// من لحظة انشاء الطلب نطلب الموقع الزبون مثل قبل ونطلب موقع مباشر») — ورسالة «شارك موقعك
+				// المباشر» بعد الاستلام (`SweepWAPartyLiveNudge`) تذكيرٌ تاني إذا ما وصل موقع مباشر حيّ.
+				// **وطلبٌ موقعُه معروف** ما بينطلب منه شي — بيوصله التسجيل وحدَه.
+				text := locReqModeWhatsApp
+				if c.Amanah {
+					text = "amanah"
+				}
 				if strings.TrimSpace(phone) != "" {
 					switch {
+					case !c.Amanah && c.Fee > 0:
+						s.sendText(ctx, phone, waFrom(fmt.Sprintf(waOrderFeeText, c.Number, c.Fee), c.StoreName))
+					case auto != nil:
 					case c.Amanah:
 						s.sendText(ctx, phone, waAmanahRecipientRegistered(req.SenderName))
-					case c.Fee > 0:
-						s.sendText(ctx, phone, waFrom(fmt.Sprintf(waOrderFeeText, c.Number, c.Fee), c.StoreName))
 					default:
 						s.sendText(ctx, phone, waFrom(fmt.Sprintf(waOrderRegisteredText, c.Number), c.StoreName))
 					}
 				}
 				if auto != nil {
-					s.partyInvite(ctx, auto.id)
-				}
-				text := locReqModeWhatsApp
-				if c.Amanah {
-					text = "amanah"
+					s.locReqSend(ctx, auto.id, phone, text, auto.token, auto.expires)
 				}
 				if sender != nil {
 					s.locReqSend(ctx, sender.id, senderPhone, text, sender.token, sender.expires)

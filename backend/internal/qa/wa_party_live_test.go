@@ -18,8 +18,9 @@ func TestWAPLIVE01_RecipientNudgedAfterPickupThenLive(t *testing.T) {
 	ops := h.NewUser("operations")
 	phone := uniqPhone()
 	id := waCreated(t, waPost(t, h, ops.Token, waSimpleBody(phone, 600)))
-	if msgs := n.toNoFee(phone); len(msgs) != 0 {
-		t.Fatalf("**انطلب الموقع بالأوّل**: %+v", msgs)
+	// **وطلبُ الموقع المباشر من لحظة الإنشاء** (قرارُ المالك ٢٠٢٦-١٢-٠١، ثانياً).
+	if msgs := n.toNoFee(phone); len(msgs) != 1 || !strings.Contains(msgs[0].text, "شارك الموقع المباشر") {
+		t.Fatalf("**ما انطلب الموقع المباشر بالأوّل**: %+v", msgs)
 	}
 
 	// ── قبل الاستلام ما في تذكير ──────────────────────────────────────────
@@ -27,7 +28,7 @@ func TestWAPLIVE01_RecipientNudgedAfterPickupThenLive(t *testing.T) {
 	_ = drv
 	// **والعدُّ عامٌّ لكلّ طلبات القاعدة** — فيُقرأ ما وصل هذا الرقمَ لا العدد.
 	h.API.SweepWAPartyLiveNudge(ctxBG())
-	if msgs := n.toNoFee(phone); len(msgs) != 0 {
+	if msgs := n.toNoFee(phone); len(msgs) != 1 {
 		t.Fatalf("**تذكيرٌ قبل الاستلام**: %+v", msgs)
 	}
 
@@ -42,12 +43,12 @@ func TestWAPLIVE01_RecipientNudgedAfterPickupThenLive(t *testing.T) {
 	}
 	h.API.SweepWAPartyLiveNudge(ctxBG())
 	msgs := n.toNoFee(phone)
-	if len(msgs) != 1 || !strings.Contains(msgs[0].text, "لديك طلب من فلافل الأمير") ||
-		!strings.Contains(msgs[0].text, "شارك الموقع المباشر") {
+	if len(msgs) != 2 || !strings.Contains(msgs[1].text, "لديك طلب من فلافل الأمير") ||
+		!strings.Contains(msgs[1].text, "شارك الموقع المباشر") {
 		t.Fatalf("**نصُّ التذكير**: %+v", msgs)
 	}
 	h.API.SweepWAPartyLiveNudge(ctxBG())
-	if again := n.toNoFee(phone); len(again) != 1 {
+	if again := n.toNoFee(phone); len(again) != 2 {
 		t.Fatalf("**التذكير انبعت مرّتين**: %+v", again)
 	}
 
