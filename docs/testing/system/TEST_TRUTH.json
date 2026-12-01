@@ -34,7 +34,7 @@
     "behaviour_settings": 288,
     "order_fields": 156,
     "test_files": 889,
-    "test_funcs": 3399
+    "test_funcs": 3398
   },
   "flows": [
     {
@@ -21898,6 +21898,12 @@
       "orphan": false
     },
     {
+      "name": "TestLIVEKEEP01_LastKnownPointStaysForCaptain",
+      "file": "internal/qa/live_keep_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
       "name": "TestLIVENUDGE01_PushThenWhatsAppOnce",
       "file": "internal/qa/live_nudge_test.go",
       "package": "qa",
@@ -30504,18 +30510,6 @@
     {
       "name": "TestWALocationReplyIgnoredWhenNothingOpen",
       "file": "internal/qa/wa_location_reply_test.go",
-      "package": "qa",
-      "orphan": true
-    },
-    {
-      "name": "TestLIVEKEEP01_LastKnownPointStaysForCaptain",
-      "file": "internal/qa/wa_party_live_test.go",
-      "package": "qa",
-      "orphan": true
-    },
-    {
-      "name": "TestWAPLIVE01_RecipientNudgedAfterPickupThenLive",
-      "file": "internal/qa/wa_party_live_test.go",
       "package": "qa",
       "orphan": true
     },

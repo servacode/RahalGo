@@ -195,30 +195,6 @@ func waBotApprovedMsg(o *orders.Order) string {
 // waOrderFeeText **رسالةُ الزبون حين يُدخل الموظّفُ طلبَه من اللوحة** — رقمُه وأجرةُ التوصيل.
 const waOrderFeeText = "تم تسجيل طلبك رقم #%d. أجرة التوصيل: %d ل.س."
 
-// waOrderRegisteredText **طلبٌ بلا أجرة مكتوبة** — التسجيلُ وحدَه (قرارُ المالك ٢٠٢٦-١٢-٠١).
-const waOrderRegisteredText = "تم تسجيل طلبك رقم #%d ✅ لما يكون الكابتن بالطريق لعندك منبعتلك رسالة."
-
-// waFrom **«من متجر فلان»** (قرارُ المالك ٢٠٢٦-١٢-٠١: «لازم يعرف مين الي بدو الموقع وليش») — سطرٌ
-// بآخر الرسالة باسم المتجر، وبلا اسم الرسالة كما هي.
-func waFrom(text, store string) string {
-	if store = strings.TrimSpace(store); store == "" {
-		return text
-	}
-	return text + "\nالطلب من: " + store
-}
-
-// waAmanahRecipientRegistered **مستلمُ أمانة المكتب** — بلا طلب موقع، وباسم صاحب الأمانة (قرارُ المالك
-// ٢٠٢٦-١٢-٠١).
-func waAmanahRecipientRegistered(sender string) string {
-	what := "لديك أمانة"
-	if sender = strings.TrimSpace(sender); sender != "" {
-		what += " من " + sender
-	}
-	return "السلام عليكم ورحمة الله وبركاته\n" +
-		what + " عن طريق تطبيق رحّال غو للتسوق وطلبات التوصيل بالرقة ✅\n" +
-		"لما يكون الكابتن بالطريق لعندك منبعتلك رسالة."
-}
-
 // handleRejectWABotOrder `POST /admin/whatsapp-orders/{id}/reject` — `{"reason": "…"}`.
 func (s *Server) handleRejectWABotOrder(w http.ResponseWriter, r *http.Request) {
 	req, err := decode[struct {

@@ -92,16 +92,15 @@ var (
 // WAAmanahSenderName **اسمُ صاحب الأمانة إن لم يُكتب** — والقيدُ يشترط اسماً للاستلام.
 const WAAmanahSenderName = "صاحب الأمانة"
 
-// WAHeldSQL **أمانةُ واتسابٍ تنتظر نقطةَ الاستلام** — لا تنزل للكباتن ولا تُعدّ عالقة
-// (`pickup_override` فارغ): الكابتنُ يجب أن يعرف من أين يأخذها.
+// WAHeldSQL **أمانةُ واتسابٍ تنتظر نقطةَ طرفها الآخر** — لا تنزل للكباتن ولا تُعدّ عالقة:
 //
-// **و«إرسال» البوت لا تنتظر موقعَ المستلِم** (قرارُ المالك ٢٠٢٦-١٢-٠١: «متل الباقي») — كان يُطلب منه
-// أوّلاً وتُحبس حتّى يصل؛ الآن يُقال له «لديك أمانة» عند الموافقة، **ويُطلب موقعُه المباشرُ حين يتوجّه
-// الكابتنُ إليه** (`SweepWAPartyLiveNudge`).
+//   - «استلام» (الافتراض، أمانةُ اللوحة): نقطةُ الاستلام لم تصل (`pickup_override` فارغ).
+//   - «إرسال» من البوت (قرارُ المالك ٢٠٢٦-١١-٢٧): نقطةُ التسليم لم تصل (`dropoff_known = false`).
 //
 // و`p` بادئةُ الجدول (`o.` أو فارغ).
 func WAHeldSQL(p string) string {
-	return "(" + p + "wa_amanah AND " + p + "pickup_override IS NULL)"
+	return "(" + p + "wa_amanah AND (" + p + "pickup_override IS NULL OR (" + p +
+		"amanah_direction = 'send' AND NOT " + p + "dropoff_known)))"
 }
 
 // WAFeeRangeError **أجرةٌ معدَّلةٌ خارجَ حدَّيها** — `delivery.custom_fee_min/max`، والحدّان
