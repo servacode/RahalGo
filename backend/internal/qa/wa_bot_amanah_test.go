@@ -270,8 +270,9 @@ func TestWABOT11_AmanahSendUSD(t *testing.T) {
 		r.feePayer != "recipient" {
 		t.Fatalf("**الصفّ**: %+v", r)
 	}
+	// **وموقعُ المستلِم المباشر يُطلب من لحظة الإنشاء** (قرارُ المالك ٢٠٢٦-١٢-٠١، ثانياً).
 	if waLocReqCount(t, h, r.id, "dropoff", other) != 1 {
-		t.Fatal("**لم يصل المستلِمَ رابطُ الموقع (نقطة التسليم)**")
+		t.Fatal("**لم يصل المستلِمَ طلبُ الموقع (نقطة التسليم)**")
 	}
 	// **والمرسِلُ يتابع طلبَه برقمه.**
 	wbSay(h, cust, "0")
@@ -297,15 +298,13 @@ func TestWABOT11_AmanahSendUSD(t *testing.T) {
 			t.Fatalf("**رسالةُ الموافقة ذهبت للمستلِم**: %q", m.text)
 		}
 	}
-	if st := h.statusOf(r.id); st != "accepted" {
-		t.Fatalf("**نزلت بلا موقع المستلِم**: %s", st)
+	// **وتنزل بلا انتظار موقع المستلِم** (قرارُ المالك ٢٠٢٦-١٢-٠١: «متل الباقي»).
+	if st := h.statusOf(r.id); st != "dispatching" && st != "assigned" {
+		t.Fatalf("**ما نزلت بعد الموافقة**: %s", st)
 	}
-	// **والمكتبُ يقدر ينزلها بيده قبل الموقع** (قرارُ المالك ٢٠٢٦-١١-٢٩، TestWAAMN007) — لا يُجرَّب هنا.
+	// **وموقعُه إن بعثه يملأ نقطةَ التسليم كما كان.**
 	if reply := h.API.HandleWALocation(ctxBG(), other, w.md.dropLat, w.md.dropLng, 6); reply == "" {
 		t.Fatal("**لا ردَّ على موقع المستلِم**")
-	}
-	if st := h.statusOf(r.id); st != "dispatching" && st != "assigned" {
-		t.Fatalf("**لم تنزل بعد موقع المستلِم**: %s", st)
 	}
 
 	waDeliver(t, h, r.id, 0)

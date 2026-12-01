@@ -116,7 +116,8 @@ func locReqHowTo(liveOnly bool) string {
 	if liveOnly {
 		return "ردّ على هالرسالة بموقعك المباشر: اضغط 📎 ← الموقع ← شارك الموقع المباشر"
 	}
-	return "ردّ على هالرسالة بموقعك: اضغط 📎 ← الموقع ← أرسل موقعك الحالي أو المباشر"
+	// **والمباشرُ هو المطلوب دايماً** (قرارُ المالك ٢٠٢٦-١٢-٠١: «ونطلب موقع مباشر») — والثابتُ بينقبل إذا وصل.
+	return "ردّ على هالرسالة بموقعك المباشر: اضغط 📎 ← الموقع ← شارك الموقع المباشر"
 }
 
 // waLiveOnlyReply **ردُّ البوت على موقعٍ ثابت** حين لا يُقبل إلّا المباشر — والطلبُ يبقى ينتظر.
@@ -227,13 +228,19 @@ func (s *Server) HandleWALocationKind(ctx context.Context, from string, lat, lng
 		          COALESCE(l.customer_id::text, ''), COALESCE(l.order_id::text, ''), `+locReqModeSQL,
 		phone, lat, lng, locReqAcc(&accuracy)).Scan(&ownerID, &customerID, &orderID, &mode)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ""
+		// **وطرفٌ موقعُه وصل قبل وهلق عم يشارك المباشر** (قرارُ المالك ٢٠٢٦-١٢-٠١) — `wa_party_live.go`.
+		reply, _ := s.waPartyLive(ctx, phone, lat, lng, accuracy, live)
+		return reply
 	}
 	if err != nil {
 		s.logger.Warn("ردُّ الموقع بالواتساب: التحديثُ سقط", "error", err)
 		return ""
 	}
 	s.locReqReceived(ctx, ownerID, customerID, orderID, mode, lat, lng)
+	// **وأوّلُ نقطةٍ مباشرة كمان موقعٌ مباشر** — الكابتن بيشوفه من هلق، مو من التحديث الجاي.
+	if live {
+		_, _ = s.waPartyLive(ctx, phone, lat, lng, accuracy, live)
+	}
 	return "وصلنا موقعك ✅ شكراً، السائق رح يوصل لعندك."
 }
 

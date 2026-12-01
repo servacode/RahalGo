@@ -76,6 +76,44 @@ func (s *Service) SavePartyLive(ctx context.Context, orderID, partyUserID string
 	return *driverID, nil
 }
 
+// SaveWAPartyLive **موقعُ طرف التسليم المباشر من الواتساب** (قرارُ المالك ٢٠٢٦-١٢-٠١) — كـ`SavePartyLive`
+// بس بلا حساب: المستلم ممكن ما يكون مسجّل، فصاحبُ النقطة فاضي. ويردّ سائقَ الطلب ليُنبَّه.
+func (s *Service) SaveWAPartyLive(ctx context.Context, orderID string,
+	lat, lng float64, accuracyM *float64) (string, error) {
+	var driverID *string
+	err := s.db.QueryRow(ctx, `
+		WITH o AS (
+			SELECT id, driver_id FROM orders
+			WHERE id = $1::uuid AND closed_at IS NULL AND delivered_at IS NULL
+			  AND status <> ALL($5::text[])
+		), up AS (
+			INSERT INTO order_live_locations (order_id, customer_id, point, accuracy_m, at)
+			SELECT o.id, NULL, ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography, $4, now()
+			FROM o
+			ON CONFLICT (order_id) DO UPDATE
+			SET customer_id = NULL, point = EXCLUDED.point,
+			    accuracy_m = EXCLUDED.accuracy_m, at = EXCLUDED.at
+			RETURNING order_id
+		)
+		SELECT o.driver_id::text FROM o JOIN up ON up.order_id = o.id`,
+		orderID, lng, lat, accuracyM, partyEndedStatuses).Scan(&driverID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrLiveInactive
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, err := s.db.Exec(ctx, `
+		UPDATE orders SET live_first_at = now(), live_first_source = $2
+		 WHERE id = $1::uuid AND live_first_at IS NULL`, orderID, LiveSourceWhatsApp); err != nil {
+		s.logger.Warn("موقع الطرف من الواتساب: تعليمُ أوّل موقع سقط", "order", orderID, "error", err)
+	}
+	if driverID == nil {
+		return "", nil
+	}
+	return *driverID, nil
+}
+
 // StopPartyLive **«إيقاف» من الطرف** — تُمحى نقطتُه هو وحدَه (لا نقطةُ غيره). ويردّ سائقَ الطلب.
 func (s *Service) StopPartyLive(ctx context.Context, orderID, partyUserID string) (string, error) {
 	var driverID *string

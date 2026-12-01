@@ -137,6 +137,8 @@ func (s *Server) SweepWALocationFollowUp(ctx context.Context) int {
 	// **وإشعارُ الطرف الآخر بالتطبيق وتذكيرُه الوحيد** (قرارُ المالك ٢٠٢٦-١١-٢٨) — `party_live.go`؛
 	// قبل الإعداد والبوت: الإشعارُ بالتطبيق ما بيحتاج واتساب.
 	s.SweepPartyInvites(ctx)
+	// **و«شارك موقعك المباشر» للطرفين بوقتها** (قرارُ المالك ٢٠٢٦-١٢-٠١) — `wa_party_live.go`.
+	s.SweepWAPartyLiveNudge(ctx)
 	minutes := s.settings.GetInt(ctx, "orders.whatsapp_location_followup_min")
 	if minutes <= 0 {
 		return 0
