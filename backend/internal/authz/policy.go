@@ -289,6 +289,10 @@ var adminPolicy = []Rule{
 	{"GET", "/finance/order-debts/{driverID}", FinanceRead},
 	{"POST", "/finance/order-debts/{driverID}/pay", FinanceManage},
 	{"POST", "/drivers/{id}/end-shift", DriversManage},
+	// **طلباتُ سكّر الدوام** — القراءة لمن يقرأ السائقين، والقرار لمن يشغّلهم (قرارُ المالك ٢٠٢٦-١٢-٠١).
+	{"GET", "/shift-close-requests", DriversRead},
+	{"POST", "/shift-close-requests/{id}/approve", DriversManage},
+	{"POST", "/shift-close-requests/{id}/reject", DriversManage},
 	{"GET", "/drivers", DriversRead},
 	// **مراقبةُ حركتهم** — قدرتُها وحدَها (قرارُ المالك ٢٠٢٦-١١-٠٣).
 	{"GET", "/driver-monitor", DriversMonitor},

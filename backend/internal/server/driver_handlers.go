@@ -51,6 +51,10 @@ func (s *Server) handleDriverMe(w http.ResponseWriter, r *http.Request) {
 		FullName       string     `json:"full_name"`
 		OnShift        bool       `json:"on_shift"`
 		ShiftStartedAt *time.Time `json:"shift_started_at"`
+		// ShiftLockedUntil **ما بيقدر يسكّر قبلها** — نهايةُ فترة المنصّة، وفاضي = مو مقفول.
+		ShiftLockedUntil *time.Time `json:"shift_locked_until,omitempty"`
+		// ShiftCloseRequest **آخرُ طلب سكّر** من ١٢ ساعة.
+		ShiftCloseRequest *shiftCloseReq `json:"shift_close_request,omitempty"`
 		// ما عليه وما له — دفتران لا يلتقيان
 		CashHeld  int64 `json:"cash_held"`
 		CashLimit int64 `json:"cash_limit"`
@@ -232,6 +236,11 @@ func (s *Server) handleDriverMe(w http.ResponseWriter, r *http.Request) {
 	out.LocationPingSec = s.settings.GetInt(r.Context(), "drivers.location_ping_sec")
 	out.LocationPingActiveSec = s.settings.GetInt(r.Context(), "drivers.location_ping_active_sec")
 	out.LocationPingOffSec = s.settings.GetInt(r.Context(), "drivers.location_ping_off_sec")
+	// **وقفلُ السكّر وطلبُه** (قرارُ المالك ٢٠٢٦-١٢-٠١) — الشاشة بتعرف قبل ما يضغط.
+	out.ShiftLockedUntil = s.shiftLockUntil(r.Context())
+	if q, err := s.latestShiftCloseReq(r.Context(), uid); err == nil {
+		out.ShiftCloseRequest = q
+	}
 	// **وسرعتُه هي سرعتُه** — لا رقمَ واحدٌ لكلّ السائقين. (قرارُ المالك
 	// ٢٠٢٦-٠٨-١٢.) **وإعدادُ المالك يبقى أرضاً** لمن لا تاريخَ له بعد.
 	out.AvgSpeedKmh = s.driverSpeedKmh(r.Context(), uid)
@@ -277,6 +286,12 @@ func (s *Server) handleDriverShift(w http.ResponseWriter, r *http.Request) {
 		}
 		if active > 0 {
 			s.respondErr(w, httpx.NewError(http.StatusConflict, "has_active_orders", "errors.has_active_orders"))
+			return
+		}
+		// **وما بيتسكّر قبل نهاية دوام المنصّة — ولا بتسجيل الخروج** (قرارُ المالك ٢٠٢٦-١٢-٠١،
+		// `driver_shift_lock.go`): بيبعت طلب والإدارة بتقبل.
+		if locked, why := s.driverShiftCloseBlocked(r.Context(), userIDFrom(r)); locked {
+			s.respondErr(w, why)
 			return
 		}
 	}

@@ -1106,6 +1106,10 @@ func (s *Server) Router() http.Handler {
 			r.Use(s.RequireRoles("driver"))
 			r.Get("/me", s.handleDriverMe)
 			r.Post("/shift", s.handleDriverShift)
+			// **طلبُ سكّر الدوام قبل نهاية دوام المنصّة** (قرارُ المالك ٢٠٢٦-١٢-٠١).
+			r.Get("/shift/close-request", s.handleDriverShiftCloseRequestGet)
+			r.Post("/shift/close-request", s.handleDriverShiftCloseRequest)
+			r.Delete("/shift/close-request", s.handleDriverShiftCloseRequestCancel)
 			// **عدّادُ الدرّاجة — صورةٌ ورقم عند فتح الدوام وسكّره** (قرارُ المالك ٢٠٢٦-١١-٠٥،
 			// `driver_odometer.go`): تُرفع قبل `/shift` ويُرسل معرّفُها معه.
 			r.Post("/odometer", s.handleDriverOdometer)
@@ -1949,6 +1953,10 @@ func (s *Server) Router() http.Handler {
 			// **وإغلاقُ دوامٍ نُسي** — من ذهب إلى بيته وعلَمُه مرفوعٌ يبقى في
 			// الدور، فيتأخّر كلُّ طلبٍ بمقدار غيابه. **إغلاقٌ فقط لا تشغيل.**
 			r.Post("/drivers/{id}/end-shift", s.handleAdminEndShift)
+			// **وطلباتُ سكّر الدوام من الكباتن** — الإدارة بتقبل أو بترفض (قرارُ المالك ٢٠٢٦-١٢-٠١).
+			r.Get("/shift-close-requests", s.handleAdminShiftCloseRequests)
+			r.Post("/shift-close-requests/{id}/approve", s.handleAdminShiftCloseDecide(true))
+			r.Post("/shift-close-requests/{id}/reject", s.handleAdminShiftCloseDecide(false))
 			// **ما في الشارع مجموعاً** — مالٌ لا يُرى مجموعاً لا يُطالَب به.
 			r.Get("/cash/outstanding", s.handleCashOutstanding)
 			// **وكشفُ النقد ملفّاً، ومستحقّاتُ المتاجر النقديّة كلُّها** (٢٠٢٦-١٠-٠٤).
