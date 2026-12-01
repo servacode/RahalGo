@@ -2885,6 +2885,9 @@ var Catalog = []Def{
 	{Key: "whatsapp.bot_menu_enabled", Group: GroupPlatform, Kind: KindBool, Default: false},
 	{Key: "whatsapp.bot_menu_silence_min", Group: GroupPlatform, Kind: KindInt,
 		Min: 5, Max: 1440, Unit: "minute", Default: 60},
+	// **رسالةُ خارج الدوام** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — اعتذارٌ بساعات الدوام وموعد الفتح، **ولو كانت
+	// القائمةُ مطفأة**، مرّةً لكلّ رقمٍ في مدّة السكوت نفسِها، وبعد «يكتب…».
+	{Key: "whatsapp.closed_reply_enabled", Group: GroupPlatform, Kind: KindBool, Default: true},
 }
 
 // byKey فهرسٌ يُبنى مرّة — البحث الخطّي في كل كتابة إعداد ترفٌ لا داعي له.

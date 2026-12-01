@@ -30,11 +30,11 @@
       "ops",
       "user"
     ],
-    "setting_defs": 335,
-    "behaviour_settings": 288,
+    "setting_defs": 336,
+    "behaviour_settings": 289,
     "order_fields": 156,
     "test_files": 890,
-    "test_funcs": 3401
+    "test_funcs": 3402
   },
   "flows": [
     {
@@ -8771,6 +8771,24 @@
       "key": "whatsapp.bot_menu_silence_min",
       "group": "platform",
       "kind": "int",
+      "sensitive": false,
+      "money": false,
+      "flows": [
+        "F-33"
+      ],
+      "apps": [
+        "customer",
+        "driver",
+        "merchant",
+        "rep"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
+      "key": "whatsapp.closed_reply_enabled",
+      "group": "platform",
+      "kind": "bool",
       "sensitive": false,
       "money": false,
       "flows": [
@@ -30449,6 +30467,12 @@
     },
     {
       "name": "TestWABOT09_ResetAndApp",
+      "file": "internal/qa/wa_bot_menu_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWABOT18_ClosedReplyWithoutMenu",
       "file": "internal/qa/wa_bot_menu_test.go",
       "package": "qa",
       "orphan": true

@@ -174,6 +174,51 @@ func TestWABOT03_OffHours(t *testing.T) {
 	if r := wbSay(h, p, "0"); !strings.Contains(r, "غداً") {
 		t.Fatalf("«0» خارج الدوام: %q", r)
 	}
+	if !strings.Contains(r, "أوقات دوامنا من الساعة 9:00 صباحاً حتى 10:00 صباحاً.") {
+		t.Fatalf("**ساعات الدوام مو بالرسالة**: %q", r)
+	}
+}
+
+// TestWABOT18_ClosedReplyWithoutMenu **رسالةُ خارج الدوام والقائمةُ مطفأة** (قرارُ المالك ٢٠٢٦-١٢-٠٢) —
+// مرّةً للرقم، وردُّ الموظّف يُسكتها، والكابتنُ لا تصله، ومفتاحُها يطفئها.
+//
+// **وعلى الشيفرة القديمة يسقط**: القائمةُ المطفأة صامتة.
+func TestWABOT18_ClosedReplyWithoutMenu(t *testing.T) {
+	h := New(t)
+	h.Setting("whatsapp.bot_menu_enabled", `false`)
+	h.Setting("whatsapp.closed_reply_enabled", `true`)
+	h.Setting("whatsapp.bot_menu_silence_min", `60`)
+	h.Setting(platform.SwitchKey, `""`)
+	h.Setting(platform.EnforcedKey, `true`)
+	t.Cleanup(func() { _, _ = h.Pool.Exec(context.Background(), `DELETE FROM platform_hours`) })
+	tomorrow := (int(time.Now().In(platform.Location()).Weekday()) + 1) % 7
+	setHours(t, h, platform.Window{Day: tomorrow, Start: 9 * 60, End: 23 * 60})
+
+	p := uniqPhone()
+	r := wbSay(h, p, "مرحبا")
+	if !strings.Contains(r, "نعتذر منك، نحن خارج أوقات الدوام حالياً.") ||
+		!strings.Contains(r, "من الساعة 9:00 صباحاً حتى 11:00 مساءً.") || !strings.Contains(r, "غداً") {
+		t.Fatalf("**ما وصلت رسالة خارج الدوام**: %q", r)
+	}
+	if r := wbSay(h, p, "في حدا؟"); r != "" {
+		t.Fatalf("**تكرّرت**: %q", r)
+	}
+	q := uniqPhone()
+	wbIn(h, notify.MenuInbound{From: q, Outgoing: true})
+	if r := wbSay(h, q, "مرحبا"); r != "" {
+		t.Fatalf("**بعد ردّ الموظّف**: %q", r)
+	}
+	if r := wbIn(h, notify.MenuInbound{From: uniqPhone(), Kind: notify.MenuLocation, Handled: true}).Text; r != "" {
+		t.Fatalf("**ردٌّ على ما عالجه غيرها**: %q", r)
+	}
+	drv := h.NewUser("driver")
+	if r := wbSay(h, drv.Phone, "مرحبا"); r != "" {
+		t.Fatalf("**وصلت للكابتن**: %q", r)
+	}
+	h.Setting("whatsapp.closed_reply_enabled", `false`)
+	if r := wbSay(h, uniqPhone(), "مرحبا"); r != "" {
+		t.Fatalf("**المفتاح طافي وبعتت**: %q", r)
+	}
 }
 
 // wbOrderFlow **يمشي طلباً كاملاً** — صوتٌ مرفوض، وتعديلان، ومتجرٌ «لا يوجد»، وموقع. ويردّ رقمَ الطلب.

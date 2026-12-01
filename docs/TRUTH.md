@@ -879,6 +879,7 @@ kosom` |
 | `whatsapp.live_location_only` | المنصة | bool | `false` |
 | `whatsapp.bot_menu_enabled` | المنصة | bool | `false` |
 | `whatsapp.bot_menu_silence_min` | المنصة | int | `60` |
+| `whatsapp.closed_reply_enabled` | المنصة | bool | `true` |
 | `launch.customer_signup` |  | bool | `false` |
 | `launch.customer_browse` |  | bool | `false` |
 | `launch.customer_orders` |  | bool | `false` |

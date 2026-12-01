@@ -119,10 +119,12 @@ const (
 	waBotAddrNew     = "موقع جديد — أرسل موقعك"
 	waBotAddrBadPick = "عذراً، يرجى اختيار رقم من القائمة، أو إرسال موقعك."
 
-	waBotClosedPrefix = "أهلاً بك في رحّال غو 🌙\n"
-	waBotClosedLater  = "انتهى دوامنا لهذا اليوم، ونسعد بخدمتك %s من الساعة %s."
-	waBotClosedToday  = "لم يبدأ دوامنا بعد، ونسعد بخدمتك اليوم من الساعة %s."
-	waBotClosedNoTime = "نحن خارج أوقات الدوام حالياً، ونسعد بخدمتك في أقرب وقت."
+	// **رسالةُ خارج الدوام** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — اعتذار، وساعاتُ يوم الفتح، وموعدُه.
+	waBotClosedPrefix = "أهلاً بك في رحّال غو 🌙\nنعتذر منك، نحن خارج أوقات الدوام حالياً"
+	waBotClosedHours  = "\nأوقات دوامنا من الساعة %s حتى %s."
+	waBotClosedLater  = "\nنسعد بخدمتك %s من الساعة %s."
+	waBotClosedToday  = "\nنسعد بخدمتك اليوم من الساعة %s."
+	waBotClosedNoTime = "، ونسعد بخدمتك في أقرب وقت."
 )
 
 // waBotSignupSteps **أسئلةُ التسجيل ككابتن بالترتيب** (قرارُ المالك) — و`yesno` تُتحقّق.
@@ -232,7 +234,7 @@ func (s *Server) WABotTakesMedia(ctx context.Context, from string) bool {
 // HandleWABotMenu **معالِجُ القائمة** — يُربط بالبوت (`notify.SetMenu`).
 func (s *Server) HandleWABotMenu(ctx context.Context, in notify.MenuInbound) notify.MenuReply {
 	if !s.WABotMenuEnabled(ctx) {
-		return notify.MenuReply{}
+		return s.waClosedReplyOnly(ctx, in)
 	}
 	phone, ok := identity.NormalizePhone(in.From)
 	if !ok || s.waBotExcluded(ctx, phone) {
@@ -932,7 +934,14 @@ func (s *Server) waBotClosedText(ctx context.Context) (string, bool) {
 	}
 	switch st.Reason {
 	case platform.ReasonPlatformClosedNow:
-		return waBotClosedMessage(s.platform.Now(), st.NextAvailableAt), true
+		// **وساعةُ التسكير من الفترة التي تبدأ بموعد الفتح** — ومن لا يُعرف له جدولٌ فبلا ساعات.
+		var closeAt *time.Time
+		if st.NextAvailableAt != nil {
+			if sch, err := s.platform.Schedule(ctx, s.pg); err == nil {
+				closeAt = sch.NextCloseAt(*st.NextAvailableAt)
+			}
+		}
+		return waBotClosedMessage(s.platform.Now(), st.NextAvailableAt, closeAt), true
 	// **والإيقافُ المؤقّتُ من اللوحة** (ضغطُ طلباتٍ أو طارئ — قرارُ المالك ٢٠٢٦-١١-٢٧) — يُقال للزبون
 	// إنّنا متوقّفون الآن وسنعود قريباً، لا «انتهى دوامنا».
 	case platform.ReasonTemporarilyUnavailable:
@@ -941,27 +950,63 @@ func (s *Server) waBotClosedText(ctx context.Context) (string, bool) {
 	return "", false
 }
 
+// waClosedReplyOnly **رسالةُ خارج الدوام والقائمةُ مطفأة** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — مفتاحُها مستقلّ
+// (`whatsapp.closed_reply_enabled`).
+//
+// **مرّةً لكلّ رقمٍ في مدّة السكوت** (مفتاحٌ في Redis)، **وردُّ الموظّف يُسكتها** للمدّة نفسِها، وما عالجه
+// مسارٌ آخر (ردُّ موقعٍ مثلاً) لا يُردّ عليه. **وبلا Redis صمت** — الصمتُ أهونُ من رسالةٍ مكرّرة.
+func (s *Server) waClosedReplyOnly(ctx context.Context, in notify.MenuInbound) notify.MenuReply {
+	if s.rdb == nil || !s.settings.GetBool(ctx, "whatsapp.closed_reply_enabled") {
+		return notify.MenuReply{}
+	}
+	phone, ok := identity.NormalizePhone(in.From)
+	if !ok {
+		return notify.MenuReply{}
+	}
+	key := "wa:closedreply:" + phone
+	if in.Outgoing {
+		_ = s.rdb.Set(ctx, key, "staff", s.waBotSilence(ctx)).Err()
+		return notify.MenuReply{}
+	}
+	if in.Handled {
+		return notify.MenuReply{}
+	}
+	txt, closed := s.waBotClosedText(ctx)
+	if !closed || s.waBotExcluded(ctx, phone) {
+		return notify.MenuReply{}
+	}
+	first, err := s.rdb.SetNX(ctx, key, "1", s.waBotSilence(ctx)).Result()
+	if err != nil || !first {
+		return notify.MenuReply{}
+	}
+	return notify.MenuReply{Text: txt}
+}
+
 // waBotPausedText **رسالةُ الإيقاف المؤقّت** (قرارُ المالك ٢٠٢٦-١١-٢٧).
 const waBotPausedText = "أهلاً بك في رحّال غو 🌷\nنعتذر منك، الخدمة متوقفة مؤقتاً في الوقت الحالي، وسنعود إليكم في أقرب وقت ممكن."
 
 // waBotClosedMessage **نصُّ «انتهى دوامنا» بيوم الفتح وساعته بتوقيت دمشق** — دالّةٌ خالصة.
-func waBotClosedMessage(now time.Time, next *time.Time) string {
+func waBotClosedMessage(now time.Time, next, closeAt *time.Time) string {
 	if next == nil {
 		return waBotClosedPrefix + waBotClosedNoTime
 	}
 	loc := platform.Location()
 	n, o := now.In(loc), next.In(loc)
 	clock := waBotClock(o)
+	head := waBotClosedPrefix + "."
+	if closeAt != nil && closeAt.After(*next) {
+		head += fmt.Sprintf(waBotClosedHours, clock, waBotClock(closeAt.In(loc)))
+	}
 	dn := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, loc)
 	do := time.Date(o.Year(), o.Month(), o.Day(), 0, 0, 0, 0, loc)
 	days := int(do.Sub(dn).Hours()/24 + 0.5)
 	switch days {
 	case 0:
-		return waBotClosedPrefix + fmt.Sprintf(waBotClosedToday, clock)
+		return head + fmt.Sprintf(waBotClosedToday, clock)
 	case 1:
-		return waBotClosedPrefix + fmt.Sprintf(waBotClosedLater, "غداً", clock)
+		return head + fmt.Sprintf(waBotClosedLater, "غداً", clock)
 	}
-	return waBotClosedPrefix + fmt.Sprintf(waBotClosedLater, "يوم "+waBotWeekday[o.Weekday()], clock)
+	return head + fmt.Sprintf(waBotClosedLater, "يوم "+waBotWeekday[o.Weekday()], clock)
 }
 
 var waBotWeekday = [...]string{"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"}
