@@ -241,7 +241,7 @@ func (s *Server) HandleWALocationKind(ctx context.Context, from string, lat, lng
 	if live {
 		_, _ = s.waPartyLive(ctx, phone, lat, lng, accuracy, live)
 	}
-	return "وصلنا موقعك ✅ شكراً، السائق رح يوصل لعندك."
+	return "وصلنا موقعك ✅ رح توصلك رسالة لما يوصلك الكابتن."
 }
 
 // handleMerchantRequestLocation **يطلب موقعَ المستلِم برسالة واتساب** —
