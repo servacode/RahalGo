@@ -159,7 +159,10 @@ func (s *Server) attachDriverLive(ctx context.Context, driverID string, list []d
 	if len(ids) == 0 {
 		return
 	}
-	got, err := s.orders.LiveFor(ctx, ids, driverID, s.liveRule(ctx))
+	// **وآخرُ موقعٍ معروفٍ يبقى** (قرارُ المالك ٢٠٢٦-١٢-٠١) — موسوماً `stale`.
+	rule := s.liveRule(ctx)
+	rule.KeepStale = true
+	got, err := s.orders.LiveFor(ctx, ids, driverID, rule)
 	if err != nil {
 		s.logger.Warn("موقعُ الزبون: تعذّرت القراءة", "driver", driverID, "error", err)
 		return

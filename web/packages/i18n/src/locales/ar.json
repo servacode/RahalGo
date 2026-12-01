@@ -2322,6 +2322,7 @@
         "panelFailed": "تعذر تحميل الطلب",
         "maskedPhone": "الهاتف مخفي جزئياً",
         "liveLine": "موقع الزبون المباشر: يبعد {m} م عن العنوان · قبل {age}",
+        "liveLineStale": "آخر موقع معروف للزبون — يبعد {m} م عن العنوان · قبل {age}",
         "liveApprox": " — موقع تقريبي",
         "liveAgeSec": "{n} ث",
         "liveAgeMin": "{n} د",

@@ -173,7 +173,7 @@ func TestLiveLocation_RefusedWhenOrderNotActive(t *testing.T) {
 	}
 }
 
-// TestLiveLocation_DriverSeesFreshOmitsStale **السائقُ المُسنَدُ يراه حديثاً — ولا يراه شائخاً.**
+// TestLiveLocation_DriverSeesFreshOmitsStale **السائقُ المُسنَدُ يراه حديثاً — والشائخُ موسوماً لا يحوّل طريقَ المحرّك.**
 func TestLiveLocation_DriverSeesFreshOmitsStale(t *testing.T) {
 	f := newDriverFixture(t, 1)
 	d := f.drivers[0]
@@ -205,13 +205,13 @@ func TestLiveLocation_DriverSeesFreshOmitsStale(t *testing.T) {
 		t.Error("بعيدٌ عن الدبّوس ولم يتحوّل الطريقُ إليه")
 	}
 
-	// **وما شاخ دقيقتين لا يُرسَل** — يعود السائقُ إلى الدبّوس.
+	// **وما شاخ دقيقتين يُرسَل آخرَ موقعٍ معروفٍ موسوماً** (قرارُ المالك ٢٠٢٦-١٢-٠١) — لا على أنّه حديث.
 	if _, err := f.pool.Exec(context.Background(),
 		`UPDATE order_live_locations SET at = now() - interval '3 minutes' WHERE order_id = $1`, orderID); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := liveOf(f.driverOrdersOf(t, d), orderID); ok {
-		t.Fatal("نقطةٌ شائخةٌ وصلت السائقَ على أنّها حديثة")
+	if p, ok := liveOf(f.driverOrdersOf(t, d), orderID); !ok || p["stale"] != true {
+		t.Fatalf("آخرُ موقعٍ معروفٍ لم يصل موسوماً: %v", p)
 	}
 	if s := f.srv.liveRouteTarget(context.Background(), orderID, d); s != nil {
 		t.Error("نقطةٌ شائخةٌ حوّلت الطريق")

@@ -62,7 +62,9 @@ fun liveFresh(live: CustomerLive?, nowMs: Long): Boolean {
 fun doorTarget(live: CustomerLive?, hadLive: Boolean, nowMs: Long): DoorTarget {
     if (live == null) return DoorTarget.Pin(staleLive = hadLive)
     val age = liveAgeSec(live, nowMs)
-    if (age == null || age > LIVE_FRESH_SEC) return DoorTarget.Pin(staleLive = hadLive)
+    // **وآخرُ موقعٍ معروفٍ يقود كذلك ولو شاخ** (قرارُ المالك ٢٠٢٦-١٢-٠١: «لازم يحتفظ بموقعه المباشر»
+    // لو انقطع نتُّه أو سكّر التطبيق) — أقربُ إليه من دبّوس العنوان، **والشاشةُ تقول «آخر موقع قبل كذا».**
+    if (age == null) return DoorTarget.Pin(staleLive = hadLive)
     if (live.precise && live.pinGapM > live.switchM.toDouble()) return DoorTarget.Live(live.lat, live.lng, age)
     return DoorTarget.Pin()
 }

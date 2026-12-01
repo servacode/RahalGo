@@ -1987,11 +1987,14 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
             pickup = order.navLat?.let { la -> order.navLng?.let { ln -> LatLng(la, ln) } },
             // **ولا دبّوسَ لبابٍ لا يُعرف** — «لدي توصيلة» بلا نقطة.
             dropoff = com.rahalgo.driver.trip.dropoffPoint(order)?.let { (la, ln) -> LatLng(la, ln) },
-            // **وموقعُ الزبون الآن** (٢٠٢٦-١٠-١٦) — علامةٌ ثانيةٌ بعد الاستلام، وحديثاً وحدَه.
-            // **و`liveTick` يُقرأ هنا** فتُعاد قراءةُ العمر كلَّ نبضة.
+            // **وموقعُ الزبون الآن** (٢٠٢٦-١٠-١٦) — علامةٌ ثانيةٌ بعد الاستلام، **وآخرُ موقعٍ معروفٍ يبقى
+            // ولو شاخ** (قرارُ المالك ٢٠٢٦-١٢-٠١). **و`liveTick` يُقرأ هنا** فتُعاد قراءةُ العمر كلَّ نبضة.
             customerLive = order.customerLive
-                ?.takeIf { liveTick >= 0 && com.rahalgo.driver.trip.liveFresh(it, System.currentTimeMillis()) }
+                ?.takeIf { liveTick >= 0 }
                 ?.let { LatLng(it.lat, it.lng) },
+            liveOld = order.customerLive?.let {
+                !com.rahalgo.driver.trip.liveFresh(it, System.currentTimeMillis())
+            } == true,
             liveAgeSec = order.customerLive
                 ?.let { com.rahalgo.driver.trip.liveAgeSec(it, System.currentTimeMillis()) } ?: -1L,
             liveAccuracyM = order.customerLive?.accuracyM,

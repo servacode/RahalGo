@@ -800,6 +800,7 @@
     <string name="trip_live_stale">أصبح موقع الزبون المباشر قديماً — عدنا إلى العنوان</string>
     <string name="trip_customer_elsewhere">الطلب لشخص تاني — روح عالعنوان المكتوب، والزبون ما رح يشارك موقعه</string>
     <string name="trip_live_none">الزبون لسا ما شارك موقعه المباشر — اطلبه بزر 📍 أو اتصل فيه</string>
+    <string name="trip_live_last">آخر موقع للزبون · قبل %1$s — مو محدَّث</string>
     <string name="trip_live_now">الزبون الآن · قبل %1$s</string>
     <!-- **ودقّتُه ونوعُه** (قرارُ المالك ٢٠٢٦-١٠-١٦) — `TripScreen.LiveCustomerNotice`. -->
     <string name="trip_live_within">الزبون ضمن %1$d م · قبل %2$s</string>

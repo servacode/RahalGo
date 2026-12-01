@@ -1392,7 +1392,7 @@ private fun TripFloatActions(order: DriverOrder, state: TripState, actions: Trip
     if (!isReturnTrip(order)) {
         MapButton(R.drawable.ic_warning, R.string.trip_problem, { actions.askFail() }, danger = true)
     }
-    if (state.step >= TripStep.PICKED_UP && (state.customerLive == null || state.liveStale) &&
+    if (state.step >= TripStep.PICKED_UP && (state.customerLive == null || state.liveStale || state.liveOld) &&
         !order.customerElsewhere
     ) {
         MapButton(R.drawable.ic_pin, R.string.trip_live_request, { actions.requestLive() })
@@ -1474,20 +1474,22 @@ private fun LiveCustomerNotice(state: TripState) {
         // **«الزبون ضمن X م · قبل Y ث»** (قرارُ المالك ٢٠٢٦-١٠-١٦) — **والتقريبيُّ يُقال عنه
         // «موقع تقريبي»**: يُرى ولا يتحوّل إليه الطريق، فلا يظنّ السائقُ الملاحةَ معطوبة.
         val within = state.liveAccuracyM?.let { kotlin.math.ceil(it).toLong().coerceAtLeast(1L) }
-        val line = if (within != null) {
-            stringResource(R.string.trip_live_within, within, age)
-        } else {
-            stringResource(R.string.trip_live_now, age)
+        // **وآخرُ موقعٍ معروف** (قرارُ المالك ٢٠٢٦-١٢-٠١) — يُقال «آخر موقع للزبون قبل كذا» بالرماديّ،
+        // فيعرف الكابتنُ أنّه ليس محدَّثاً (نتُّه انقطع أو سكّر التطبيق).
+        val line = when {
+            state.liveOld -> stringResource(R.string.trip_live_last, age)
+            within != null -> stringResource(R.string.trip_live_within, within, age)
+            else -> stringResource(R.string.trip_live_now, age)
         }
         Text(
             text = if (state.livePrecise) line else line + stringResource(R.string.trip_live_approx),
-            color = onGround(Rahal.colors.success),
+            color = onGround(if (state.liveOld) Rahal.colors.inkMuted else Rahal.colors.success),
             style = Rahal.type.label,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .padding(vertical = Rahal.space.xs)
                 .clip(Rahal.shape.sm)
-                .background(Rahal.colors.success)
+                .background(if (state.liveOld) Rahal.colors.inkMuted else Rahal.colors.success)
                 .padding(horizontal = Rahal.space.md, vertical = Rahal.space.sm),
         )
     }

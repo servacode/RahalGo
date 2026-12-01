@@ -57,6 +57,10 @@ const SettingNearNoticeM = "orders.near_notice_m"
 type LiveRule struct {
 	SwitchM      int64
 	MaxAccuracyM int64
+	// KeepStale **آخرُ موقعٍ معروفٍ يبقى بعد الدقيقتين** (قرارُ المالك ٢٠٢٦-١٢-٠١: «لازم يحتفظ بموقعه
+	// المباشر» لو انقطع نتُّه أو سكّر التطبيق) — موسوماً `stale` حتّى ينتهي الطلب. **لقائمة الكابتن
+	// وملفّ اللوحة وحدَهما**؛ والتطبيقُ القديمُ يقيس العمرَ بنفسه فيتجاهله كما كان.
+	KeepStale bool
 }
 
 // LiveStatuses **متى يُقبل الموقعُ المباشر** — من الإسناد إلى الباب.
@@ -128,6 +132,8 @@ type LivePoint struct {
 	// Precise **أدقيقةٌ هي؟** — دقّتُها معروفةٌ ودون `orders.live_location_max_accuracy_m`
 	// (قرارُ المالك ٢٠٢٦-١٠-١٦). **والتقريبيّةُ تُرى على الخريطة ولا يتحوّل إليها طريق.**
 	Precise bool `json:"precise"`
+	// Stale **أقدمُ من دقيقتين** (`LiveFreshFor`) — آخرُ موقعٍ معروفٍ لا موقعٌ حيّ (٢٠٢٦-١٢-٠١).
+	Stale bool `json:"stale,omitempty"`
 }
 
 // precise **الدقّةُ دون الحدّ** — **ودقّةٌ مجهولةٌ ليست دقيقة**: جهازٌ لم يقل كم
@@ -272,14 +278,15 @@ func (s *Service) LiveFor(ctx context.Context, orderIDs []string, driverID strin
 	rows, err := s.db.Query(ctx, `
 		SELECT l.order_id::text, ST_Y(l.point::geometry), ST_X(l.point::geometry),
 		       l.accuracy_m::float8, l.at,
-		       CASE WHEN o.dropoff IS NULL THEN -1 ELSE ST_Distance(l.point, o.dropoff) END
+		       CASE WHEN o.dropoff IS NULL THEN -1 ELSE ST_Distance(l.point, o.dropoff) END,
+		       l.at <= now() - make_interval(secs => $3::int)
 		FROM order_live_locations l
 		JOIN orders o ON o.id = l.order_id
 		WHERE l.order_id = ANY($1::uuid[])
 		  AND o.closed_at IS NULL AND o.status = ANY($2::text[])
-		  AND l.at > now() - make_interval(secs => $3::int)
+		  AND ($5::bool OR l.at > now() - make_interval(secs => $3::int))
 		  AND ($4::text = '' OR o.driver_id::text = $4::text)`,
-		orderIDs, LiveStatuses, int(LiveFreshFor/time.Second), driverID)
+		orderIDs, LiveStatuses, int(LiveFreshFor/time.Second), driverID, rule.KeepStale)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +294,7 @@ func (s *Service) LiveFor(ctx context.Context, orderIDs []string, driverID strin
 	for rows.Next() {
 		var id string
 		p := &LivePoint{SwitchM: rule.SwitchM}
-		if err := rows.Scan(&id, &p.Lat, &p.Lng, &p.AccuracyM, &p.At, &p.PinGapM); err != nil {
+		if err := rows.Scan(&id, &p.Lat, &p.Lng, &p.AccuracyM, &p.At, &p.PinGapM, &p.Stale); err != nil {
 			return nil, err
 		}
 		p.Precise = precise(p.AccuracyM, rule.MaxAccuracyM)

@@ -214,6 +214,8 @@ interface Detail {
     at: string;
     accuracy_m: number | null;
     precise: boolean;
+    /** **آخرُ موقعٍ معروفٍ أقدمُ من دقيقتين** (قرارُ المالك ٢٠٢٦-١٢-٠١). */
+    stale?: boolean;
   } | null;
 }
 
@@ -228,7 +230,7 @@ function liveLine(live: NonNullable<Detail["customer_live"]>, nowMs: number): st
       ? H.liveAgeSec.replace("{n}", fmtNum(ageSec))
       : H.liveAgeMin.replace("{n}", fmtNum(Math.floor(ageSec / 60)));
   const gap = live.pin_gap_m < 0 ? "—" : fmtNum(Math.round(live.pin_gap_m));
-  const line = H.liveLine.replace("{m}", gap).replace("{age}", age);
+  const line = (live.stale ? H.liveLineStale : H.liveLine).replace("{m}", gap).replace("{age}", age);
   return live.precise ? line : line + H.liveApprox;
 }
 
@@ -347,7 +349,9 @@ export function OrderDetailPanel({
               </InfoRow>
             )}
             {order.customer_live && (
-              <p className="font-bold text-success">{liveLine(order.customer_live, Date.now())}</p>
+              <p className={`font-bold ${order.customer_live.stale ? "text-ink-muted" : "text-success"}`}>
+                {liveLine(order.customer_live, Date.now())}
+              </p>
             )}
             <InfoRow icon={<IconWallet size={15} />} label={H.infoTotal}>
               <Money value={order.total} className="font-bold" />

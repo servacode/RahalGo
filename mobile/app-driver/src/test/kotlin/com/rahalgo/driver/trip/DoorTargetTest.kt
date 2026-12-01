@@ -64,12 +64,12 @@ class DoorTargetTest {
     }
 
     @Test
-    fun `stale over two minutes falls back to the pin with a note`() {
-        assertEquals(DoorTarget.Pin(staleLive = true), doorTarget(live(121, gapM = 900.0), hadLive = true, nowMs = now))
-        // **وعند الحدّ نفسِه ما زال حديثاً.**
-        assertTrue(doorTarget(live(120, gapM = 900.0), hadLive = true, nowMs = now) is DoorTarget.Live)
-        // **ومن لم يُقَد إليه قطّ لا يُشغَل بكلمة.**
-        assertEquals(DoorTarget.Pin(staleLive = false), doorTarget(live(300, gapM = 900.0), hadLive = false, nowMs = now))
+    fun `last known point keeps guiding after two minutes`() {
+        // **قرارُ المالك ٢٠٢٦-١٢-٠١**: نتُّه انقطع أو سكّر التطبيق ⇒ آخرُ موقعٍ معروفٍ يبقى الوجهة.
+        assertTrue(doorTarget(live(121, gapM = 900.0), hadLive = true, nowMs = now) is DoorTarget.Live)
+        assertTrue(doorTarget(live(1800, gapM = 900.0), hadLive = false, nowMs = now) is DoorTarget.Live)
+        // **والقريبُ من الدبّوس أو التقريبيُّ لا يسحب الطريقَ كما كان.**
+        assertEquals(DoorTarget.Pin(staleLive = false), doorTarget(live(300, gapM = 40.0), hadLive = false, nowMs = now))
     }
 
     @Test
