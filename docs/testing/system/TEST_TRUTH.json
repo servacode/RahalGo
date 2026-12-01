@@ -32,9 +32,9 @@
     ],
     "setting_defs": 335,
     "behaviour_settings": 288,
-    "order_fields": 154,
-    "test_files": 888,
-    "test_funcs": 3396
+    "order_fields": 156,
+    "test_files": 889,
+    "test_funcs": 3398
   },
   "flows": [
     {
@@ -29477,6 +29477,18 @@
     {
       "name": "TestStoreAnnounce_OnceWhenVisible",
       "file": "internal/qa/store_announce_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestSTORECOMM01_PartnerPurchaseOnCardAndCaptain",
+      "file": "internal/qa/store_commission_est_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestSTORECOMM02_WhatsAppOurStoreOnCard",
+      "file": "internal/qa/store_commission_est_test.go",
       "package": "qa",
       "orphan": true
     },
