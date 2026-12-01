@@ -33,6 +33,7 @@ import {
   IconCash,
   IconTarget,
   IconSignup,
+  IconHourglass,
   BootScreen,
   IconShieldCheck,
   IconWhatsApp,
@@ -133,6 +134,9 @@ const ALL_NAV: NavItem[] = [
     caps: ["merchants.verify"] },
   // **طلباتُ تسجيل الكباتن** — من قائمة بوت الواتساب، وشارتُها عددُ الجديد.
   { href: "/dashboard/captain-applications", label: m.admin.nav.captainApplications, icon: IconSignup,
+    caps: ["drivers.read"] },
+  // **طلباتُ سكّر الدوام** — الكابتن لا يسكّر قبل نهاية ساعات المنصّة، فيطلب والإدارةُ تقرّر (قرارُ المالك ٢٠٢٦-١٢-٠١).
+  { href: "/dashboard/shift-requests", label: m.admin.nav.shiftRequests, icon: IconHourglass,
     caps: ["drivers.read"] },
   // ══════════════════════════════════════════════════════════════════
   // **خريطةُ العمليات — «أين» لا «كم»**

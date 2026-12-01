@@ -92,6 +92,32 @@ data class DriverMe(
     @SerialName("terms_version") val termsVersion: Int = 0,
     /** **أعليه أن يوافق قبل فتح الدوام؟** — فتُعرض لوحةُ الشروط بدل نداءٍ يُردّ. */
     @SerialName("terms_required") val termsRequired: Boolean = false,
+    // ── قفلُ الدوام حتّى نهاية دوام المنصّة (قرارُ المالك ٢٠٢٦-١٢-٠١) ──
+    /** **لا يُسكَّر الدوامُ قبل هذه الساعة** (`RFC3339`) — وغيابُه لا قفل (محرّكٌ قديم أو المنصّةُ مسكّرة). */
+    @SerialName("shift_locked_until") val shiftLockedUntil: String? = null,
+    /** **آخرُ طلب سكّرٍ له** (معلّقٌ أو قرارُه خلالَ ١٢ ساعة) — وغيابُه لا طلب. */
+    @SerialName("shift_close_request") val shiftCloseRequest: ShiftCloseRequest? = null,
+)
+
+/** **طلبُ سكّر الدوام قبل وقته** — `status`: pending · approved · rejected · cancelled. */
+@Serializable
+data class ShiftCloseRequest(
+    val id: String = "",
+    val status: String = "",
+    val reason: String = "",
+    val note: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("decided_at") val decidedAt: String? = null,
+) {
+    val pending: Boolean get() = status == "pending"
+}
+
+/** **ردُّ `GET/POST driver/shift/close-request`.** */
+@Serializable
+data class ShiftCloseState(
+    val locked: Boolean = false,
+    val until: String? = null,
+    val request: ShiftCloseRequest? = null,
 )
 
 /**

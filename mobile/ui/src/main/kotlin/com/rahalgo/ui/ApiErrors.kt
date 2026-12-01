@@ -445,6 +445,9 @@ private val CODES: Map<String, Int> = mapOf(
     // ── الورديّة والطلبات ─────────────────────────────────────────────
     "whatsapp_required" to R.string.err_whatsapp_required,
     "has_active_orders" to R.string.err_has_active_orders,
+    "shift_locked" to R.string.err_shift_locked,
+    "shift_close_reason" to R.string.err_shift_close_reason,
+    "shift_not_locked" to R.string.err_shift_not_locked,
     "order_taken" to R.string.err_order_taken,
     "offer_not_yours" to R.string.err_offer_not_yours,
     "not_on_shift" to R.string.err_not_on_shift,

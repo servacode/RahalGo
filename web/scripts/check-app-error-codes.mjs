@@ -63,6 +63,10 @@ const PACKAGES = ["identity", "orders", "wallet", "catalog", "cashbox"];
  * رمزٌ في المحرّك ويمرّ بلا قرار.**
  */
 const SERVER_MOBILE = new Set([
+  // **قفلُ سكّر الدوام لنهاية دوام المنصّة** (٢٠٢٦-١٢-٠١) — يبلغ تطبيقَ الكابتن.
+  "shift_locked",
+  "shift_close_reason",
+  "shift_not_locked",
   // **أضف فرع** (٢٠٢٦-١١-١١) — يبلغ تطبيقَ المتجر والمندوب عند الإرسال: طلبٌ مفتوحٌ بنفس الاسم (أو بلغ الحدَّ)،
   // وقرارٌ بُتّ فيه من قبل.
   "branch_request_pending",
@@ -129,6 +133,8 @@ const SERVER_MOBILE = new Set([
 
 /** **ما لا يبلغ هاتفاً** — أبوابُ الإدارة واللوحات. */
 const SERVER_ADMIN = new Set([
+  // **قرارُ طلب سكّر الدوام** — صفحةُ اللوحة وحدَها (٢٠٢٦-١٢-٠١).
+  "shift_request_not_found",
   // **رسالةُ المتاجر** — صفحةُ اللوحة وحدَها (٢٠٢٦-١١-١٨).
   "store_message_no_whatsapp",
   "store_message_bot_not_ready",

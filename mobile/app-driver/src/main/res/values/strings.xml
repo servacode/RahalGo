@@ -932,4 +932,23 @@
     <string name="handin_call">اتصل بالمكتب</string>
     <string name="handin_none">ما انحطّ عنوان ولا رقم للمكتب بعد — تواصل معنا من القائمة.</string>
     <string name="handin_close">إغلاق</string>
+
+    <!-- قفل الدوام حتى نهاية دوام المنصة (قرار المالك ٢٠٢٦-١٢-٠١) -->
+    <string name="slock_title">ما فيك تسكّر دوامك هلق</string>
+    <string name="slock_text">ما فيك تسكّر دوامك قبل الساعة %1$s (نهاية دوام المنصة)</string>
+    <string name="slock_text_nohour">ما فيك تسكّر دوامك قبل نهاية دوام المنصة</string>
+    <string name="slock_hint">إذا عندك ظرف طارئ اكتب السبب وابعت طلب للإدارة</string>
+    <string name="slock_reason_label">سبب طلب السكّر</string>
+    <string name="slock_send">ابعت طلب للإدارة</string>
+    <string name="slock_back">رجوع</string>
+    <string name="slock_pending_title">طلب سكّر الدوام</string>
+    <string name="slock_pending">طلبك عند الإدارة: %1$s</string>
+    <string name="slock_cancel_request">إلغاء الطلب</string>
+    <string name="slock_bad_reason">اكتب سبب الطلب (حرفين على الأقل)</string>
+    <string name="slock_not_locked">صار فيك تسكّر دوامك بلا طلب — جرّب سكّره من جديد</string>
+    <string name="slock_sent">انبعت طلبك للإدارة</string>
+    <string name="slock_card_line">بتقدر تسكّر دوامك الساعة %1$s</string>
+    <string name="slock_banner_pending">طلب سكّر الدوام عند الإدارة</string>
+    <string name="slock_banner_rejected">انرفض طلب السكّر: %1$s</string>
+    <string name="slock_banner_rejected_nonote">انرفض طلب السكّر</string>
 </resources>

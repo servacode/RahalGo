@@ -19,6 +19,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -88,8 +89,12 @@ func (s *Server) latestShiftCloseReq(ctx context.Context, driverID string) (*shi
 func (s *Server) shiftLockedErr(ctx context.Context, driverID string, until time.Time) error {
 	e := *errShiftLocked
 	e.Details = map[string]any{"until": until.Format(time.RFC3339)}
+	// **والطلبُ المعلّق نصُّ JSON لا كائن** — التطبيقات القديمة بتقرأ التفاصيل نصوصاً بس، وكائنٌ
+	// فيها كان يقلب الخطأ كلّه «internal».
 	if q, err := s.latestShiftCloseReq(ctx, driverID); err == nil && q != nil && q.Status == "pending" {
-		e.Details["request"] = q
+		if b, err := json.Marshal(q); err == nil {
+			e.Details["request"] = string(b)
+		}
 	}
 	return &e
 }

@@ -528,6 +528,19 @@ private fun SignedIn(theme: ThemeState, onLogout: () -> Unit) {
         )
     }
 
+    // **ونافذةُ طلب سكّر الدوام — فوق كلّ تبويب أيضاً** (قرارُ المالك ٢٠٢٦-١٢-٠١): الخروجُ من القائمة
+    // يفتحها من أيّ مكان، **ولا يخرج والدوامُ مقفول.**
+    home.state.shiftLock?.let { lock ->
+        com.rahalgo.driver.home.ShiftLockDialog(
+            ask = lock,
+            actions = com.rahalgo.driver.home.ShiftLockActions(
+                send = home::sendShiftCloseRequest,
+                cancelRequest = home::cancelShiftCloseRequest,
+                dismiss = home::dismissShiftLock,
+            ),
+        )
+    }
+
     val ask = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
@@ -1242,6 +1255,7 @@ private fun SignedIn(theme: ThemeState, onLogout: () -> Unit) {
                         acceptTerms = home::acceptTerms,
                         closeTerms = home::closeTerms,
                         closeSummary = home::closeSummary,
+                        dismissRejected = home::dismissRejected,
                         enableLocation = {
                             when {
                                 !LocationPermission.granted(context) ->

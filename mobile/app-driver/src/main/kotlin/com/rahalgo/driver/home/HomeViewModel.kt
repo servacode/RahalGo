@@ -41,6 +41,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val backend = Backend.of(getApplication())
 
     init {
+        state = state.copy(seenRejected = loadSeenRejected())
         refresh()
         // ══════════════════════════════════════════════════════════════
         // **وتسمع نبضةَ التحديث فتُنعش نفسَها**
@@ -187,6 +188,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleShift(on: Boolean) {
         if (state.busy || state.odometer != null) return
+        // **والدوامُ مقفولٌ حتّى نهاية دوام المنصّة** (قرارُ المالك ٢٠٢٦-١٢-٠١) — تُفتح نافذةُ الطلب
+        // قبل ورقةِ العدّاد، **فلا يصوّر ثمّ يُردّ.** والمحرّكُ هو الحكم إن اختلفت الساعات.
+        if (!on && lockedNow(state.me)) {
+            openShiftLock()
+            return
+        }
         // ══════════════════════════════════════════════════════════════
         // **ولا يُعلَن متاحاً وهو لا يبلغه النداء** (`DRF-04`)
         // ══════════════════════════════════════════════════════════════
@@ -411,6 +418,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 if (on && e.body.code == "driver_terms_required") {
                     state = state.copy(busy = false, odometer = null)
                     openTerms(thenShift = true)
+                } else if (!on && e.body.code == "shift_locked") {
+                    // **والخروجُ الذي انتظر هذا السكّر لا يقع** — يبقى على نافذة الطلب.
+                    afterLogout = null
+                    state = state.copy(busy = false, odometer = null)
+                    openShiftLock(e.body.details)
                 } else {
                     val msg = describe(e)
                     state = state.odometer?.let { state.copy(busy = false, odometer = it.copy(busy = false, error = msg)) }
@@ -557,6 +569,110 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ══════════════════════════════════════════════════════════════════
+    // **قفلُ الدوام حتّى نهاية دوام المنصّة** (قرارُ المالك ٢٠٢٦-١٢-٠١)
+    // ══════════════════════════════════════════════════════════════════
+
+    private val shiftLockJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    // **كسولٌ** — `init` أعلاه يقرؤه قبل أن يبلغه التهيئةُ بالترتيب.
+    private val lockPrefs by lazy { app.getSharedPreferences("shift_lock", android.content.Context.MODE_PRIVATE) }
+
+    /** **آخرُ قرارِ رفضٍ رآه** — يُعرض الرفضُ مرّةً واحدة. */
+    private fun loadSeenRejected(): String = lockPrefs.getString("seen_rejected", "").orEmpty()
+
+    /** **أمقفولٌ دوامُه الآن؟** — بدوامه ونهايةُ القفل في المستقبل. */
+    private fun lockedNow(me: DriverMe?): Boolean = me?.onShift == true && shiftStillLocked(me.shiftLockedUntil)
+
+    /** **يفتح نافذةَ الطلب** — بما قاله المحرّكُ في الخطأ إن وُجد، وإلّا بما في `me`. */
+    private fun openShiftLock(details: Map<String, String> = emptyMap()) {
+        val me = state.me
+        val req = details["request"]
+            ?.let { runCatching { shiftLockJson.decodeFromString<com.rahalgo.shared.model.ShiftCloseRequest>(it) }.getOrNull() }
+            ?: me?.shiftCloseRequest
+        state = state.copy(
+            shiftLock = ShiftLockAsk(
+                until = details["until"] ?: me?.shiftLockedUntil,
+                request = req?.takeIf { it.pending },
+            ),
+        )
+    }
+
+    /** **«رجوع»** — يغلق النافذة، والخروجُ لا يقع. */
+    fun dismissShiftLock() {
+        if (state.shiftLock?.busy == true) return
+        state = state.copy(shiftLock = null)
+    }
+
+    /** **يبعت طلبَ السكّر للإدارة** — بالسبب (٢–٥٠٠ حرف). */
+    fun sendShiftCloseRequest(reason: String) {
+        val ask = state.shiftLock ?: return
+        if (ask.busy) return
+        val app = getApplication<Application>()
+        val text = reason.trim()
+        if (text.length < 2 || text.length > 500) {
+            state = state.copy(shiftLock = ask.copy(error = app.getString(R.string.slock_bad_reason)))
+            return
+        }
+        state = state.copy(shiftLock = ask.copy(busy = true, error = ""))
+        viewModelScope.launch {
+            try {
+                val sent = backend.driver.sendShiftCloseRequest(text)
+                state = state.copy(shiftLock = ask.copy(busy = false, request = sent?.takeIf { it.pending }))
+                reloadMe()
+                com.rahalgo.ui.Flash.ok(app.getString(R.string.slock_sent))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: ApiClient.ApiException) {
+                when (e.body.code) {
+                    // **انتهى القفل بين الضغطتين** — يسكّر دوامَه عاديّاً.
+                    "shift_not_locked" -> {
+                        state = state.copy(shiftLock = null)
+                        reloadMe()
+                        com.rahalgo.ui.Flash.fail(app.getString(R.string.slock_not_locked))
+                    }
+                    "shift_close_reason" ->
+                        state = state.copy(shiftLock = ask.copy(busy = false, error = app.getString(R.string.slock_bad_reason)))
+                    else -> state = state.copy(shiftLock = ask.copy(busy = false, error = describe(e)))
+                }
+            } catch (e: Exception) {
+                state = state.copy(shiftLock = ask.copy(busy = false, error = describe(e)))
+            }
+        }
+    }
+
+    /** **«إلغاء الطلب»** — يلغي المعلّقَ ويغلق النافذة. */
+    fun cancelShiftCloseRequest() {
+        val ask = state.shiftLock ?: return
+        if (ask.busy) return
+        state = state.copy(shiftLock = ask.copy(busy = true, error = ""))
+        viewModelScope.launch {
+            try {
+                backend.driver.cancelShiftCloseRequest()
+                state = state.copy(shiftLock = null)
+                reloadMe()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state = state.copy(shiftLock = ask.copy(busy = false, error = describe(e)))
+            }
+        }
+    }
+
+    /** **قراءةُ `me` من جديد** بعد إرسالٍ أو إلغاء — وفشلُها لا يُسقط اللوحة. */
+    private suspend fun reloadMe() {
+        runCatching { backend.driver.me() }.onSuccess {
+            syncService(it)
+            state = state.copy(me = it)
+        }
+    }
+
+    /** **«فهمت»** على بطاقة الرفض — لا تُعرض ثانيةً. */
+    fun dismissRejected() {
+        val id = state.me?.shiftCloseRequest?.id.orEmpty()
+        lockPrefs.edit().putString("seen_rejected", id).apply()
+        state = state.copy(seenRejected = id)
+    }
+
+    // ══════════════════════════════════════════════════════════════════
     // **الخروجُ ببوّابة — لا بضغطة** (٢٠٢٦-١٠-٠٢)
     // ══════════════════════════════════════════════════════════════════
     //
@@ -591,6 +707,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     com.rahalgo.ui.Flash.fail(app.getString(res))
                     return@launch
                 }
+                // **ولا يخرج والدوامُ مقفول** (قرارُ المالك ٢٠٢٦-١٢-٠١) — الخروجُ سكّرٌ للدوام، فيمرّ
+                // بنافذةِ الطلب نفسِها. **وهنا قبلَ ورقةِ العدّاد** لئلّا يصوّر ثمّ يُردّ.
+                if (lockedNow(state.me)) {
+                    openShiftLock()
+                    return@launch
+                }
                 // **والخروجُ وهو بدوامه سكّرٌ للدوام** (قرارُ المالك ٢٠٢٦-١١-٠٥) — فتُطلب صورةُ
                 // العدّاد كما تُطلب عند المفتاح، **والخروجُ يُكمَل بعدها** (`afterLogout`).
                 val me = state.me
@@ -613,6 +735,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     // **وطلبٌ أُسند في اللحظة نفسِها** — يُمنع كما مُنع أعلاه.
                     if (e.body.code == "has_active_orders") {
                         com.rahalgo.ui.Flash.fail(app.getString(R.string.logout_has_order))
+                        return@launch
+                    }
+                    // **والمحرّكُ هو الحكم**: قد يبدأ القفلُ ولم تصله قراءةُ `me` بعد. **لا يخرج محلّيّاً.**
+                    if (e.body.code == "shift_locked") {
+                        openShiftLock(e.body.details)
                         return@launch
                     }
                     Log.w("RahalGo/logout", "تعذّر إنهاءُ الورديّة — يُكمَل الخروج", e)

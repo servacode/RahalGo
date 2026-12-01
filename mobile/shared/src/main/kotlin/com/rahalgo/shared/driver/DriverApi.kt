@@ -819,6 +819,21 @@ class DriverApi(private val api: ApiClient) {
             ShiftBody(on, odometerId, via, odometerCapable = true),
         ).onShift ?: on
 
+    /** **حالُ القفل وآخرُ طلبٍ** (`GET driver/shift/close-request`، قرارُ المالك ٢٠٢٦-١٢-٠١). */
+    suspend fun shiftCloseState(): com.rahalgo.shared.model.ShiftCloseState =
+        api.call("/api/v1/driver/shift/close-request")
+
+    /** **يرسل طلبَ سكّر للإدارة** — السببُ ٢–٥٠٠ حرف، والمعلّقُ يرجع نفسَه. */
+    suspend fun sendShiftCloseRequest(reason: String): com.rahalgo.shared.model.ShiftCloseRequest? =
+        api.call<com.rahalgo.shared.model.ShiftCloseState>(
+            "/api/v1/driver/shift/close-request", HttpMethod.Post, mapOf("reason" to reason),
+        ).request
+
+    /** **يلغي طلبَه المعلّق.** */
+    suspend fun cancelShiftCloseRequest() {
+        api.call<Ack>("/api/v1/driver/shift/close-request", HttpMethod.Delete, null)
+    }
+
     /**
      * ══════════════════════════════════════════════════════════════════
      * **قراءةُ العدّاد — صورةٌ ورقم** (قرارُ المالك ٢٠٢٦-١١-٠٥)

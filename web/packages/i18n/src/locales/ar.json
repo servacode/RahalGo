@@ -2092,6 +2092,7 @@
       "mapLearning": "الخريطة من السائقين",
       "branchRequests": "طلبات الفروع",
       "captainApplications": "طلبات تسجيل الكباتن",
+      "shiftRequests": "طلبات سكّر الدوام",
       "expansion": "طلبات التوسع",
       "problems": "المشاكل والتعويضات",
       "problemsHint": "الشكاوى والتقييمات، والطلبات الفاشلة والنزاعات وتعويض البضاعة — بمكان واحد"
@@ -7638,6 +7639,33 @@
       "loadFailed": "تعذّر تحميل طلبات الفروع",
       "viewTable": "جدول",
       "viewCards": "بطاقات"
+    },
+    "shiftRequests": {
+      "title": "طلبات سكّر الدوام",
+      "viewPending": "الطلبات المنتظرة",
+      "viewAll": "آخر ٧ أيام",
+      "loadError": "ما قدرنا نجيب الطلبات — تأكد من النت وجرّب مرة تانية",
+      "emptyPending": "ما في طلبات منتظرة",
+      "emptyAll": "ما في طلبات بآخر ٧ أيام",
+      "since": "من {t}",
+      "reasonLabel": "السبب",
+      "onShift": "على الدوام",
+      "offShift": "برا الدوام",
+      "activeOrders": "طلبات حية: {n}",
+      "openOrderWarn": "عنده طلب حي — القبول بينرفض لحتى يخلص الطلب أو تسنده لغيره",
+      "note": "ملاحظة (اختياري)",
+      "notePlaceholder": "اكتب ملاحظة بتوصل للكابتن",
+      "approve": "قبول وسكّر الدوام",
+      "reject": "رفض",
+      "approved": "انقبل الطلب وتسكّر دوام الكابتن",
+      "rejected": "انرفض الطلب",
+      "decidedBy": "{name} · {t}",
+      "status": {
+        "pending": "منتظر",
+        "approved": "مقبول",
+        "rejected": "مرفوض",
+        "cancelled": "ملغي"
+      }
     },
     "captainApplications": {
       "title": "طلبات تسجيل الكباتن",

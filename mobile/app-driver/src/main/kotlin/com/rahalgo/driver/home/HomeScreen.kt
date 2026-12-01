@@ -36,6 +36,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -223,7 +224,34 @@ fun HomeScreen(state: HomeState, actions: HomeActions) {
         //
         // (تدقيقُ التصميم ٢٠٢٦-١٠-٢٧: ستُّ بطاقاتٍ برتقاليّةٍ فوق بعض كانت تدفعه
         //  إلى أسفل الشاشة.) **وما ينقصه بعده في بطاقةٍ واحدة.**
-        ShiftCard(me = me, busy = state.busy, onToggle = actions.toggleShift)
+        val lockHour = if (me.onShift && shiftStillLocked(me.shiftLockedUntil)) shiftLockTime(me.shiftLockedUntil) else null
+        ShiftCard(me = me, busy = state.busy, onToggle = actions.toggleShift, lockHour = lockHour)
+
+        // **وطلبُ السكّر عند الإدارة / رُفض** (قرارُ المالك ٢٠٢٦-١٢-٠١) — يظهر تحت المفتاح.
+        val closeReq = me.shiftCloseRequest
+        if (me.onShift && closeReq != null) {
+            if (closeReq.pending) {
+                Spacer(Modifier.height(Rahal.space.md))
+                BannerCard(
+                    icon = R.drawable.ic_terms,
+                    text = stringResource(R.string.slock_banner_pending),
+                    tone = com.rahalgo.ui.StatusTone.Info,
+                    onClick = { actions.toggleShift(false) },
+                )
+            } else if (closeReq.status == "rejected" && closeReq.id != state.seenRejected) {
+                Spacer(Modifier.height(Rahal.space.md))
+                BannerCard(
+                    icon = R.drawable.ic_block,
+                    text = if (closeReq.note.isNotBlank()) {
+                        stringResource(R.string.slock_banner_rejected, closeReq.note)
+                    } else {
+                        stringResource(R.string.slock_banner_rejected_nonote)
+                    },
+                    tone = com.rahalgo.ui.StatusTone.Danger,
+                    onClick = actions.dismissRejected,
+                )
+            }
+        }
 
         // ══════════════════════════════════════════════════════════════
         // **«قبل ما تشتغل: ناقصك…» — بطاقةٌ واحدةٌ لا ستّ**
@@ -584,7 +612,7 @@ internal fun failureMessage(failure: com.rahalgo.map.data.MapFailure?): Int = wh
  * **ومن كتب حاله على الزرّ** جعل نصفهم يضغط ليصل إلى ما هو فيه أصلا.
  */
 @Composable
-private fun ShiftCard(me: DriverMe, busy: Boolean, onToggle: (Boolean) -> Unit) {
+private fun ShiftCard(me: DriverMe, busy: Boolean, onToggle: (Boolean) -> Unit, lockHour: String? = null) {
     val on = me.onShift
     Column(
         Modifier
@@ -637,7 +665,9 @@ private fun ShiftCard(me: DriverMe, busy: Boolean, onToggle: (Boolean) -> Unit) 
                 )
             } else {
                 // **مفتاحٌ بعلامة ✓ في زرّه حين يعمل** — الزرُّ الأبيضُ وحدَه على اليسار كان يُقرأ «مطفأ».
+                // **مقفولٌ يبدو معطّلاً لكنّه يستجيب بلمسة** (قرارُ المالك ٢٠٢٦-١٢-٠١) — تفتح نافذةَ الطلب.
                 Switch(
+                    modifier = if (lockHour != null) Modifier.alpha(0.5f) else Modifier,
                     checked = on,
                     onCheckedChange = onToggle,
                     thumbContent = if (on) {
@@ -669,6 +699,15 @@ private fun ShiftCard(me: DriverMe, busy: Boolean, onToggle: (Boolean) -> Unit) 
             color = if (on) Rahal.colors.onBrand else Rahal.colors.ink,
             style = Rahal.type.bodyStrong,
         )
+        if (lockHour != null) {
+            Spacer(Modifier.height(Rahal.space.xs))
+            Text(
+                text = stringResource(R.string.slock_card_line, lockHour),
+                color = Rahal.colors.onBrand.copy(alpha = 0.85f),
+                style = Rahal.type.body,
+                modifier = Modifier.clickable { onToggle(false) },
+            )
+        }
         Spacer(Modifier.height(Rahal.space.sm))
         // **وما يترتّب عليه تحته** — لا يُترك ليُستنتج من كلمتين.
         Text(
@@ -771,6 +810,10 @@ data class HomeState(
     val shiftSummary: ShiftSummary? = null,
     /** **أفضلُ أوقات الشغل** — وفارغٌ أو بلا ساعاتٍ تُخفى البطاقة. */
     val busyHours: com.rahalgo.shared.model.BusyHours? = null,
+    /** **نافذةُ طلب سكّر الدوام مفتوحة** (قرارُ المالك ٢٠٢٦-١٢-٠١) — وفارغٌ مغلقة. تُرسم في `MainActivity`. */
+    val shiftLock: ShiftLockAsk? = null,
+    /** **آخرُ رفضٍ رآه** — يُعرض الرفضُ مرّةً. */
+    val seenRejected: String = "",
 ) {
     /** **أيُنتَج موقعٌ فعلاً؟** — **إذناً وخدمةً معاً.** */
     val locationOn: Boolean get() = Readiness.canWork(readiness)
@@ -867,6 +910,8 @@ data class HomeActions(
     val acceptTerms: () -> Unit = {},
     val closeTerms: () -> Unit = {},
     val closeSummary: () -> Unit = {},
+    /** **«فهمت» على بطاقة رفض طلب السكّر** — لا تُعرض ثانيةً. */
+    val dismissRejected: () -> Unit = {},
 )
 
 /**

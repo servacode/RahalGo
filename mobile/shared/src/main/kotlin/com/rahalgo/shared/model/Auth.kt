@@ -52,8 +52,34 @@ data class ApiErrorBody(
      *
      * **وغيابُه يقع على نصّ الرمز** — فلا يُعرض فراغ.
      */
+    @Serializable(with = ErrorDetailsSerializer::class)
     val details: Map<String, String> = emptyMap(),
 )
+
+/**
+ * **تفصيلُ الخطأ يقبل قيماً غيرَ نصّيّة** (٢٠٢٦-١٢-٠١) — `shift_locked` يرسل `request` كائناً.
+ * **وكائنٌ في خريطةِ نصوصٍ كان يُسقط قراءةَ الخطأ كلَّه** فيصير «internal»؛ فتُقرأ القيمةُ غيرُ
+ * النصّيّة نصّاً (JSON خامّ) ويُفكّها من يريدها.
+ */
+object ErrorDetailsSerializer : kotlinx.serialization.json.JsonTransformingSerializer<Map<String, String>>(
+    kotlinx.serialization.builtins.MapSerializer(
+        kotlinx.serialization.serializer<String>(),
+        kotlinx.serialization.serializer<String>(),
+    ),
+) {
+    override fun transformDeserialize(element: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement {
+        if (element !is kotlinx.serialization.json.JsonObject) return element
+        return kotlinx.serialization.json.JsonObject(
+            element.mapValues { (_, v) ->
+                when {
+                    v is kotlinx.serialization.json.JsonPrimitive && v.isString -> v
+                    v is kotlinx.serialization.json.JsonPrimitive -> kotlinx.serialization.json.JsonPrimitive(v.content)
+                    else -> kotlinx.serialization.json.JsonPrimitive(v.toString())
+                }
+            },
+        )
+    }
+}
 
 @Serializable
 data class User(
