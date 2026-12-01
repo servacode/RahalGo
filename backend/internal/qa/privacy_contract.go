@@ -169,7 +169,11 @@ var OrderPrivacy = map[string]FieldRule{
 	"partner_commission_percent": {Ref: "نسبةُ عمولة المتجر التابع — ماليٌّ للمكتب", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
 	// **والنسبةُ بمنزلتين** (قرارُ المالك ٢٠٢٦-١٠-١٨) — نظيرةُ المقرَّبة بحدودها نفسِها.
 	"partner_commission_percent_exact": {Ref: "نسبةُ عمولة المتجر التابع بمنزلتين — ماليٌّ للمكتب", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
-	"custom_store_paid":                {Ref: "ما دفعه السائقُ للمتجر عن المشتريات — ماليٌّ للمكتب", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
+	// **عمولةُ المتجر التابع على المشتريات والواتساب** (قرارُ المالك ٢٠٢٦-١٢-٠١) — تقديرٌ لكرت اللوحة،
+	// **والكابتنُ يراها من `pay_merchants`** (`platform_cut*`) لا من هنا.
+	"store_commission_est": {Ref: "عمولةُ المتجر التابع على المشتريات والواتساب — كرتُ اللوحة (٢٠٢٦-١٢-٠١)", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
+	"store_commission_pct": {Ref: "نسبةُ عمولة المتجر التابع — كرتُ اللوحة (٢٠٢٦-١٢-٠١)", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
+	"custom_store_paid":    {Ref: "ما دفعه السائقُ للمتجر عن المشتريات — ماليٌّ للمكتب", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
 	// **«من متجر غير تابع لنا»** (قرارُ المالك ٢٠٢٦-١٠-٢٩) — أثرٌ للمكتب وحدَه: الزبونُ لا يعرف
 	// من أين تُشترى بضاعتُه، والسائقُ يشتري من حيث يُقال له.
 	"ext_store_merchant_name": {Ref: "المتجرُ الذي قُلب عنه الطلب (٢٠٢٦-١٠-٢٩)", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},

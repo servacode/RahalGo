@@ -358,6 +358,8 @@ func (s *Service) getByID(ctx context.Context, db dbtx.Querier, id string) (*Ord
 	if err := s.fillPayMerchant(ctx, db, o); err != nil {
 		return nil, err
 	}
+	// **وعمولةُ المتجر التابع** (٢٠٢٦-١٢-٠١) — للعرض، وتعذّرُها لا يُسقط الطلب.
+	_ = s.fillStoreCommissionEst(ctx, db, []*Order{o})
 	// **ومرحلتُه تُحسب هنا لا في الشاشة** — موضعٌ واحدٌ لثلاثِ شاشات.
 	o.SetStage()
 	// **وأحداثُه محمّلةٌ فوق** — فلا استعلامَ ثانٍ لأوقاته.

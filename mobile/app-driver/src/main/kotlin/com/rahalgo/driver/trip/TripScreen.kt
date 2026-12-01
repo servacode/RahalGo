@@ -2240,18 +2240,22 @@ private fun TripCard(
                         // **وبعد توثيق الثمن كم يدفع له: الثمنُ ناقصَ العمولة** (من الخادم لا من هنا).
                         if (customOpen && order.partnerMerchantName.isNotBlank()) {
                             val usdPay = order.payMerchants.firstOrNull { isUsd(it.currency) }
+                            // **وليش عم يدفع أقلّ** (قرارُ المالك ٢٠٢٦-١٢-٠١) — سطرُ العمولة نفسُه تحت «ادفع»
+                            // كالطلب العاديّ وطلب الواتساب: نسبةُ رحّال غو ومبلغُها من الثمن، من الخادم.
                             if (usdPay != null) {
                                 MoneyBox(
                                     label = stringResource(R.string.trip_pay_merchant_named, order.partnerMerchantName),
                                     amount = storePayText(usdPay),
                                     tint = Rahal.colors.brand,
                                 )
+                                CutLine(usdPay)
                             } else if (order.payMerchant > 0) {
                                 MoneyBox(
                                     label = stringResource(R.string.trip_pay_merchant_named, order.partnerMerchantName),
                                     amount = money(order.payMerchant),
                                     tint = Rahal.colors.brand,
                                 )
+                                order.payMerchants.firstOrNull()?.let { CutLine(it) }
                             } else {
                                 InfoBox(
                                     icon = com.rahalgo.ui.R.drawable.ic_cart,

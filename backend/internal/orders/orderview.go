@@ -488,7 +488,10 @@ var audienceAllow = map[Audience]map[string]bool{
 		"partner_merchant_name":            true,
 		"partner_commission_percent":       true,
 		"partner_commission_percent_exact": true,
-		"custom_store_paid":                true,
+		// **وعمولةُ المتجر التابع على المشتريات والواتساب على الكرت** (قرارُ المالك ٢٠٢٦-١٢-٠١).
+		"store_commission_est": true,
+		"store_commission_pct": true,
+		"custom_store_paid":    true,
 		// **و«من متجر غير تابع لنا»** — المتجرُ الأوّلُ ومتى ولماذا (٢٠٢٦-١٠-٢٩).
 		"ext_store_merchant_name": true,
 		"ext_store_at":            true,

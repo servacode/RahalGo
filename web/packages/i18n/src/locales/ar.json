@@ -2775,6 +2775,8 @@
         "commissions": "عمولة المنصة",
         "deliveryCommission": "عمولة المنصة من التوصيل",
         "storeCommission": "عمولة المنصة من المتجر",
+        "storeCommissionPct": "عمولة المنصة من المتجر ({p}٪)",
+        "storeCommissionLater": "بتنحسب لما ينكتب الثمن",
         "lineLess": "إنقاص",
         "lineMore": "زيادة",
         "lineRemove": "حذف",

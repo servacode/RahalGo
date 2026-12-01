@@ -173,6 +173,8 @@ func (s *Server) handleListOrders(w http.ResponseWriter, r *http.Request) {
 	s.fillCommissionTaken(r.Context(), res.Orders)
 	s.fillPartyFeePaid(r.Context(), res.Orders)
 	s.orders.FillPayMerchantList(r.Context(), res.Orders)
+	// **وعمولةُ المتجر التابع على المشتريات والواتساب** (قرارُ المالك ٢٠٢٦-١٢-٠١).
+	s.orders.FillStoreCommissionEst(r.Context(), res.Orders)
 	// **وتفاصيلُ الزبون لثلاثةٍ وحدَهم** (قرارُ المالك ٢٠٢٦-١٠-٠٤، البند ٣).
 	s.writeOrdersJSON(w, s.maskOrderDetails(r, res.Orders), res)
 }

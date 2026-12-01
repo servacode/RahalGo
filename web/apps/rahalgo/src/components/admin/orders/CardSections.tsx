@@ -114,6 +114,9 @@ export interface CardOrder {
   platform_commission?: number;
   commission_taken?: number;
   commission_percent_exact?: number;
+  /** **عمولةُ المتجر التابع على المشتريات والواتساب** (قرارُ المالك ٢٠٢٦-١٢-٠١) — فراغُ المبلغ: الثمنُ لم يُكتب. */
+  store_commission_est?: number | null;
+  store_commission_pct?: number | null;
   pay_merchant?: number;
   /** **ما يدفعه السائقُ لكلّ متجر** — والدولارُ (`currency: "USD"`) بالسنتات ولا يدخل `pay_merchant` بالليرة. */
   pay_merchants?: { merchant_name: string; amount: number; currency?: string }[];
@@ -476,7 +479,14 @@ export function CommissionSection({ o }: { o: CardOrder }) {
   const delivery =
     o.driver_name && o.driver_fee != null && fee != null && fee > 0 ? Math.max(0, fee - o.driver_fee) : null;
   const standard = (o.kind ?? "standard") === "standard";
-  const store = standard ? (o.commission_taken ?? o.platform_commission ?? null) : null;
+  // **والمشترياتُ من متجرٍ تابع وطلبُ الواتساب من متاجرنا** (قرارُ المالك ٢٠٢٦-١٢-٠١) — العمولةُ
+  // من الخادم (`store_commission_est`)، **والنسبةُ وحدَها ما دام الثمنُ لم يُكتب.**
+  const partner = !standard && o.store_commission_pct != null;
+  const store = standard
+    ? (o.commission_taken ?? o.platform_commission ?? null)
+    : partner
+      ? (o.store_commission_est ?? null)
+      : null;
   const row = "flex items-center justify-between gap-2";
   return (
     <ul className="space-y-1.5 text-sm">
@@ -488,6 +498,18 @@ export function CommissionSection({ o }: { o: CardOrder }) {
         <li className={row}>
           <span className="text-ink-muted">{C.storeCommission}</span>
           {store != null ? <Money value={store} small /> : <span className="text-ink-muted">—</span>}
+        </li>
+      )}
+      {partner && (
+        <li className={row}>
+          <span className="text-ink-muted">
+            {C.storeCommissionPct.replace("{p}", fmtNum(o.store_commission_pct ?? 0))}
+          </span>
+          {store != null ? (
+            <Money value={store} small />
+          ) : (
+            <span className="text-xs text-ink-muted">{C.storeCommissionLater}</span>
+          )}
         </li>
       )}
       {standard && <DriverMoneyBox o={o} hideCommission />}

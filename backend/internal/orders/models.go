@@ -456,6 +456,12 @@ type Order struct {
 	// PayMerchant **ما يدفعه السائقُ للمتاجر عند الاستلام** (قرارُ المالك ٢٠٢٦-١٠-١٥) —
 	// مجموعُ `PayMerchants`. **للسائق والإدارة وحدَهما** (`privacy_contract.go`).
 	PayMerchant int64 `json:"pay_merchant,omitempty"`
+	// StoreCommissionEst **عمولةُ المتجر التابع على طلب المشتريات أو الواتساب** (قرارُ المالك
+	// ٢٠٢٦-١٢-٠١) — تقديرٌ قبل التسليم وما قُيّد بعده؛ وفراغٌ: الثمنُ لم يُكتب. للمكتب وحدَه.
+	// (`store_commission_est.go`)
+	StoreCommissionEst *int64 `json:"store_commission_est,omitempty"`
+	// StoreCommissionPct **نسبتُها** — للمكتب وحدَه.
+	StoreCommissionPct *pricing.Percent2 `json:"store_commission_pct,omitempty"`
 	// PayMerchants **لكلّ متجرٍ ما يدفعه له** — الصافي ناقصَ دَينه (تقديرٌ قبل
 	// الاستلام، وما دُفع فعلاً بعده). (`pay_merchant.go`)
 	PayMerchants []StorePay `json:"pay_merchants,omitempty"`
