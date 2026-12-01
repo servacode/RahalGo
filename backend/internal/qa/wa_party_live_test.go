@@ -25,8 +25,10 @@ func TestWAPLIVE01_RecipientNudgedAfterPickupThenLive(t *testing.T) {
 	// ── قبل الاستلام ما في تذكير ──────────────────────────────────────────
 	drv := h.driverOf(id)
 	_ = drv
-	if got := h.API.SweepWAPartyLiveNudge(ctxBG()); got != 0 {
-		t.Fatalf("**تذكيرٌ قبل الاستلام**: %d", got)
+	// **والعدُّ عامٌّ لكلّ طلبات القاعدة** — فيُقرأ ما وصل هذا الرقمَ لا العدد.
+	h.API.SweepWAPartyLiveNudge(ctxBG())
+	if msgs := n.toNoFee(phone); len(msgs) != 0 {
+		t.Fatalf("**تذكيرٌ قبل الاستلام**: %+v", msgs)
 	}
 
 	// ── استلم الكابتن من دقيقتين ───────────────────────────────────────────
@@ -38,16 +40,15 @@ func TestWAPLIVE01_RecipientNudgedAfterPickupThenLive(t *testing.T) {
 		VALUES ($1, 'at_pickup', 'picked_up', now() - interval '2 minutes')`, id); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.API.SweepWAPartyLiveNudge(ctxBG()); got != 1 {
-		t.Fatalf("**ما انبعت التذكير**: %d", got)
-	}
+	h.API.SweepWAPartyLiveNudge(ctxBG())
 	msgs := n.toNoFee(phone)
 	if len(msgs) != 1 || !strings.Contains(msgs[0].text, "لديك طلب من فلافل الأمير") ||
 		!strings.Contains(msgs[0].text, "شارك الموقع المباشر") {
 		t.Fatalf("**نصُّ التذكير**: %+v", msgs)
 	}
-	if got := h.API.SweepWAPartyLiveNudge(ctxBG()); got != 0 {
-		t.Fatalf("**التذكير انبعت مرّتين**: %d", got)
+	h.API.SweepWAPartyLiveNudge(ctxBG())
+	if again := n.toNoFee(phone); len(again) != 1 {
+		t.Fatalf("**التذكير انبعت مرّتين**: %+v", again)
 	}
 
 	// ── أوّلُ نقطةٍ مباشرة ثمّ تحديث ─────────────────────────────────────────

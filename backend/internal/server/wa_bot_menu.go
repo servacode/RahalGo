@@ -762,7 +762,11 @@ func (s *Server) waBotCreateAmanah(ctx context.Context, phone string, d waBotDat
 		s.logger.Error("قائمة البوت: إنشاءُ الأمانة سقط", "error", err)
 		return waBotOrderFailed
 	}
-	s.locReqSend(ctx, req.id, d.AmPhone, "amanah", req.token, req.expires)
+	// **و«إرسال» لا يُطلب فيها موقعُ المستلِم أوّلاً** (قرارُ المالك ٢٠٢٦-١٢-٠١) — طلبُ الموقع مكتوبٌ صامتاً،
+	// و«لديك أمانة» تصله عند الموافقة (`waBotAmanahRecipientRegistered`)، والتذكيرُ حين يتوجّه الكابتن.
+	if d.AmDir != orders.AmanahSend {
+		s.locReqSend(ctx, req.id, d.AmPhone, "amanah", req.token, req.expires)
+	}
 	s.notify.NotifyCaps(ctx, []string{string(authz.OrdersWhatsApp)}, notifications.Input{
 		Kind: notifications.KindOrder, Title: waBotNotifAmanahTitle,
 		Body:   fmt.Sprintf(waBotNotifOrderBody, c.Number, phone),
