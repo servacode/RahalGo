@@ -319,7 +319,11 @@ func (s *Server) handleAdminShiftCloseDecide(approve bool) http.HandlerFunc {
 				Apps: []string{notifications.AppDriver},
 			})
 		}
-		s.audit(r, "ops.shift_close_"+status, "user", driverID, map[string]any{"request": id, "note": note})
+		action := "ops.shift_close_rejected"
+		if approve {
+			action = "ops.shift_close_approved"
+		}
+		s.audit(r, action, "user", driverID, map[string]any{"request": id, "note": note})
 		s.touch("order", "ops")
 		s.touch("drivers", "ops")
 		s.touchUser(driverID, "shift")

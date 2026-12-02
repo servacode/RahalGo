@@ -22,7 +22,7 @@
       "topup"
     ],
     "notify_sites": 160,
-    "notify_targeted": 84,
+    "notify_targeted": 85,
     "publish_rooms": [
       "customer",
       "driver",

@@ -15,7 +15,7 @@
 | أبوابٌ في الموجّه | **778** |
 | انتقالاتُ الطلب | **55** |
 | أنواعُ قيدِ المحفظة | **16** — `adjustment` · `commission` · `compensation` · `driver_earning` · `merchant_cash_accrued` · `merchant_cash_paid` · `merchant_earning` · `operating_expense` · `order_payment` · `payout` · `penalty` · `platform_expense` · `platform_profit` · `refund` · `reward` · `topup` |
-| مواضعُ الإشعار | **160** — منها **84** موجَّهٌ بـ`Apps` |
+| مواضعُ الإشعار | **160** — منها **85** موجَّهٌ بـ`Apps` |
 | غرفُ البثّ | **5** — `customer` · `driver` · `merchant` · `ops` · `user` |
 | تعريفاتُ الإعدادات | **341** — منها **294** مُغيِّرٌ للسلوك |
 | حقولُ الطلب | **158** — من عقد `P-1` |

@@ -21,7 +21,7 @@ func TestLocReqTextNoLink(t *testing.T) {
 		if len(lines) < 2 || !strings.HasPrefix(lines[1], want) {
 			t.Errorf("%s: السطرُ بعد السلام %q — والمنتظَر أن يبدأ بـ %q", mode, lines, want)
 		}
-		if !strings.Contains(txt, "الحالي أو المباشر") {
+		if !strings.Contains(txt, "موقعك المباشر") {
 			t.Errorf("%s: لا ذكرَ للموقع المباشر: %q", mode, txt)
 		}
 	}

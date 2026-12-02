@@ -6433,6 +6433,9 @@
         "admin.free_delivery_create": "إنشاء عرض توصيل مجاني",
         "admin.free_delivery_update": "تعديل عرض التوصيل المجاني",
         "finance.commission_waived": "مسح عمولة طلب",
+        "driver.shift_close_requested": "كابتن طلب سكّر دوامه",
+        "ops.shift_close_approved": "قبول طلب سكّر دوام",
+        "ops.shift_close_rejected": "رفض طلب سكّر دوام",
         "finance.store_commission_fixed": "تصحيح جواب عمولة المتجر",
         "ops.order_undeliver": "تصحيح طلب سُجّل تسليمه خطأً"
       }
