@@ -324,8 +324,10 @@ class DriverApi(private val api: ApiClient) {
         stop: String? = null,
         /** **ما حُوِّل بشام كاش** عند التسليم (قرار المالك 2026-11-10) — `null` = كلّه نقد، والحقل لا يُرسَل. */
         shamcash: ShamcashPay? = null,
+        /** **جوابُ العمولة** مع «استلمت» (قرارُ المالك ٢٠٢٦-١٢-٠٢) — `null` = لا سؤال، والحقلُ لا يُرسَل. */
+        storeCommission: CommissionAnswer? = null,
     ): String? {
-        val body = transitionBody(to, reason, note, deliveryCode, stop, shamcash)
+        val body = transitionBody(to, reason, note, deliveryCode, stop, shamcash, storeCommission)
         val reply = api.call<Ack>(
             "/api/v1/driver/orders/" + orderId + "/transition",
             HttpMethod.Post,
@@ -936,6 +938,10 @@ data class LandmarkToday(val today: Int = 0, val quota: Int = 0)
 @Serializable
 data class ShamcashPay(val currency: String, val amount: Double)
 
+/** **جوابُ الكابتن عن عمولة المتجر** — `full`/`partial`/`refused`/`forgot`/`other_yes`/`other_no`، والمبلغُ بوحدة السؤال. */
+@Serializable
+data class CommissionAnswer(val answer: String, val amount: Long = 0)
+
 /**
  * **جسمُ الانتقال** — صنفٌ موسوم لا خريطةٌ مختلطة (تسقط في النسخة المضغوطة).
  * **والحقول الاختياريّة تُحذف حين تغيب** فيبقى الجسم كما كان للتطبيق القديم والخادم.
@@ -948,6 +954,7 @@ data class TransitionBody(
     @SerialName("delivery_code") val deliveryCode: String? = null,
     val stop: String? = null,
     val shamcash: ShamcashPay? = null,
+    @SerialName("store_commission") val storeCommission: CommissionAnswer? = null,
 )
 
 fun transitionBody(
@@ -957,4 +964,5 @@ fun transitionBody(
     deliveryCode: String = "",
     stop: String? = null,
     shamcash: ShamcashPay? = null,
-) = TransitionBody(to, reason, note, deliveryCode.ifEmpty { null }, stop, shamcash)
+    storeCommission: CommissionAnswer? = null,
+) = TransitionBody(to, reason, note, deliveryCode.ifEmpty { null }, stop, shamcash, storeCommission)

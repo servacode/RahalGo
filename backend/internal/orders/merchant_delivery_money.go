@@ -268,7 +268,8 @@ func (s *Service) settleMerchantDelivery(ctx context.Context, q wallet.Querier,
 	// **والنموذج ٢: لا شيءَ في التطبيق** (جوابُ المالك) — العمولةُ قُبضت نقداً، والثمنُ برّا الحسابات.
 	case refundOnEnter(in.to) && in.from == StDelivered:
 		if in.moneyModel == MoneyModelGoodsOutside {
-			return nil
+			// **إلّا دينَ عمولةٍ ما دفعها المتجر** (٢٠٢٦-١٢-٠٢) — يسقط باقيه.
+			return voidStoreCommissionDebt(ctx, q, in.orderID, in.actorID)
 		}
 		return s.returnWhatsAppCommission(ctx, q, in.orderID, in.actorID)
 

@@ -169,19 +169,46 @@ func (s *Service) LinkPartner(ctx context.Context, actorID, orderID, merchantID 
 // **وثمنٌ بالدولار يُحسب بمعادله الملقوط** (`goods_usd_syp` — قرارُ المالك ٢٠٢٦-١١-٠٩): ما دفعه
 // للمتجر والعمولةُ ليرةٌ بالمعادل، **والسائقُ دفعهما دولاراً من نقد الزبون** (`settleCustomStore`).
 func customStoreCut(ctx context.Context, q dbtx.Querier, orderID string) (storePaid, commission int64, err error) {
+	c, err := customStoreCutOf(ctx, q, orderID)
+	if err != nil {
+		return 0, 0, err
+	}
+	return c.storePaid, c.commission, nil
+}
+
+// customCut **حسبةُ المشتريات كاملةً** — بجواب الكابتن عن العمولة (`store_commission_ask.go`).
+type customCut struct {
+	merchantID string // المتجرُ التابع، وفارغٌ لغيره
+	// full العمولةُ المستحقّة · commission ما تحقّق منها · storePaid ما دفعه السائقُ للمتجر فعلاً.
+	full, commission, storePaid int64
+	answer                      *StoreCommission
+}
+
+func customStoreCutOf(ctx context.Context, q dbtx.Querier, orderID string) (c customCut, err error) {
 	var goods int64
 	var pct *pricing.Percent2
 	if err := q.QueryRow(ctx, `
 		SELECT CASE WHEN kind = 'custom' AND custom_mode = 'purchase'
 		            THEN COALESCE(custom_goods_amount, 0) + goods_usd_syp ELSE 0 END,
-		       CASE WHEN partner_merchant_id IS NOT NULL THEN partner_commission_percent END
-		FROM orders WHERE id = $1`, orderID).Scan(&goods, &pct); err != nil {
-		return 0, 0, err
+		       CASE WHEN partner_merchant_id IS NOT NULL THEN partner_commission_percent END,
+		       COALESCE(partner_merchant_id::text, '')
+		FROM orders WHERE id = $1`, orderID).Scan(&goods, &pct, &c.merchantID); err != nil {
+		return c, err
+	}
+	if c.answer, err = storeCommissionOf(ctx, q, orderID); err != nil {
+		return c, err
 	}
 	if pct != nil {
-		commission = pricing.Amount{Mode: pricing.ModePercent2, Value: int64(*pct)}.Of(goods)
+		c.full = pricing.Amount{Mode: pricing.ModePercent2, Value: int64(*pct)}.Of(goods)
 	}
-	return goods - commission, commission, nil
+	c.commission = c.answer.realizedOf(c.full, c.merchantID)
+	// **ومحلٌّ غيرُ تابعٍ أعطى الكابتنَ عمولةً** — للمنصّة.
+	if c.merchantID == "" && goods > 0 {
+		c.full = c.answer.otherReceived(goods)
+		c.commission = c.full
+	}
+	c.storePaid = goods - c.commission
+	return c, nil
 }
 
 // RefreshPartnerCommission **عمولةُ المتجر التابع تتبع نسبتَه الحاليّة حتّى التسليم** (قرارُ المالك

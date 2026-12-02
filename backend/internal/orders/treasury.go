@@ -222,6 +222,13 @@ func (s *Service) creditTreasury(ctx context.Context, q wallet.Querier, orderID,
 		}
 		paid -= goods
 	}
+	// **وتصحيحُ جواب العمولة بعد التسليم** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — سطرُ صندوقٍ بالفرق.
+	var fix int64
+	if err := q.QueryRow(ctx, `SELECT COALESCE(sum(amount), 0)::bigint FROM driver_cash_entries
+		WHERE ref = $1 AND kind = 'store_commission_fix'`, orderID).Scan(&fix); err != nil {
+		return err
+	}
+	paid += fix
 	// **والبضاعةُ الضائعةُ خرجت من سلفة المكتب ولم يقبضها أحد** — تُطرح فيصير الربحُ سالباً بها.
 	paid -= lost
 

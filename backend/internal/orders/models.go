@@ -462,6 +462,8 @@ type Order struct {
 	StoreCommissionEst *int64 `json:"store_commission_est,omitempty"`
 	// StoreCommissionPct **نسبتُها** — للمكتب وحدَه.
 	StoreCommissionPct *pricing.Percent2 `json:"store_commission_pct,omitempty"`
+	// StoreCommission **جوابُ الكابتن عن العمولة عند الاستلام وما قُيّد** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — للمكتب وحدَه.
+	StoreCommission *StoreCommission `json:"store_commission,omitempty"`
 	// PayMerchants **لكلّ متجرٍ ما يدفعه له** — الصافي ناقصَ دَينه (تقديرٌ قبل
 	// الاستلام، وما دُفع فعلاً بعده). (`pay_merchant.go`)
 	PayMerchants []StorePay `json:"pay_merchants,omitempty"`
@@ -617,6 +619,9 @@ type Order struct {
 	// **ولا يُقرأ من استعلام الطلب** — يُلحَق في ردّ السائق والمكتب بعينهما
 	// (`LiveFor`)، **فما لم يُلحَق لا يخرج** (`omitempty`): البثُّ والزبونُ والمتجرُ لا يرونه.
 	CustomerLive *LivePoint `json:"customer_live,omitempty"`
+	// MapPrecision **دقّةُ الخريطة: الباب المتعلَّم وجودةُ الدبّوس وأقربُ معلم** (قرارُ المالك ٢٠٢٦-١٢-٠٢، هجرة ٠٥٧٦)
+	// — للسائق المُسنَد والمكتب وحدَهما، **ويُلحَق في الردّ كـ`CustomerLive`** لا من استعلام الطلب.
+	MapPrecision *MapPrecision `json:"map_precision,omitempty"`
 	// Stops **عددُ متاجر الطلب لحظةَ إنشائه** (هجرة ٠٥٠٢) — ١ لكلّ طلبٍ من متجرٍ واحد.
 	// **داخليٌّ لا يُرسَل**: كلُّ فرعٍ للطلب من عدّة متاجر يُقرأ منه (`Stops > 1`)،
 	// **والحمولاتُ لا تتبدّل بحرف** لطلب المتجر الواحد.

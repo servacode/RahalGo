@@ -594,7 +594,7 @@ var All = []Check{
 				SELECT sum(e.amount) AS cash FROM driver_cash_entries e
 				WHERE e.ref = o.id::text
 				  AND e.kind IN ('order_collection', 'commission_waived', 'recipient_cash_returned',
-				                 'collection_reversed')
+				                 'collection_reversed', 'store_commission_fix')
 			) c ON true
 			-- **وما لم يغطّه نقدُ الزبون سلفةٌ ردّها المكتبُ من الدرج** (advance_return)
 			-- — فالنقدُ المقابلُ للدفتر = المحصَّلُ ناقصَها.
@@ -799,7 +799,10 @@ var All = []Check{
 			  -- **ويبقى بعد الاسترجاع** (لا شيءَ يُردّ في التطبيق — جوابُ المالك).
 			  AND o.platform_commission <> CASE WHEN o.status IN ('delivered', 'refunded') AND o.money_model = 2 THEN
 			        COALESCE((SELECT sum(e.amount) FROM driver_cash_entries e
-			                   WHERE e.ref = o.id::text AND e.kind = 'order_collection'), 0) - o.cash_due
+			                   WHERE e.ref = o.id::text AND e.kind IN ('order_collection', 'store_commission_fix')), 0)
+			        - o.cash_due
+			        -- **ودينُ المتجر القديمُ المقتطَعُ من دفعته** (٢٠٢٦-١٢-٠٢) — قبضه الصندوقُ معها.
+			        - COALESCE((SELECT sc.debt_taken FROM order_store_commissions sc WHERE sc.order_id = o.id), 0)
 			      WHEN o.status = 'delivered' THEN
 			        COALESCE((SELECT -sum(t.amount) FROM wallet_transactions t
 			                   WHERE t.ref = o.id::text AND t.kind = 'order_payment'
@@ -1877,7 +1880,10 @@ var All = []Check{
 			                      AND a.paid_by = e.driver_id), 0)
 			       - COALESCE(o.custom_store_paid, 0)
 			       -- **وعمولةُ متجرنا في طلب الواتساب تُقبض عبر الصندوق** (القرار ٢).
-			       + CASE WHEN o.origin = 'whatsapp' THEN o.platform_commission ELSE 0 END, 0)`,
+			       + CASE WHEN o.origin = 'whatsapp' THEN o.platform_commission
+			              + COALESCE((SELECT sc.debt_taken - sc.box_fix FROM order_store_commissions sc
+			                           WHERE sc.order_id = o.id), 0)
+			         ELSE 0 END, 0)`,
 	},
 	{
 		ID: "FI-17.e", Family: FI17, Status: ProvableNow, Ops: true,
@@ -1899,7 +1905,7 @@ var All = []Check{
 				SELECT sum(e.amount) AS cash FROM driver_cash_entries e
 				WHERE e.ref = o.id::text
 				  AND e.kind IN ('order_collection', 'commission_waived', 'collection_reversed',
-				                 'recipient_cash_returned')
+				                 'recipient_cash_returned', 'store_commission_fix')
 			) c ON true
 			-- **وما ردّه الدرجُ من تحصيلٍ لم يقع** (تصحيحُ تسليمٍ خاطئ) نقدٌ خرج من المنصّة.
 			LEFT JOIN LATERAL (

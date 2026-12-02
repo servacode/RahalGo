@@ -1417,6 +1417,8 @@ func (s *Server) Router() http.Handler {
 				r.Get("/drivers", s.requirePerm(opsmap.PermViewDrivers, s.handleOpsMapDrivers))
 				r.Get("/merchants", s.requirePerm(opsmap.PermViewMerchants, s.handleOpsMapMerchants))
 				r.Get("/orders", s.requirePerm(opsmap.PermViewOrders, s.handleOpsMapOrders))
+				// **المداخلُ المحفوظة ونقاطُ الوقوف المتعلَّمة** (٢٠٢٦-١٢-٠٢) — طبقتان للخريطة، لمن يرى الطلبات.
+				r.Get("/doors", s.requirePerm(opsmap.PermViewOrders, s.handleOpsDoors))
 
 				// **الشريطُ والزبائنُ والمكتب** (قرارُ المالك ٢٠٢٦-١٠-٠٥) —
 				// **والزبائنُ خلايا مجمَّعةٌ لا بيوت**، والمكتبُ اسمٌ ودورٌ لمن حضر.
@@ -1706,6 +1708,9 @@ func (s *Server) Router() http.Handler {
 			// **«ما استلمت العمولة»** — المتجرُ أخذ الثمنَ كاملاً من السائق: تُمحى العمولةُ
 			// ويُصحَّح الأطرافُ بقيودٍ جديدة (قرارُ المالك ٢٠٢٦-١٠-٢٦، `commission_waiver_handlers.go`).
 			r.Post("/orders/{id}/waive-commission", s.handleWaiveCommission)
+			// **وتصحيحُ جواب العمولة عند الاستلام** (قرارُ المالك ٢٠٢٦-١٢-٠٢).
+			r.Post("/orders/{id}/store-commission", s.handleFixStoreCommission)
+			r.Get("/merchants/{id}/unpaid-commissions", s.handleMerchantUnpaidCommissions)
 			// **تحويلُ الطلب إلى متجرٍ آخر** — قاعدةٌ احتياطية، وسعرُ الزبون
 			// لا يُمسّ. (انظر `order_transfer.go`)
 			r.Post("/orders/{id}/transfer", s.handleTransferOrder)

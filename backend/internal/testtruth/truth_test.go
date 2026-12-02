@@ -396,8 +396,10 @@ func TestExtractorsAgreeWithSource(t *testing.T) {
 	// +8: whatsapp.bot_menu_* (قائمةُ بوت الواتساب) و stamp_card.* و daily_card.* (بطاقتا الختم — قرارُ المالك ٢٠٢٦-١١-٢٧).
 	// ٢٨٨ (٢٠٢٦-١١-٢٧): + `delivery.custom_quote_customer_confirm` (توثيق السعر وموافقة الزبون).
 	// ٢٨٩ (٢٠٢٦-١٢-٠٢): + `whatsapp.closed_reply_enabled` (رسالةُ خارج الدوام والقائمةُ مطفأة).
-	if d.BehaviourSettings != 289 {
-		t.Errorf("إعداداتُ السلوك = %d لا 289 — راجِعْ قاعدةَ `behaviour` أو المعجم",
+	// ٢٩٤ (٢٠٢٦-١٢-٠٢): + whatsapp.app_invite_enabled و drivers.commission_ask_build وثلاثةُ دقّة الخريطة
+	// (orders.stop_point_max_accuracy_m · orders.doubtful_pin_score · orders.last_meters_panel_m).
+	if d.BehaviourSettings != 294 {
+		t.Errorf("إعداداتُ السلوك = %d لا 294 — راجِعْ قاعدةَ `behaviour` أو المعجم",
 			d.BehaviourSettings)
 	}
 	// **والموجَّهُ من الإشعارات ١١ من ٤٩** — حقيقةٌ مقيسةٌ في إغلاق المنظومة.

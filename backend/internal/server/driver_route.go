@@ -181,10 +181,7 @@ func (s *Server) handleDriverOrderRoute(w http.ResponseWriter, r *http.Request) 
 		LEFT JOIN merchants m ON m.id = o.merchant_id
 		LEFT JOIN users du ON du.id = o.driver_id
 		LEFT JOIN LATERAL (
-			SELECT a.entrance FROM user_addresses a
-			 WHERE a.user_id = o.customer_id AND a.entrance IS NOT NULL
-			   AND ST_DWithin(a.location, o.dropoff, 30)
-			 ORDER BY a.entrance_set_at DESC LIMIT 1
+			SELECT d.point AS entrance FROM order_door(o.customer_id, o.recipient_phone, o.dropoff) d
 		) ent ON true
 		WHERE o.id = $1::uuid AND o.driver_id = $2::uuid`,
 		chi.URLParam(r, "id"), userIDFrom(r)).

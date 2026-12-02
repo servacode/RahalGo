@@ -761,6 +761,8 @@ private fun debtCause(cause: String): String = when (cause) {
     "order_edit" -> stringResource(R.string.wal_debt_order_edit)
     // **عمولةُ طلب واتسابٍ ما كفاها رصيدُ المتجر** (قرارُ المالك ٢٠٢٦-١١-٠٨، هجرة `0524`).
     "whatsapp_order_commission" -> stringResource(R.string.wal_debt_whatsapp_commission)
+    // **عمولةٌ ما دفعها المتجرُ للكابتن عند الاستلام** (قرارُ المالك ٢٠٢٦-١٢-٠٢، هجرة `0575`).
+    "store_commission_unpaid" -> stringResource(R.string.wal_debt_store_commission)
     else -> stringResource(R.string.wal_debt_old)
 }
 

@@ -3722,6 +3722,22 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/admin/merchants/{id}/unpaid-commissions",
+      "handler": "handleMerchantUnpaidCommissions",
+      "auth": true,
+      "capability": "finance.read",
+      "response": [
+        {
+          "name": "rows",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/admin/merchants/{id}/violations",
       "handler": "handleMerchantViolations",
       "auth": true,
@@ -4113,6 +4129,13 @@
     {
       "method": "GET",
       "path": "/api/v1/admin/ops-map/demand",
+      "handler": "requirePerm",
+      "auth": true,
+      "capability": "orders.read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/ops-map/doors",
       "handler": "requirePerm",
       "auth": true,
       "capability": "orders.read"
@@ -5325,6 +5348,36 @@
       "handler": "handleSettleGoods",
       "auth": true,
       "capability": "finance.manage"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/orders/{id}/store-commission",
+      "handler": "handleFixStoreCommission",
+      "auth": true,
+      "capability": "finance.manage",
+      "request": [
+        {
+          "name": "answer",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "int64"
+        },
+        {
+          "name": "reason",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "name": "@res",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
     },
     {
       "method": "POST",
@@ -6853,6 +6906,66 @@
       "handler": "handleShamcashVoid",
       "auth": true,
       "capability": "finance.manage"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/shift-close-requests",
+      "handler": "handleAdminShiftCloseRequests",
+      "auth": true,
+      "capability": "drivers.read",
+      "response": [
+        {
+          "name": "requests",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/shift-close-requests/{id}/approve",
+      "handler": "handleAdminShiftCloseDecide",
+      "auth": true,
+      "capability": "drivers.manage",
+      "request": [
+        {
+          "name": "note",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "name": "status",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/shift-close-requests/{id}/reject",
+      "handler": "handleAdminShiftCloseDecide",
+      "auth": true,
+      "capability": "drivers.manage",
+      "request": [
+        {
+          "name": "note",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "name": "status",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
     },
     {
       "method": "GET",
@@ -10133,6 +10246,10 @@
         {
           "name": "shamcash",
           "type": "?shamcashClaim"
+        },
+        {
+          "name": "store_commission",
+          "type": "?orders.CommissionAnswer"
         }
       ],
       "response": [
@@ -10222,6 +10339,66 @@
       "response": [
         {
           "name": "on_shift",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/driver/shift/close-request",
+      "handler": "handleDriverShiftCloseRequestCancel",
+      "auth": true,
+      "roles": [
+        "driver"
+      ],
+      "response": [
+        {
+          "name": "cancelled",
+          "type": "bool"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/driver/shift/close-request",
+      "handler": "handleDriverShiftCloseRequestGet",
+      "auth": true,
+      "roles": [
+        "driver"
+      ],
+      "response": [
+        {
+          "name": "@out",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/driver/shift/close-request",
+      "handler": "handleDriverShiftCloseRequest",
+      "auth": true,
+      "roles": [
+        "driver"
+      ],
+      "request": [
+        {
+          "name": "reason",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "name": "request",
           "type": "unknown"
         }
       ],
@@ -12496,6 +12673,21 @@
         {
           "name": "saved",
           "type": "bool"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/party-orders/{id}/pay-fee",
+      "handler": "handlePartyPayFee",
+      "auth": true,
+      "response": [
+        {
+          "name": "@view",
+          "type": "unknown"
         }
       ],
       "statuses": [

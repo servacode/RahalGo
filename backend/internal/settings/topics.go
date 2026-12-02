@@ -206,6 +206,8 @@ var placeRules = []placeRule{
 	{prefix: "orders.max_sources", exact: true, topic: TopicOrders, section: "orders.limits"},
 	// **ونسخةُ السائق التي تفتح السقفَ فوق الواحد بجانب السقف نفسِه** (٢٠٢٦-١١-٠٥).
 	{prefix: "orders.multistop_driver_build", exact: true, topic: TopicOrders, section: "orders.limits"},
+	// **ونسخةُ الكابتن التي تسأل عن العمولة** (قرارُ المالك ٢٠٢٦-١٢-٠٢).
+	{prefix: "drivers.commission_ask_build", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.max_open_per_customer", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.extra_source_fee", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.source_proximity_m", exact: true, topic: TopicOrders, section: "orders.limits"},
@@ -218,6 +220,10 @@ var placeRules = []placeRule{
 	// **ودقّةُ موقع الزبون وتنبيهُ القرب معه** (قرارُ المالك ٢٠٢٦-١٠-١٦) — حكمٌ واحدٌ في قسمٍ واحد.
 	{prefix: "orders.live_location_max_accuracy_m", exact: true, topic: TopicOrders, section: "orders.dispatch"},
 	{prefix: "orders.near_notice_m", exact: true, topic: TopicOrders, section: "orders.dispatch"},
+	// **ودقّةُ الخريطة: نقطةُ الوقوف المتعلَّمة وعتبةُ الدبّوس المشكوك ولوحةُ آخر المتر** (٢٠٢٦-١٢-٠٢).
+	{prefix: "orders.stop_point_max_accuracy_m", exact: true, topic: TopicOrders, section: "orders.dispatch"},
+	{prefix: "orders.doubtful_pin_score", exact: true, topic: TopicOrders, section: "orders.dispatch"},
+	{prefix: "orders.last_meters_panel_m", exact: true, topic: TopicOrders, section: "orders.dispatch"},
 	{prefix: "orders.live_nudge_", topic: TopicOrders, section: "orders.dispatch"},
 	{prefix: "orders.", topic: TopicOrders, section: "orders.timeouts"},
 	{prefix: "drivers.assignment_mode", exact: true, topic: TopicOrders, section: "orders.dispatch"},

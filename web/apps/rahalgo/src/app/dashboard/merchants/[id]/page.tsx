@@ -50,6 +50,7 @@ import { api, mediaUrl } from "@/lib/api";
 import ViolationsModal from "@/components/admin/ViolationsModal";
 import { MerchantModal, type Merchant as EditableMerchant } from "@/components/admin/MerchantModal";
 import { MerchantSettlement } from "@/components/admin/MerchantSettlement";
+import { UnpaidCommissions } from "@/components/admin/orders/StoreCommission";
 import PriceSyncAdmin from "@/components/admin/PriceSyncAdmin";
 import { DeleteMerchantButton, OrderPhonesAdmin, StoreStaffAdmin } from "@/components/admin/StoreStaffAdmin";
 import { storeStatusVariant } from "@/components/admin/StoreActions";
@@ -401,6 +402,8 @@ export default function MerchantProfilePage() {
           </div>
         </dl>
         <MerchantSettlement merchantId={mr.id} method={mr.settlement_method} onChanged={load} />
+        {/* **عمولاتٌ ما دفعها المتجر** (قرارُ المالك ٢٠٢٦-١٢-٠٢). */}
+        <UnpaidCommissions merchantId={mr.id} />
         {/* **«انضمّ متجر جديد» — و«لا ترسل»** (قرارُ المالك ٢٠٢٦-١٠-٢١). */}
         <MerchantAnnounce merchantId={mr.id} canManage={canCall("PATCH", "/merchants/{id}/announce")} />
         {/* **مزامنةُ الأمين — فنيّ** (٢٠٢٦-١٠-١٩). */}

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // waComm **طلبُ واتسابٍ من متجرنا بنسبة ١٠٪** — والمحفظةُ بالرصيد المطلوب.
@@ -462,4 +463,69 @@ func TestWACOMM07_DriverPicksUSD_SnapshotRate(t *testing.T) {
 		t.Fatalf("**المحفظة %d والمنتظَر 875**", got)
 	}
 	mdaNoNewViolations(t, h, base)
+}
+
+// TestWAORD052_AppInviteOncePerUnregistered **دعوةُ التطبيق بعد التسليم** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — لرقمٍ
+// ما عنده حساب، مرّة وحدة للرقم ولو تسلّم طلبين، وبرابط غوغل بلاي؛ والمسجّلُ ما بتوصله.
+//
+// **وعلى الشيفرة القديمة يسقط**: لا دعوة.
+func TestWAORD052_AppInviteOncePerUnregistered(t *testing.T) {
+	h := New(t)
+	h.Setting("whatsapp.app_invite_enabled", `true`)
+	n := armFeedback(t, h, true)
+	c := newWAComm(t, h, "منطقةُ WA-052", 0)
+	deliver := func(phone string) {
+		t.Helper()
+		id := c.ourStore(t, h, map[string]any{"recipient_phone": phone})
+		drv := h.driverOf(id)
+		for _, to := range []string{"at_pickup", "picked_up", "on_the_way", "at_dropoff"} {
+			if to == "picked_up" {
+				_ = h.POST("/api/v1/driver/orders/"+id+"/fetch-amount", drv.Token, map[string]any{"amount": 0})
+			}
+			if r := h.POST("/api/v1/driver/orders/"+id+"/transition", drv.Token, map[string]any{"to": to}); r.Code >= 400 {
+				t.Fatalf("الانتقالُ إلى %s: %s", to, r)
+			}
+		}
+		h.authorizeProofExempt(id)
+		if r := h.POST("/api/v1/driver/orders/"+id+"/transition", drv.Token, map[string]any{"to": "delivered"}); r.Code >= 400 {
+			t.Fatalf("التسليم: %s", r)
+		}
+	}
+	invites := func(phone string) int {
+		k := 0
+		for _, m := range n.to(phone) {
+			if strings.Contains(m.text, "صار عنا تطبيق رحّال غو") {
+				if !strings.Contains(m.text, "https://play.google.com/") || !strings.Contains(m.text, "بـ100 ليرة جديدة") {
+					t.Fatalf("**نصّ الدعوة**: %q", m.text)
+				}
+				k++
+			}
+		}
+		return k
+	}
+	wait := func(phone string, want int) int {
+		var got int
+		for i := 0; i < 40; i++ {
+			if got = invites(phone); got >= want && want > 0 {
+				return got
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		return got
+	}
+
+	stranger := uniqPhone()
+	deliver(stranger)
+	if k := wait(stranger, 1); k != 1 {
+		t.Fatalf("**دعوةُ الغريب**: %d", k)
+	}
+	deliver(stranger)
+	if k := wait(stranger, 0); k != 1 {
+		t.Fatalf("**الدعوةُ تكرّرت**: %d", k)
+	}
+	member := h.NewUser("customer")
+	deliver(member.Phone)
+	if k := wait(member.Phone, 0); k != 0 {
+		t.Fatalf("**وصلت للمسجّل**: %d", k)
+	}
 }

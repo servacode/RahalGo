@@ -168,6 +168,9 @@ var adminPolicy = []Rule{
 	{"POST", "/orders/{id}/recompute", FinanceRecompute},
 	// **و«ما استلمت العمولة» فعلٌ نقديٌّ كاستلام صندوق السائق** (قرارُ المالك ٢٠٢٦-١٠-٢٦).
 	{"POST", "/orders/{id}/waive-commission", FinanceManage},
+	// **وتصحيحُ جواب العمولة عند الاستلام** مثلُها (قرارُ المالك ٢٠٢٦-١٢-٠٢).
+	{"POST", "/orders/{id}/store-commission", FinanceManage},
+	{"GET", "/merchants/{id}/unpaid-commissions", FinanceRead},
 	// **ومرشّحو الإسناد اليدويّ** — بالقرب والنقد والطلبات (البند ١٠).
 	{"GET", "/orders/{id}/assign-candidates", OrdersIntervene},
 	// **و«استلمتها» على الطلب الجديد** — يُسكت رنينَه عند المكتب كلِّه (البند ٥).
@@ -551,6 +554,8 @@ var adminPolicy = []Rule{
 	{"", "/ops-map/areas", SettingsGeneralManage},
 	{"", "/ops-map/areas/{id}", SettingsGeneralManage},
 	{"GET", "/ops-map/orders", OrdersRead},
+	// **المداخلُ المحفوظة ونقاطُ الوقوف المتعلَّمة** (٢٠٢٦-١٢-٠٢) — لمن يرى الطلبات.
+	{"GET", "/ops-map/doors", OrdersRead},
 	{"GET", "/ops-map/drivers", DriversRead},
 	// **ودبّوسُ المتجر سياقُ تشغيلٍ لا إدارةَ متجر** — **والماليّةُ
 	// تقرأ الخريطةَ ولا تُحرّر قائمة.**

@@ -156,6 +156,9 @@ var sensitiveActions = []Sensitive{
 	// والسببُ نصٌّ لا يدخل البصمة.
 	{"POST", "/orders/{id}/waive-commission", "finance.commission_waived",
 		"order", 1, nil, ""},
+	// **وتصحيحُ جواب العمولة يحرّك صندوقَ الكابتن ودينَ المتجر** (قرارُ المالك ٢٠٢٦-١٢-٠٢).
+	{"POST", "/orders/{id}/store-commission", "finance.store_commission_fixed",
+		"order", 1, []string{"answer", "amount"}, ""},
 	// **والنقلُ الإداريُّ إلى `refunded` يعكس مالاً** (قرارُ المالك ٢٠٢٦-٠٩-٢٧):
 	// شرطيٌّ — يُؤكَّد حين `to=refunded` وحدَها، لا في كلّ انتقال. والاسمُ اسمُ
 	// أثرِ التدقيق (`ops.order_transition`).

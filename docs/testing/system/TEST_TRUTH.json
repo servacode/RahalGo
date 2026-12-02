@@ -1,7 +1,7 @@
 {
   "baseline": "",
   "derived": {
-    "routes": 775,
+    "routes": 778,
     "transitions": 55,
     "ledger_kinds": [
       "adjustment",
@@ -30,11 +30,11 @@
       "ops",
       "user"
     ],
-    "setting_defs": 336,
-    "behaviour_settings": 289,
-    "order_fields": 156,
-    "test_files": 890,
-    "test_funcs": 3402
+    "setting_defs": 341,
+    "behaviour_settings": 294,
+    "order_fields": 158,
+    "test_files": 892,
+    "test_funcs": 3416
   },
   "flows": [
     {
@@ -4659,6 +4659,27 @@
       "status": "NO_REGRESSION_TEST_YET"
     },
     {
+      "key": "drivers.commission_ask_build",
+      "group": "drivers",
+      "kind": "int",
+      "sensitive": false,
+      "money": true,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
       "key": "drivers.direct_assign",
       "group": "drivers",
       "kind": "bool",
@@ -6732,6 +6753,27 @@
       "status": "NO_REGRESSION_TEST_YET"
     },
     {
+      "key": "orders.doubtful_pin_score",
+      "group": "drivers",
+      "kind": "int",
+      "sensitive": false,
+      "money": false,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
       "key": "orders.driver_timeout_min",
       "group": "dispatch",
       "kind": "int",
@@ -6769,6 +6811,27 @@
     },
     {
       "key": "orders.handover_timeout_min",
+      "group": "drivers",
+      "kind": "int",
+      "sensitive": false,
+      "money": false,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
+      "key": "orders.last_meters_panel_m",
       "group": "drivers",
       "kind": "int",
       "sensitive": false,
@@ -7135,6 +7198,27 @@
         "driver",
         "merchant",
         "rep"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
+      "key": "orders.stop_point_max_accuracy_m",
+      "group": "drivers",
+      "kind": "int",
+      "sensitive": false,
+      "money": false,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
       ],
       "tests": null,
       "status": "NO_REGRESSION_TEST_YET"
@@ -8737,6 +8821,24 @@
       "kind": "percent",
       "sensitive": false,
       "money": true,
+      "flows": [
+        "F-33"
+      ],
+      "apps": [
+        "customer",
+        "driver",
+        "merchant",
+        "rep"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
+      "key": "whatsapp.app_invite_enabled",
+      "group": "platform",
+      "kind": "bool",
+      "sensitive": false,
+      "money": false,
       "flows": [
         "F-33"
       ],
@@ -22211,6 +22313,54 @@
       "orphan": true
     },
     {
+      "name": "TestMAPP01_PinQualityScoring",
+      "file": "internal/qa/map_precision_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestMAPP02_LearnedPointNeedsTwoAndGoodAccuracy",
+      "file": "internal/qa/map_precision_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestMAPP03_FarPointIsNotClustered",
+      "file": "internal/qa/map_precision_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestMAPP04_SavedEntranceBeatsLearned",
+      "file": "internal/qa/map_precision_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestMAPP05_ServedViaEntranceFieldAndPrecision",
+      "file": "internal/qa/map_precision_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestMAPP06_LiveGapMeasuredFromDoor",
+      "file": "internal/qa/map_precision_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestMAPP07_DoubtfulPinAndOpsDetail",
+      "file": "internal/qa/map_precision_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestMAPP08_OpsDoorsLayer",
+      "file": "internal/qa/map_precision_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
       "name": "TestRoads_OnewayAndSpeeds",
       "file": "internal/qa/map_roads_test.go",
       "package": "qa",
@@ -29511,6 +29661,36 @@
       "orphan": true
     },
     {
+      "name": "TestPCOMM01_WhatsAppAnswers",
+      "file": "internal/qa/store_commission_ask_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPCOMM02_NextOrderTakesDebt",
+      "file": "internal/qa/store_commission_ask_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPCOMM03_RequiredForNewBuild",
+      "file": "internal/qa/store_commission_ask_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPCOMM04_FixAfterDelivery",
+      "file": "internal/qa/store_commission_ask_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPCOMM05_PurchaseAnswers",
+      "file": "internal/qa/store_commission_ask_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
       "name": "TestSTORECOMM01_PartnerPurchaseOnCardAndCaptain",
       "file": "internal/qa/store_commission_est_test.go",
       "package": "qa",
@@ -31178,6 +31358,12 @@
     },
     {
       "name": "TestWAORD051_ChangeDriver",
+      "file": "internal/qa/whatsapp_commission_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAORD052_AppInviteOncePerUnregistered",
       "file": "internal/qa/whatsapp_commission_test.go",
       "package": "qa",
       "orphan": true

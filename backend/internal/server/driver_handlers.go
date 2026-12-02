@@ -622,9 +622,14 @@ type driverOrder struct {
 	PayMerchants []orders.StorePay `json:"pay_merchants"`
 	// TakeFromStores **«خد من المتجر X»** — فرقُ تعديلٍ بعد الاستلام يسترجعه من المتجر (النموذج ٢).
 	TakeFromStores []orders.StorePay `json:"take_from_stores,omitempty"`
+	// CommissionAsk **السؤالُ عن العمولة قبل «استلمت»** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — وغيابُه: لا سؤال.
+	CommissionAsk *orders.CommissionAsk `json:"commission_ask,omitempty"`
 	// CustomerLive **موقعُ الزبون المباشر إن شاركه وهو حديث** (قرارُ المالك ٢٠٢٦-١٠-١٦) —
 	// يُلحَق في طلباته هو وحدَها (`attachDriverLive`)، **وغيابُه يعني: امشِ إلى الدبّوس.**
 	CustomerLive *orders.LivePoint `json:"customer_live,omitempty"`
+	// MapPrecision **الباب المتعلَّم وجودةُ الدبّوس وأقربُ معلمٍ ومسافةُ لوحة آخر الطريق** (٢٠٢٦-١٢-٠٢) — يُلحَق
+	// في طلباته هو وحدَها (`attachDriverMapPrecision`)، وغيابُه: لا لوحةَ ولا تحذير.
+	MapPrecision *orders.MapPrecision `json:"map_precision,omitempty"`
 	// PartnerMerchantName **المتجرُ التابعُ الذي يشتري منه** في المشتريات (قرارُ المالك
 	// ٢٠٢٦-١٠-١٥) — **وفراغٌ: يشتري من حيث شاء.** وما يدفعه له في `pay_merchant` بعد التوثيق.
 	PartnerMerchantName string `json:"partner_merchant_name"`
@@ -796,12 +801,9 @@ const driverOrderSelect = `
 	       o.fetch_amount, o.fetch_amount_version, COALESCE(o.fetch_amount_status, ''),
 	       o.amount_currency,
 	       -- **وبابُ البناية من عنوان الزبون** (٢٠٢٦-١٠-٢١).
-	       (SELECT ST_Y(a.entrance::geometry) FROM user_addresses a
-	         WHERE a.user_id = o.customer_id AND a.entrance IS NOT NULL AND ST_DWithin(a.location, o.dropoff, 30)
-	         ORDER BY a.entrance_set_at DESC LIMIT 1),
-	       (SELECT ST_X(a.entrance::geometry) FROM user_addresses a
-	         WHERE a.user_id = o.customer_id AND a.entrance IS NOT NULL AND ST_DWithin(a.location, o.dropoff, 30)
-	         ORDER BY a.entrance_set_at DESC LIMIT 1),
+	       -- **والمدخلُ المحفوظ ثمّ نقطةُ الوقوف المتعلَّمة** (هجرة ٠٥٧٦) بالحقلَين نفسيهما.
+	       (SELECT ST_Y(d.point::geometry) FROM order_door(o.customer_id, o.recipient_phone, o.dropoff) d),
+	       (SELECT ST_X(d.point::geometry) FROM order_door(o.customer_id, o.recipient_phone, o.dropoff) d),
 	       -- **ومجموعُ الأصناف والخصم** — لكتلة الفاتورة (قرارُ المالك ٢٠٢٦-١٠-٣٠).
 	       o.subtotal, o.discount,
 	       -- **«إكرامية 10 ل.س»** (قرارُ المالك ٢٠٢٦-١١-٢٥) — حصّتُه: المقيّدةُ أو المتوقّعةُ باللقطة.
@@ -898,6 +900,9 @@ func (s *Server) loadDriverOrders(r *http.Request, sql string, args ...any) ([]d
 		return nil, err
 	}
 	if err := s.attachPayMerchants(r.Context(), out); err != nil {
+		return nil, err
+	}
+	if err := s.attachCommissionAsks(r.Context(), out); err != nil {
 		return nil, err
 	}
 	if err := s.attachDriverStops(r.Context(), userIDFrom(r), out); err != nil {
@@ -1178,6 +1183,7 @@ func (s *Server) handleDriverOrders(w http.ResponseWriter, r *http.Request) {
 	// **وموقعُ الزبون المباشر في طلباته هو وحدَها** (قرارُ المالك ٢٠٢٦-١٠-١٦) — لا في
 	// الطابور ولا في العروض: **من لم يُسنَد إليه الطلبُ لا يرى أين صاحبُه.**
 	s.attachDriverLive(r.Context(), uid, out)
+	s.attachDriverMapPrecision(r.Context(), uid, out)
 	httpx.JSON(w, http.StatusOK, out)
 }
 
@@ -1492,6 +1498,9 @@ func (s *Server) handleDriverTransition(w http.ResponseWriter, r *http.Request) 
 		// `{currency: SYP|USD, amount}`، **وقد يكون جزءاً والباقي نقد.** وغيابُه: كلُّه نقد (والتطبيقُ
 		// القديم لا يرسله). **سجلٌّ جانبيٌّ لا يمسّ الدفترَ ولا صندوقَ السائق** (`internal/shamcash`).
 		Shamcash *shamcashClaim `json:"shamcash"`
+		// StoreCommission **جوابُ «نقّصت العمولة؟»** مع «استلمت» (قرارُ المالك ٢٠٢٦-١٢-٠٢) — والنسخةُ القديمة
+		// لا ترسله فتمضي كما كانت.
+		StoreCommission *orders.CommissionAnswer `json:"store_commission"`
 	}](r)
 	if err != nil {
 		s.respondErr(w, err)
@@ -1617,6 +1626,13 @@ func (s *Server) handleDriverTransition(w http.ResponseWriter, r *http.Request) 
 			return shamcash.RecordTransfer(ctx, q, orderID, driverID, sham.Currency, sham.Amount)
 		}
 	}
+	// **وجوابُ العمولة يُحفظ في معاملة «استلمت» نفسِها** — يثبت معها أو يسقط معها.
+	if req.To == orders.StPickedUp {
+		driverID, required := userIDFrom(r), s.storeCommissionRequired(r)
+		hook = func(ctx context.Context, q dbtx.Querier) error {
+			return s.orders.RecordStoreCommissionTx(ctx, q, orderID, driverID, req.StoreCommission, required)
+		}
+	}
 	o, err := s.orders.TransitionWithReasonHook(r.Context(), userIDFrom(r), []string{"driver"},
 		orderID, req.To, clip(note, 300), req.Reason, hook)
 	if err != nil {
@@ -1629,6 +1645,8 @@ func (s *Server) handleDriverTransition(w http.ResponseWriter, r *http.Request) 
 	// **«هون عنوانك الصح؟»** (٢٠٢٦-١٠-٢١) — سُلّم بعيداً عن دبّوسه فيُسأل الزبون.
 	if req.To == orders.StDelivered {
 		s.suggestFromDelivery(r.Context(), orderID, liveAtDoor)
+		// **ودعوةُ التطبيق لزبون الواتساب غير المسجّل** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — مرّة وحدة للرقم.
+		s.sendWAAppInvite(context.WithoutCancel(r.Context()), orderID)
 	}
 	// **«وصلت» في طلب الواتساب ⇒ البوتُ يُخبر الزبون** (قرارُ المالك ٢٠٢٦-١١-٠٨) — بانتظاره كرسالة المبالغ.
 	if req.To == orders.StAtDropoff {
@@ -1927,7 +1945,7 @@ func (s *Server) handleDriverCash(w http.ResponseWriter, r *http.Request) {
 		LEFT JOIN orders o ON o.id::text = e.ref
 		LEFT JOIN users cu ON cu.id = o.customer_id
 		-- تفصيل الطلب لسطور التحصيل والمحو وردّ نقد المستلم وحدها — كالكشف بلوحة الإدارة (cashbox.go).
-		LEFT JOIN orders od ON e.kind IN ('order_collection', 'commission_waived', 'recipient_cash_returned', 'collection_reversed')
+		LEFT JOIN orders od ON e.kind IN ('order_collection', 'commission_waived', 'recipient_cash_returned', 'collection_reversed', 'store_commission_fix')
 		                   AND od.id::text = e.ref
 		WHERE e.driver_id = $1
 		ORDER BY e.id DESC LIMIT $2 OFFSET $3`, userIDFrom(r), pg.PerPage, pg.Offset)

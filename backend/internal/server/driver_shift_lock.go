@@ -316,6 +316,7 @@ func (s *Server) handleAdminShiftCloseDecide(approve bool) http.HandlerFunc {
 			s.notify.Notify(ctx, notifications.Input{
 				UserID: driverID, Kind: notifications.KindAccount, Title: title, Body: body,
 				Entity: "shift_close_request", EntityID: id, Href: "/portal",
+				Apps: []string{notifications.AppDriver},
 			})
 		}
 		s.audit(r, "ops.shift_close_"+status, "user", driverID, map[string]any{"request": id, "note": note})

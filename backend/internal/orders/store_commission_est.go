@@ -40,6 +40,15 @@ func (s *Service) FillStoreCommissionEst(ctx context.Context, list []Order) {
 }
 
 func (s *Service) fillStoreCommissionEst(ctx context.Context, q dbtx.Querier, list []*Order) error {
+	for _, o := range list {
+		if o.Kind == KindCustom || o.Origin == OriginWhatsApp {
+			sc, err := storeCommissionOf(ctx, q, o.ID)
+			if err != nil {
+				return err
+			}
+			o.StoreCommission = sc
+		}
+	}
 	byID := map[string]*Order{}
 	ids := make([]string, 0, len(list))
 	for _, o := range list {

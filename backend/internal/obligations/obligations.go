@@ -68,6 +68,9 @@ const (
 	// CauseWhatsAppCommission **عمولةُ متجرنا على ثمن طلب واتساب لم يكفِها رصيدُه** (قرارُ المالك
 	// ٢٠٢٦-١١-٠٨، هجرة `0524`). مصدرُه معرّفُ الطلب.
 	CauseWhatsAppCommission = "whatsapp_order_commission"
+	// CauseStoreCommission **عمولةٌ ما دفعها المتجرُ للكابتن عند الاستلام** — رفضها أو دفع أقلَّ منها
+	// (قرارُ المالك ٢٠٢٦-١٢-٠٢، هجرة `0575`). مصدرُه معرّفُ الطلب.
+	CauseStoreCommission = "store_commission_unpaid"
 )
 
 // طرقُ التسوية — **وهي قيدُ `CHECK` في `obligation_settlements.method`** (هجرة `0340`).
@@ -103,6 +106,8 @@ var causeWords = map[string]string{
 	CauseUndeliveredOrder: "طلب سُجّل تسليمه خطأً ثم أُلغي",
 	// (قرارُ المالك ٢٠٢٦-١١-٠٨.)
 	CauseWhatsAppCommission: "عمولة طلب واتساب",
+	// (قرارُ المالك ٢٠٢٦-١٢-٠٢.)
+	CauseStoreCommission: "عمولة ما دفعها المتجر",
 }
 
 // CauseWords السببُ بالعربيّ — ومجهولُه «دين».

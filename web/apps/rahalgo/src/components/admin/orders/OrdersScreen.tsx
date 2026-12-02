@@ -85,6 +85,7 @@ import { OrderDetailPanel } from "./OrderDetailPanel";
 import { OrderChatModal } from "./OrderChat";
 import { payerIsCash, payerLabel, payerOf } from "./payer";
 import { WaiveCommissionDialog, WAIVE_ROUTE } from "./WaiveCommissionDialog";
+import { FixCommissionDialog, SC, StoreCommissionBadge, useCanFixCommission, type StoreCommissionAnswer } from "./StoreCommission";
 import { OrderEditor } from "./OrderEditor";
 import { FeeEditor } from "./FeeEditor";
 import { GoodsEditor } from "./GoodsEditor";
@@ -341,6 +342,7 @@ interface OrderRow {
   /** **العمولةُ كما خُزّنت للطلب المسلَّم، وما مُحي منها** — لكرت السجلّ (٢٠٢٦-١٠-٣٠). */
   commission_taken?: number;
   commission_waived?: number;
+  store_commission?: StoreCommissionAnswer | null;
   commission_percent_exact?: number;
   merchant_net?: number;
   pay_merchant?: number;
@@ -2716,6 +2718,9 @@ function HistoryCard({
   // فوق الصفر ولم تُمحَ، وانقبض نقداً بيد السائق. والمحرّكُ هو الحَكَم.
   const canWaive = useCanCall()(...WAIVE_ROUTE);
   const [waiving, setWaiving] = useState(false);
+  // **وتصحيحُ جواب العمولة عند الاستلام** (قرارُ المالك ٢٠٢٦-١٢-٠٢).
+  const canFixComm = useCanFixCommission(o.status, o.store_commission);
+  const [fixingComm, setFixingComm] = useState(false);
   const waivable =
     canWaive &&
     o.status === "delivered" &&
@@ -3005,6 +3010,26 @@ function HistoryCard({
             <IconWhatsApp size={14} />
             {C.sendInvoiceWa}
           </Button>
+        )}
+        {o.store_commission && o.store_commission.answer !== "not_asked" && (
+          <span className="flex items-center gap-1 text-xs">
+            <span className="text-ink-muted">{SC.title}:</span>
+            <StoreCommissionBadge sc={o.store_commission} />
+          </span>
+        )}
+        {canFixComm && (
+          <Button variant="secondary" onClick={() => setFixingComm(true)}>
+            {SC.fixBtn}
+          </Button>
+        )}
+        {fixingComm && o.store_commission && (
+          <FixCommissionDialog
+            orderId={o.id}
+            orderNumber={o.number}
+            sc={o.store_commission}
+            onClose={() => setFixingComm(false)}
+            onDone={() => setFixingComm(false)}
+          />
         )}
         {waivable && (
           <Button variant="secondary" onClick={() => setWaiving(true)}>

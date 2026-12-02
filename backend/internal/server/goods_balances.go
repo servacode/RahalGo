@@ -42,7 +42,8 @@ type goodsBalanceSection struct {
 }
 
 // goodsStoreDebtCauses **أسبابُ دين المتجر التي أصلُها بضاعة** (`obligations.go`).
-const goodsStoreDebtCauses = `('refund_merchant_earning', 'returned_goods', 'order_edit', 'whatsapp_order_commission')`
+const goodsStoreDebtCauses = `('refund_merchant_earning', 'returned_goods', 'order_edit', 'whatsapp_order_commission',
+	'store_commission_unpaid')`
 
 // goodsOpenOrderSQL **طلبٌ لم ينتهِ** — ما لم يُسلَّم ولم يُغلق.
 const goodsOpenOrderSQL = `o.status NOT IN ('delivered', 'rejected', 'cancelled', 'failed', 'refunded')`

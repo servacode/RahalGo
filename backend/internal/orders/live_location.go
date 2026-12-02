@@ -278,10 +278,14 @@ func (s *Service) LiveFor(ctx context.Context, orderIDs []string, driverID strin
 	rows, err := s.db.Query(ctx, `
 		SELECT l.order_id::text, ST_Y(l.point::geometry), ST_X(l.point::geometry),
 		       l.accuracy_m::float8, l.at,
-		       CASE WHEN o.dropoff IS NULL THEN -1 ELSE ST_Distance(l.point, o.dropoff) END,
+		       CASE WHEN o.dropoff IS NULL THEN -1
+		                   ELSE ST_Distance(l.point, COALESCE(door.point, o.dropoff)) END,
 		       l.at <= now() - make_interval(secs => $3::int)
 		FROM order_live_locations l
 		JOIN orders o ON o.id = l.order_id
+		-- **والبُعدُ عن «الباب المعروف»** (مدخلٌ محفوظٌ أو نقطةٌ متعلَّمة، هجرة ٠٥٧٦) لا عن الدبّوس وحدَه: الموقعُ
+		-- القريبُ من الباب لا يسحب الطريقَ عنه، والبعيدُ عنه يسحبه. وبلا بابٍ معروفٍ هو الدبّوسُ كما كان.
+		LEFT JOIN LATERAL order_door(o.customer_id, o.recipient_phone, o.dropoff) door ON true
 		WHERE l.order_id = ANY($1::uuid[])
 		  AND o.closed_at IS NULL AND o.status = ANY($2::text[])
 		  AND ($5::bool OR l.at > now() - make_interval(secs => $3::int))

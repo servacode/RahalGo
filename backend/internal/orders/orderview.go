@@ -308,6 +308,7 @@ var audienceAllow = map[Audience]map[string]bool{
 		// **وموقعُ الزبون المباشر** (٢٠٢٦-١٠-١٦) — **غرفةُ السائق غرفةُ المُسنَد وحدَه**
 		// (`publishOrder`)، **والطلبُ المبثوثُ لا يحمله أصلاً** (يُلحَق في الردّ وحدَه).
 		"customer_live": true,
+		"map_precision": true,
 	},
 	AudienceRep: {
 		"accepted_at":           true,
@@ -490,6 +491,7 @@ var audienceAllow = map[Audience]map[string]bool{
 		"partner_commission_percent_exact": true,
 		// **وعمولةُ المتجر التابع على المشتريات والواتساب على الكرت** (قرارُ المالك ٢٠٢٦-١٢-٠١).
 		"store_commission_est": true,
+		"store_commission":     true,
 		"store_commission_pct": true,
 		"custom_store_paid":    true,
 		// **و«من متجر غير تابع لنا»** — المتجرُ الأوّلُ ومتى ولماذا (٢٠٢٦-١٠-٢٩).
@@ -498,6 +500,7 @@ var audienceAllow = map[Audience]map[string]bool{
 		"ext_store_reason":        true,
 		// **وموقعُ الزبون المباشر** (٢٠٢٦-١٠-١٦) — يُلحَق في ردّ الطلب الواحد وحدَه.
 		"customer_live": true,
+		"map_precision": true,
 		// **وطلبُ الواتساب: أصلُه ومن كتبه ومتجرُ متاجرنا المنسوخ** (قرارُ المالك ٢٠٢٦-١١-٠٥).
 		"origin":             true,
 		"wa_amanah":          true,

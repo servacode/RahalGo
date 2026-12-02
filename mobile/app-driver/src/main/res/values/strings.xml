@@ -506,6 +506,7 @@
     <string name="cash_k_settlement">سلّمت للمكتب</string>
     <string name="cash_k_commission_waived">أُلغيت العمولة — لم يخصمها المتجر</string>
     <string name="cash_k_recipient_cash_returned">أعدت النقد للمستلم — لم تتم التوصيلة</string>
+    <string name="cash_k_store_commission_fix">تصحيح عمولة المتجر</string>
     <string name="cash_k_collection_reversed">أُلغي قبض طلب سُجّل تسليمه خطأً</string>
 
     <!-- أهدافي والمكافآت -->
@@ -747,6 +748,20 @@
     <string name="trip_fee_line_wallet">أجرة التوصيل: مدفوعة من محفظة الزبون — اقبض المشتريات بس</string>
     <!-- **والأجرةُ المُعفاة لا تُطالَب** (تدقيق ٢٠٢٦-١٠-٢٧) — تفصيلُ المشتريات يطابق المبلغ الكبير. -->
     <string name="trip_fee_line_free">أجرة التوصيل: مجانية للزبون (أجرتك محفوظة)</string>
+    <string name="comm_ask_title">عمولة المتجر</string>
+    <string name="comm_ask_store">المتجر</string>
+    <string name="comm_ask_partner">نقّصت %1$s من حق %2$s؟</string>
+    <string name="comm_ask_other">أخدت عمولة من %1$s؟</string>
+    <string name="comm_ask_yes">إي</string>
+    <string name="comm_ask_less">إي، بس أقل</string>
+    <string name="comm_ask_no">لا</string>
+    <string name="comm_ask_why">ليش ما نقّصت العمولة؟</string>
+    <string name="comm_ask_refused">المتجر رفض</string>
+    <string name="comm_ask_forgot">نسيت</string>
+    <string name="comm_ask_forgot_note">إذا نسيت، العمولة بتنحسب عليك.</string>
+    <string name="comm_ask_how_much">شقد أخدت من %1$s؟</string>
+    <string name="comm_ask_too_much">المبلغ أكبر من %1$s</string>
+    <string name="comm_ask_save">حفظ وكمّل</string>
     <string name="arrive_far_title">أنت بعيد عن المكان</string>
     <string name="arrive_far_body">المسافة بينك وبين المكان حوالي %1$s. هل أنت متأكد أنك وصلت؟</string>
     <string name="arrive_far_yes">نعم، وصلت</string>
@@ -800,6 +815,14 @@
     <string name="trip_live_stale">أصبح موقع الزبون المباشر قديماً — عدنا إلى العنوان</string>
     <string name="trip_customer_elsewhere">الطلب لشخص تاني — روح عالعنوان المكتوب، والزبون ما رح يشارك موقعه</string>
     <string name="trip_live_none">الزبون لسا ما شارك موقعه المباشر — اطلبه بزر 📍 أو اتصل فيه</string>
+    <!-- دقّة الخريطة: لوحة آخر الطريق وتحذير الدبّوس (٢٠٢٦-١٢-٠٢) -->
+    <string name="trip_pin_doubtful">الدبّوس مشكوك فيه — اتصل بالزبون قبل ما توصل</string>
+    <string name="trip_last_title">آخر الطريق — بقي %1$d م</string>
+    <string name="trip_last_door_saved">الباب المحفوظ للعنوان على بعد %1$d م</string>
+    <string name="trip_last_door_learned">الباب من تسليمات سابقة على بعد %1$d م</string>
+    <string name="trip_last_door_pin">دبّوس العنوان على بعد %1$d م</string>
+    <string name="trip_last_landmark">قرب %1$s — %2$d م</string>
+    <string name="trip_last_note">ملاحظة: %1$s</string>
     <string name="trip_live_last">آخر موقع للزبون · قبل %1$s — مو محدَّث</string>
     <string name="trip_live_now">الزبون الآن · قبل %1$s</string>
     <!-- **ودقّتُه ونوعُه** (قرارُ المالك ٢٠٢٦-١٠-١٦) — `TripScreen.LiveCustomerNotice`. -->

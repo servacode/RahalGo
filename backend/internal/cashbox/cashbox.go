@@ -191,7 +191,7 @@ func (s *Service) StatementPage(ctx context.Context, driverID string, limit, pag
 		       o.promo_delivery_waived
 		FROM driver_cash_entries e
 		LEFT JOIN orders o ON e.kind IN ('order_collection', 'commission_waived', 'recipient_cash_returned',
-		                                 'collection_reversed')
+		                                 'collection_reversed', 'store_commission_fix')
 		                  AND o.id::text = e.ref
 		LEFT JOIN users cu ON cu.id = o.customer_id
 		WHERE e.driver_id = $1
@@ -308,6 +308,13 @@ func (s *Service) WaiveCommissionTx(ctx context.Context, q Querier, driverID str
 		return 0, ErrOverSettle
 	}
 	return s.applyTx(ctx, q, driverID, -amount, "commission_waived", orderID, reason, &actorID)
+}
+
+// FixStoreCommissionTx **تصحيحُ جواب العمولة بعد التسليم** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — سطرٌ بالفرق بمرجع
+// الطلب: موجبٌ حمّله العمولة، وسالبٌ أعفاه منها. **ولا ينزل الصندوقُ تحت الصفر** (`ErrOverSettle`).
+func (s *Service) FixStoreCommissionTx(ctx context.Context, q Querier, driverID string,
+	delta int64, orderID, reason, actorID string) (int64, error) {
+	return s.applyTx(ctx, q, driverID, delta, "store_commission_fix", orderID, reason, &actorID)
 }
 
 // ReturnRecipientCashTx **«رجّعت النقد للمستلِم»** (قرارُ المالك ٢٠٢٦-١٠-٢٧) — توصيلةُ «إحضار»

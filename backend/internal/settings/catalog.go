@@ -1869,6 +1869,15 @@ var Catalog = []Def{
 	{Key: "orders.live_location_max_accuracy_m", Group: GroupDrivers, Kind: KindInt,
 		Min: 5, Max: 500, Unit: "meter", Default: 30},
 
+	// **دقّةُ الخريطة** (قرارُ المالك ٢٠٢٦-١٢-٠٢، هجرة ٠٥٧٦): أسوأُ دقّةٍ تُسجَّل بها نقطةُ وقوف الكابتن عند صورة التسليم
+	// لتتعلّمها المنصّةُ بابَ عنوانٍ، وعتبةُ «دبّوسٌ مشكوكٌ فيه»، ومسافةُ لوحة «آخر ١٥٠ م» عند الكابتن.
+	{Key: "orders.stop_point_max_accuracy_m", Group: GroupDrivers, Kind: KindInt,
+		Min: 5, Max: 100, Unit: "meter", Default: 25},
+	{Key: "orders.doubtful_pin_score", Group: GroupDrivers, Kind: KindInt,
+		Min: 10, Max: 95, Default: 60},
+	{Key: "orders.last_meters_panel_m", Group: GroupDrivers, Kind: KindInt,
+		Min: 50, Max: 500, Unit: "meter", Default: 150},
+
 	// ══════════════════════════════════════════════════════════════════
 	// **«لازم يوصلنا موقع مباشر» — تذكيرُ الزبون تلقائيّاً** (قرارُ المالك ٢٠٢٦-١١-١٨)
 	// ══════════════════════════════════════════════════════════════════
@@ -2888,6 +2897,10 @@ var Catalog = []Def{
 	// **رسالةُ خارج الدوام** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — اعتذارٌ بساعات الدوام وموعد الفتح، **ولو كانت
 	// القائمةُ مطفأة**، مرّةً لكلّ رقمٍ في مدّة السكوت نفسِها، وبعد «يكتب…».
 	{Key: "whatsapp.closed_reply_enabled", Group: GroupPlatform, Kind: KindBool, Default: true},
+	// **أوّلُ نسخةِ كابتنٍ تسأل عن العمولة عند الاستلام** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — صفرٌ: لا إلزام.
+	{Key: "drivers.commission_ask_build", Group: GroupDrivers, Kind: KindInt, Min: 0, Max: 100000, Default: 32},
+	// **دعوةُ التطبيق بعد التسليم** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — لزبون الواتساب غير المسجّل، مرّة للرقم.
+	{Key: "whatsapp.app_invite_enabled", Group: GroupPlatform, Kind: KindBool, Default: true},
 }
 
 // byKey فهرسٌ يُبنى مرّة — البحث الخطّي في كل كتابة إعداد ترفٌ لا داعي له.

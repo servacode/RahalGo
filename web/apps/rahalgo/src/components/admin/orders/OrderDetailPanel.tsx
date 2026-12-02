@@ -217,6 +217,18 @@ interface Detail {
     /** **آخرُ موقعٍ معروفٍ أقدمُ من دقيقتين** (قرارُ المالك ٢٠٢٦-١٢-٠١). */
     stale?: boolean;
   } | null;
+  /**
+   * **دقّةُ الخريطة** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — جودةُ الدبّوس ومصدرُ الباب المعروف وبُعدُ الموقع المباشر عن الدبّوس.
+   */
+  map_precision?: {
+    door_source: "" | "saved" | "learned";
+    door_learned_n?: number;
+    door_m?: number | null;
+    live_gap_m?: number | null;
+    pin_quality: number;
+    pin_doubtful: boolean;
+    pin_reasons: string[];
+  } | null;
 }
 
 /**
@@ -352,6 +364,34 @@ export function OrderDetailPanel({
               <p className={`font-bold ${order.customer_live.stale ? "text-ink-muted" : "text-success"}`}>
                 {liveLine(order.customer_live, Date.now())}
               </p>
+            )}
+            {order.map_precision && (
+              <div className="space-y-1 text-sm">
+                {order.map_precision.pin_doubtful && (
+                  <p className="inline-block rounded-control bg-warning-tint px-2 py-1 font-bold text-warning">
+                    {H.pinDoubtful}
+                    {" · "}
+                    {order.map_precision.pin_reasons
+                      .map((r) => (H.pinReasons as Record<string, string>)[r] ?? r)
+                      .join(H.pinReasonsSep)}
+                  </p>
+                )}
+                <p className="text-ink-muted">
+                  {H.pinQuality.replace("{score}", fmtNum(order.map_precision.pin_quality))}
+                  {order.map_precision.live_gap_m != null &&
+                    " · " + H.pinLiveGap.replace("{m}", fmtNum(Math.round(order.map_precision.live_gap_m)))}
+                </p>
+                {order.map_precision.door_source === "saved" && order.map_precision.door_m != null && (
+                  <p className="text-ink-muted">{H.doorSaved.replace("{m}", fmtNum(Math.round(order.map_precision.door_m)))}</p>
+                )}
+                {order.map_precision.door_source === "learned" && order.map_precision.door_m != null && (
+                  <p className="text-ink-muted">
+                    {H.doorLearned
+                      .replace("{n}", fmtNum(order.map_precision.door_learned_n ?? 0))
+                      .replace("{m}", fmtNum(Math.round(order.map_precision.door_m)))}
+                  </p>
+                )}
+              </div>
             )}
             <InfoRow icon={<IconWallet size={15} />} label={H.infoTotal}>
               <Money value={order.total} className="font-bold" />

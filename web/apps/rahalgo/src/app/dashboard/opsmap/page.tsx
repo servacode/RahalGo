@@ -407,6 +407,15 @@ interface Office {
 }
 
 /** **طريقٌ مسكّرٌ بلّغ عنه سائق** (قرارُ المالك ٢٠٢٦-١٠-٢١). */
+/** نقطةُ باب: `saved` مدخلٌ محفوظ · `learned` متعلَّمة من تسليماتٍ سابقة (n نقطة). */
+interface DoorPoint {
+  kind: "saved" | "learned";
+  lat: number;
+  lng: number;
+  n: number;
+  gap_m: number;
+}
+
 interface Closure {
   id: number;
   lat: number;
@@ -929,6 +938,18 @@ export default function OpsMapPage() {
     ["landmark"],
     [visible.landmarks, metaKey],
   );
+  // **المداخلُ المحفوظة ونقاطُ الوقوف المتعلَّمة** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — طبقتان، بصندوقٍ واسعٍ على المحافظة
+  // (الخادمُ يسقّفها بألفَي نقطة).
+  const doors = useLiveData<{ doors: DoorPoint[] }>(
+    () =>
+      visible.doorsSaved || visible.doorsLearned
+        ? api<{ doors: DoorPoint[] }>(
+            "/api/v1/admin/ops-map/doors?min_lat=34.8&min_lng=37.0&max_lat=37.0&max_lng=40.8",
+          )
+        : Promise.resolve({ doors: [] }),
+    ["order"],
+    [visible.doorsSaved, visible.doorsLearned, metaKey],
+  );
 
   // ── أفعالُ البطاقة — زرٌّ مقفولٌ وقتَ الإرسال · خطأٌ يُقال · نجاحٌ يمرّ ──
   //
@@ -1410,6 +1431,22 @@ export default function OpsMapPage() {
       data: fc((closures.data?.closures ?? []).map((c) => pt(c.lng, c.lat, { id: c.id }))),
     });
     out.push({
+      id: "doorsSaved",
+      kind: "point",
+      order: 21,
+      visible: !!visible.doorsSaved,
+      color: themeColor("success"),
+      data: fc((doors.data?.doors ?? []).filter((d) => d.kind === "saved").map((d, i) => pt(d.lng, d.lat, { id: i }))),
+    });
+    out.push({
+      id: "doorsLearned",
+      kind: "point",
+      order: 21,
+      visible: !!visible.doorsLearned,
+      color: themeColor("accent"),
+      data: fc((doors.data?.doors ?? []).filter((d) => d.kind === "learned").map((d, i) => pt(d.lng, d.lat, { id: i, n: d.n }))),
+    });
+    out.push({
       id: "landmarks",
       kind: "point",
       order: 21,
@@ -1481,7 +1518,7 @@ export default function OpsMapPage() {
     return out;
   }, [zones.data, requests.data, focusedOM,
       branches.data, reps.data, demand.data, opportunities.data, customers.data,
-      visible, draft, drawing, emergencies.data, closures.data, landmarks.data]);
+      visible, draft, drawing, emergencies.data, closures.data, landmarks.data, doors.data]);
 
   // ── المتاجر — بنفسجيٌّ مفتوح · رماديٌّ مغلق ─────────────────
   //
@@ -2043,6 +2080,8 @@ export default function OpsMapPage() {
   layerChips.push(
     { id: "closures", label: T.layer.closures, count: visible.closures ? closures.data?.count : undefined },
     { id: "landmarks", label: T.layer.landmarks, count: visible.landmarks ? landmarks.data?.count : undefined },
+    { id: "doorsSaved", label: T.layer.doorsSaved },
+    { id: "doorsLearned", label: T.layer.doorsLearned },
     { id: "poiLandmarks", label: T.layer.poiLandmarks },
     { id: "coverageMask", label: T.layer.coverageMask },
     { id: "branches", label: T.layer.branches, count: visible.branches ? branches.data?.count : undefined },

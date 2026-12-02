@@ -20,6 +20,8 @@ import { IconHourglass, IconLocation, IconRoute, IconStore, IconUser, Money } fr
 import { ContactLinks } from "./BoardWidgets";
 import { DriverMoneyBox } from "./DriverMoneyBox";
 
+import { SC, StoreCommissionBadge, type StoreCommissionAnswer } from "./StoreCommission";
+
 const m = getMessages(defaultLocale);
 const OP = m.admin.ordersPage;
 const C = OP.card;
@@ -117,6 +119,8 @@ export interface CardOrder {
   /** **عمولةُ المتجر التابع على المشتريات والواتساب** (قرارُ المالك ٢٠٢٦-١٢-٠١) — فراغُ المبلغ: الثمنُ لم يُكتب. */
   store_commission_est?: number | null;
   store_commission_pct?: number | null;
+  /** **جوابُ الكابتن عن العمولة عند الاستلام** (قرارُ المالك ٢٠٢٦-١٢-٠٢). */
+  store_commission?: StoreCommissionAnswer | null;
   pay_merchant?: number;
   /** **ما يدفعه السائقُ لكلّ متجر** — والدولارُ (`currency: "USD"`) بالسنتات ولا يدخل `pay_merchant` بالليرة. */
   pay_merchants?: { merchant_name: string; amount: number; currency?: string }[];
@@ -510,6 +514,12 @@ export function CommissionSection({ o }: { o: CardOrder }) {
           ) : (
             <span className="text-xs text-ink-muted">{C.storeCommissionLater}</span>
           )}
+        </li>
+      )}
+      {o.store_commission && o.store_commission.answer !== "not_asked" && (
+        <li className={row}>
+          <span className="text-ink-muted">{SC.title}</span>
+          <StoreCommissionBadge sc={o.store_commission} />
         </li>
       )}
       {standard && <DriverMoneyBox o={o} hideCommission />}

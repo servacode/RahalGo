@@ -178,11 +178,10 @@ const orderSelect = `
 	                  WHERE cp.order_id = o.id), '{}'::text[])
 	FROM orders o
 	LEFT JOIN LATERAL (
-		SELECT ST_Y(a.entrance::geometry) AS lat, ST_X(a.entrance::geometry) AS lng
-		  FROM user_addresses a
-		 WHERE a.user_id = o.customer_id AND a.entrance IS NOT NULL
-		   AND ST_DWithin(a.location, o.dropoff, 30)
-		 ORDER BY a.entrance_set_at DESC LIMIT 1
+		-- **المدخلُ المحفوظ أوّلاً ثمّ نقطةُ الوقوف المتعلَّمة** (هجرة ٠٥٧٦، قرارُ المالك ٢٠٢٦-١٢-٠٢) —
+		-- وتُخدَم بالحقلَين نفسيهما (entrance_lat/lng) فلا يتغيّر عقدُ التطبيق القديم.
+		SELECT ST_Y(d.point::geometry) AS lat, ST_X(d.point::geometry) AS lng
+		  FROM order_door(o.customer_id, o.recipient_phone, o.dropoff) d
 	) ent ON true
 	-- **والزبونُ يُضمّ يساراً** — التوصيلةُ لا زبونَ لها (customer_id فارغ).
 	-- **وضمٌّ صلبٌ يُسقطها من كلّ قراءة** — وهي علّةُ الخاصِّ مع المتجر بعينها.

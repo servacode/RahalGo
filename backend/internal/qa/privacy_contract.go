@@ -172,6 +172,7 @@ var OrderPrivacy = map[string]FieldRule{
 	// **عمولةُ المتجر التابع على المشتريات والواتساب** (قرارُ المالك ٢٠٢٦-١٢-٠١) — تقديرٌ لكرت اللوحة،
 	// **والكابتنُ يراها من `pay_merchants`** (`platform_cut*`) لا من هنا.
 	"store_commission_est": {Ref: "عمولةُ المتجر التابع على المشتريات والواتساب — كرتُ اللوحة (٢٠٢٦-١٢-٠١)", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
+	"store_commission":     {Ref: "جوابُ الكابتن عن عمولة المتجر — كرتُ اللوحة (٢٠٢٦-١٢-٠٢)", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
 	"store_commission_pct": {Ref: "نسبةُ عمولة المتجر التابع — كرتُ اللوحة (٢٠٢٦-١٢-٠١)", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
 	"custom_store_paid":    {Ref: "ما دفعه السائقُ للمتجر عن المشتريات — ماليٌّ للمكتب", Vis: v(VisForbidden, VisForbidden, VisForbidden, VisForbidden, VisAllowed)},
 	// **«من متجر غير تابع لنا»** (قرارُ المالك ٢٠٢٦-١٠-٢٩) — أثرٌ للمكتب وحدَه: الزبونُ لا يعرف
@@ -381,6 +382,7 @@ var OrderPrivacy = map[string]FieldRule{
 	// طلبُه، **فسائقٌ آخرُ لا يناله** — والبثُّ لا يحمله أصلاً (يُلحَق في الردّ لا في الطلب).
 	// **والزبونُ لا يُعاد إليه موقعُه، والمتجرُ والمندوبُ لا شأنَ لهما به.**
 	"customer_live": {Ref: "live_location.go — موقعُ الزبون للسائق المُسنَد والمكتب (٢٠٢٦-١٠-١٦)", Vis: v(VisForbidden, VisForbidden, VisAllowed, VisForbidden, VisAllowed)},
+	"map_precision": {Ref: "map_precision.go — دقّةُ الخريطة: الباب المتعلَّم وجودةُ الدبّوس (٢٠٢٦-١٢-٠٢)", Vis: v(VisForbidden, VisForbidden, VisAllowed, VisForbidden, VisAllowed)},
 
 	// ── الطلبُ بعدّة محطّات (قرارُ المالك ٢٠٢٦-١١-٠٦) ─────────────────
 	//

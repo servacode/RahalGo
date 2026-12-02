@@ -1166,6 +1166,7 @@ private fun SignedIn(theme: ThemeState, onLogout: () -> Unit) {
                         reportClosure = orders::reportRoadClosure,
                         setDeliveryCode = { orders.deliveryCode = it },
                         setShamcash = { orders.shamcash = it },
+                        setCommission = { id, a -> orders.commission = id to a },
                         capture = {
                             // **والإذن يُطلب عند الحاجة لا عند الدخول** —
                             // **كاميرا تُطلب في أوّل فتحة** تُرفض.

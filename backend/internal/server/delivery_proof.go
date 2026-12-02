@@ -201,6 +201,17 @@ func (s *Server) handleDeliveryProof(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// **ونقطةُ وقوفه تُسجَّل لتتعلّم المنصّةُ بابَ العنوان** (قرارُ المالك ٢٠٢٦-١٢-٠٢، هجرة ٠٥٧٦) — بالدقّة
+	// المرسَلة وحدَها (غيابُها: لا تُسجَّل)، **وتعثّرُه لا يُفشل الصورة.** ولا تُحتسب إلّا بعد «سُلّم».
+	if hasPoint {
+		if acc, err := strconv.ParseFloat(r.FormValue("accuracy"), 64); err == nil && acc > 0 {
+			if _, err := s.orders.RecordStopPoint(r.Context(), orderID, lat, lng, acc,
+				s.liveSetting(r.Context(), orders.SettingStopPointMaxAccuracyM)); err != nil {
+				s.logger.Warn("نقطةُ الوقوف: تعذّر التسجيل", "order", orderID, "error", err)
+			}
+		}
+	}
+
 	s.audit(r, "driver.delivery_proof", "order", orderID, map[string]any{
 		"media": md.ID, "located": hasPoint, "mocked": mocked,
 	})

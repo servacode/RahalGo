@@ -177,11 +177,19 @@ func (s *Service) payPartnerFor(ctx context.Context, q dbtx.Querier, orderID str
 		}
 		return []StorePay{p}, nil
 	}
-	if p.Amount, p.Cut, err = customStoreCut(ctx, q, orderID); err != nil {
+	cut, err := customStoreCutOf(ctx, q, orderID)
+	if err != nil {
 		return nil, err
 	}
-	p.Gross, p.CutPercent = p.Amount+p.Cut, pct
-	if p.Amount <= 0 {
+	// **والعرضُ بالعمولة المستحقّة** — الجوابُ عمّا وقع يُقرأ في `store_commission`.
+	p.Gross, p.Cut, p.CutPercent = cut.storePaid+cut.commission, cut.full, pct
+	p.Amount = p.Gross - p.Cut
+	// **ودينُ المتجر القائمُ يُقتطع من دفعته** كالطلب العاديّ (قرارُ المالك ٢٠٢٦-١٢-٠٢).
+	if p.DebtCut, err = storeDebtCut(ctx, q, orderID, p.MerchantID, p.Amount); err != nil {
+		return nil, err
+	}
+	p.Amount -= p.DebtCut
+	if p.Amount <= 0 && p.DebtCut == 0 {
 		return nil, nil
 	}
 	return []StorePay{p}, nil

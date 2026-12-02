@@ -64,6 +64,8 @@ const PACKAGES = ["identity", "orders", "wallet", "catalog", "cashbox"];
  */
 const SERVER_MOBILE = new Set([
   // **قفلُ سكّر الدوام لنهاية دوام المنصّة** (٢٠٢٦-١٢-٠١) — يبلغ تطبيقَ الكابتن.
+  "store_commission_required",
+  "store_commission_invalid",
   "shift_locked",
   "shift_close_reason",
   "shift_not_locked",

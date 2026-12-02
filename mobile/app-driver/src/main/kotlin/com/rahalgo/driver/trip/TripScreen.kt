@@ -911,6 +911,7 @@ fun TripScreen(
             // **تحوّل الطريقُ إليه؟ يُقال لماذا** — ومن تبع خطّاً لا يذهب إلى الدبّوس بلا
             // سببٍ يظنّ الملاحةَ معطوبة. **وشاخ موقعُه فعاد إلى الدبّوس؟ يُقال كذلك.**
             if (state.step >= TripStep.PICKED_UP) LiveCustomerNotice(state)
+            if (state.step >= TripStep.PICKED_UP) LastMetersPanel(state)
             // **«مشكلة» و«الطريق مغلق؟» و«خرائط غوغل» و«موقع الزبون»** أزرارٌ عائمةٌ على يسار الخريطة
             // (`TripFloatActions`، قرارُ المالك ٢٠٢٦-١١-١٢) — لا شيءَ في وسطها.
             // ══════════════════════════════════════════════════════════
@@ -1495,6 +1496,46 @@ private fun LiveCustomerNotice(state: TripState) {
     }
 }
 
+
+/**
+ * **لوحةُ «آخر الطريق»** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — حين يقترب الكابتنُ من الباب أكثرَ من `panel_m` (إعدادُ اللوحة،
+ * ١٥٠ م افتراضاً): بُعدُه عن الباب (المحفوظ أو المتعلَّم أو الدبّوس)، وأقربُ معلمٍ معتمد، والعنوانُ وملاحظتُه.
+ * **وتحذيرُ «الدبّوس مشكوك فيه» يظهر من بعد الاستلام قبل أن يصل.**
+ */
+@Composable
+private fun LastMetersPanel(state: TripState) {
+    val order = state.order ?: return
+    val mp = order.mapPrecision ?: return
+    if (mp.pinDoubtful) TopNotice(stringResource(R.string.trip_pin_doubtful), Rahal.colors.warnTint)
+    val drv = state.driver ?: return
+    val door = state.door ?: return
+    val d = FloatArray(1)
+    android.location.Location.distanceBetween(drv.latitude, drv.longitude, door.latitude, door.longitude, d)
+    val m = d[0].toInt()
+    if (m > mp.panelM) return
+    val doorLine = when (mp.doorSource) {
+        "saved" -> stringResource(R.string.trip_last_door_saved, m)
+        "learned" -> stringResource(R.string.trip_last_door_learned, m)
+        else -> stringResource(R.string.trip_last_door_pin, m)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Rahal.space.md, vertical = Rahal.space.xs)
+            .clip(Rahal.shape.md)
+            .background(Rahal.colors.brand)
+            .padding(Rahal.space.md),
+    ) {
+        val on = onGround(Rahal.colors.brand)
+        Text(stringResource(R.string.trip_last_title, m), color = on, style = Rahal.type.headline, fontWeight = FontWeight.Bold)
+        Text(doorLine, color = on, style = Rahal.type.body)
+        if (mp.landmarkName.isNotBlank() && mp.landmarkM != null) {
+            Text(stringResource(R.string.trip_last_landmark, mp.landmarkName, mp.landmarkM!!.toInt()), color = on, style = Rahal.type.body)
+        }
+        if (order.addressText.isNotBlank()) Text(cleanAddress(order.addressText), color = on, style = Rahal.type.body)
+        if (order.parcelNote.isNotBlank()) Text(stringResource(R.string.trip_last_note, order.parcelNote), color = on, style = Rahal.type.body)
+    }
+}
 @Composable
 internal fun TopNotice(text: String, ground: Color) {
     Text(
@@ -1708,11 +1749,14 @@ private fun TripCard(
         // **و٣٠٠ متر لا أقلّ** — موقعُ الرقّة لا يدقّ أكثر، **فسؤالُ الواصل فعلاً يُتعب
         // ولا يحمي.** والمسافةُ المجهولةُ (`remainingM` سالبة) لا تُسأل.
         var farArrive by remember(order.id) { mutableStateOf<String?>(null) }
+        var askCommission by remember(order.id) { mutableStateOf(false) }
         val onNext: () -> Unit = {
             if (next != null) {
                 val arriving = next.status == "at_pickup" || next.status == "at_dropoff"
                 when {
                     next.status == "delivered" -> confirmDeliver = true
+                    // **ولا «استلمت» قبل جواب العمولة** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — والخادمُ يمنعها بلاه.
+                    next.status == "picked_up" && order.commissionAsk != null -> askCommission = true
                     arriving && state.remainingM > ARRIVE_FAR_M -> farArrive = next.status
                     else -> actions.step(next.status)
                 }
@@ -1729,6 +1773,18 @@ private fun TripCard(
                 },
                 onDismiss = { farArrive = null },
                 danger = false,
+            )
+        }
+        val ask = order.commissionAsk
+        if (askCommission && ask != null && roomyWindow()) {
+            CommissionAskDialog(
+                ask = ask,
+                onAnswer = {
+                    askCommission = false
+                    actions.setCommission(order.id, it)
+                    actions.step("picked_up")
+                },
+                onDismiss = { askCommission = false },
             )
         }
         if (confirmDeliver && roomyWindow()) {

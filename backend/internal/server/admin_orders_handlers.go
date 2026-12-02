@@ -175,6 +175,10 @@ func (s *Server) handleListOrders(w http.ResponseWriter, r *http.Request) {
 	s.orders.FillPayMerchantList(r.Context(), res.Orders)
 	// **وعمولةُ المتجر التابع على المشتريات والواتساب** (قرارُ المالك ٢٠٢٦-١٢-٠١).
 	s.orders.FillStoreCommissionEst(r.Context(), res.Orders)
+	// **ودقّةُ الخريطة على بطاقة الطلب الجاري** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — لمن يرى العناوين وحدَه.
+	if s.canSeeOrderDetails(r) {
+		s.attachAdminMapPrecision(r.Context(), res.Orders)
+	}
 	// **وتفاصيلُ الزبون لثلاثةٍ وحدَهم** (قرارُ المالك ٢٠٢٦-١٠-٠٤، البند ٣).
 	s.writeOrdersJSON(w, s.maskOrderDetails(r, res.Orders), res)
 }
@@ -295,6 +299,7 @@ func (s *Server) handleGetOrder(w http.ResponseWriter, r *http.Request) {
 		if got, err := s.orders.LiveFor(r.Context(), []string{o.ID}, "", rule); err == nil {
 			o.CustomerLive = got[o.ID]
 		}
+		s.attachAdminMapPrecision(r.Context(), one)
 	}
 	// ══════════════════════════════════════════════════════════════════
 	// **ومسارُه كاملاً بأوقاته ومن فعله**

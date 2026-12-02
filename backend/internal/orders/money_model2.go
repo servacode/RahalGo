@@ -151,7 +151,7 @@ func (s *Service) creditTreasuryGoodsOutside(ctx context.Context, q wallet.Queri
 			           WHERE ref = $1 AND kind = 'order_payment'), 0)
 			+ COALESCE((SELECT sum(amount) FROM driver_cash_entries
 			             WHERE ref = $1 AND kind IN ('order_collection', 'commission_waived',
-			                                         'collection_reversed')), 0),
+			                                         'collection_reversed', 'store_commission_fix')), 0),
 			COALESCE((SELECT sum(amount) FROM wallet_transactions
 			           WHERE ref = $1 AND kind IN ('driver_earning', 'commission')), 0)
 			-- **«ديون الطلبات»** (٢٠٢٦-١١-٢٠): حقُّ البضاعة للكابتن ليس ربحاً — مفتوحاً أو مدفوعاً.
@@ -345,8 +345,11 @@ func (s *Service) refundDeliveredFeeOnly(ctx context.Context, q wallet.Querier, 
 type whatsAppCut struct {
 	merchantID, merchantName, currency string
 	goods                              int64 // بعملته: ليرةٌ أو سنتات
-	commission                         int64 // بالليرة
+	commission                         int64 // بالليرة — المستحقّة
 	pct                                *pricing.Percent2
+	// answer **جوابُ الكابتن عن العمولة** · realized ما تحقّق منها (`store_commission_ask.go`).
+	answer   *StoreCommission
+	realized int64
 }
 
 func (s *Service) whatsAppCutFor(ctx context.Context, q wallet.Querier, orderID string) (*whatsAppCut, error) {
@@ -385,6 +388,10 @@ func (s *Service) whatsAppCutFor(ctx context.Context, q wallet.Querier, orderID 
 	}
 	c.pct = orderPct(override, snap)
 	c.commission = pricing.MerchantCommission(ctx, nil, c.pct).Of(base)
+	if c.answer, err = storeCommissionOf(ctx, q, orderID); err != nil {
+		return nil, err
+	}
+	c.realized = c.answer.realizedOf(c.commission, c.merchantID)
 	return &c, nil
 }
 
@@ -395,12 +402,42 @@ func (s *Service) collectWhatsAppGoodsOutside(ctx context.Context, q wallet.Quer
 	if err != nil {
 		return err
 	}
-	if cut != nil && cut.commission > 0 {
-		if _, err := q.Exec(ctx, `UPDATE orders SET platform_commission = $2 WHERE id = $1`,
-			in.orderID, cut.commission); err != nil {
+	// **ومحلٌّ غيرُ تابعٍ أعطى الكابتنَ عمولةً** — للمنصّة (قرارُ المالك ٢٠٢٦-١٢-٠٢).
+	var commission int64
+	if cut == nil {
+		sc, err := storeCommissionOf(ctx, q, in.orderID)
+		if err != nil {
 			return err
 		}
-		in.cashDue += cut.commission
+		if sc != nil {
+			if commission = sc.otherReceived(sc.Received); sc.MerchantID == "" {
+				if err := bookStoreCommission(ctx, q, in.orderID, "", commission, commission, in.actorID); err != nil {
+					return err
+				}
+			}
+		}
+	} else {
+		commission = cut.realized
+		// **ودينُ متجرنا القديمُ المقتطَعُ من دفعته** — صندوقُه يقبضه مع العمولة.
+		pay := int64(0)
+		if cut.currency != CurrencyUSD {
+			pay = cut.goods - cut.commission
+		}
+		took, err := takeStoreDebt(ctx, q, in.orderID, cut.merchantID, cut.answer, pay, in.actorID)
+		if err != nil {
+			return err
+		}
+		in.cashDue += took
+		if err := bookStoreCommission(ctx, q, in.orderID, cut.merchantID, cut.commission, commission, in.actorID); err != nil {
+			return err
+		}
+	}
+	if commission > 0 {
+		if _, err := q.Exec(ctx, `UPDATE orders SET platform_commission = $2 WHERE id = $1`,
+			in.orderID, commission); err != nil {
+			return err
+		}
+		in.cashDue += commission
 	}
 	return s.collectMerchantDeliveryCash(ctx, q, in)
 }
@@ -426,8 +463,12 @@ func (s *Service) payWhatsAppStoreFor(ctx context.Context, q dbtx.Querier, order
 		p.Currency = CurrencyUSD
 		p.Cut = pricing.MerchantCommission(ctx, nil, cut.pct).Of(cut.goods)
 		p.Amount = cut.goods - p.Cut
+	} else if p.DebtCut, err = storeDebtCut(ctx, q, orderID, cut.merchantID, p.Amount); err != nil {
+		return nil, err
+	} else {
+		p.Amount -= p.DebtCut
 	}
-	if p.Amount <= 0 {
+	if p.Amount <= 0 && p.DebtCut == 0 {
 		return nil, nil
 	}
 	return []StorePay{p}, nil

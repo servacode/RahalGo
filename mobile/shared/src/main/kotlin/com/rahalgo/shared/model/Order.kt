@@ -234,6 +234,8 @@ data class DriverOrder(
      * الكابتنُ يسترجع الفرقَ من المتجر نفسِه لا من المكتب. **وفارغٌ من خادمٍ قديم.**
      */
     @SerialName("take_from_stores") val takeFromStores: List<StorePay> = emptyList(),
+    /** **سؤالُ العمولة قبل «استلمت»** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — وغيابُه: لا سؤال. */
+    @SerialName("commission_ask") val commissionAsk: CommissionAsk? = null,
     /**
      * **المتجرُ التابعُ الذي يشتري منه** في المشتريات (قرارُ المالك ٢٠٢٦-١٠-١٥) — وفارغٌ:
      * يشتري من حيث شاء. وما يدفعه له في `payMerchant` بعد توثيق الثمن (الثمنُ ناقصَ العمولة).
@@ -282,6 +284,8 @@ data class DriverOrder(
      * (`at`)، فنقطةٌ وصلت حديثةً ثمّ سكت صاحبُها لا تبقى وجهةً إلى الأبد.
      */
     @SerialName("customer_live") val customerLive: CustomerLive? = null,
+    /** **دقّةُ الخريطة** (٢٠٢٦-١٢-٠٢): الباب المتعلَّم وجودةُ الدبّوس وأقربُ معلم. وغيابُه: لا لوحةَ ولا تحذير. */
+    @SerialName("map_precision") val mapPrecision: MapPrecision? = null,
     /**
      * **محطّاتُ الاستلام** (طلبٌ من متجرين فأكثر، ٢٠٢٦-١١-٠٦) — وغائبةٌ في طلب المتجر الواحد، فكلُّ
      * شيءٍ كما كان. **والحقولُ المسطّحةُ أعلاه (`merchantName`/`navLat`…) هي المحطّةُ التالية.**
@@ -358,6 +362,17 @@ data class CustomerLive(
  * **يُسأل حين يختفي طلبٌ من قائمته** — فيُقال له «ألغى الزبونُ الطلب» بدل أن تُغلَق
  * الملاحةُ ويقفز صامتاً. **و`reason` فارغٌ: لا خبر** (سلّمه هو أو أعاده هو).
  */
+/** **السؤالُ عن عمولة المتجر** — `partner` متجرٌ تابع («نقّصت X؟»)، و`other` غيرُ تابع («أخدت عمولة؟»). */
+@Serializable
+data class CommissionAsk(
+    val kind: String = "",
+    @SerialName("merchant_name") val merchantName: String = "",
+    /** ما يجب أن ينقص من حقّ المتجر — بعملة `currency` (الدولارُ سنتات). */
+    val amount: Long = 0,
+    val currency: String = "SYP",
+    val max: Long = 0,
+)
+
 /** **ما يدفعه السائقُ لمتجرٍ واحدٍ عند الاستلام** (٢٠٢٦-١٠-١٥). */
 @Serializable
 data class StorePay(
@@ -770,3 +785,20 @@ data class DriverFeeRequest(
 /** **ردّ «آخر طلب أجرة»** — و`null`: ما في. */
 @Serializable
 data class DriverFeeRequestReply(val request: DriverFeeRequest? = null)
+
+/**
+ * **دقّةُ الخريطة للطلب** (قرارُ المالك ٢٠٢٦-١٢-٠٢، `map_precision` من المحرّك).
+ *
+ * **حكمُ المحرّك لا حكمُ التطبيق**: مصدرُ الباب (`saved` محفوظٌ · `learned` متعلَّمٌ من تسليمات سابقة)،
+ * وجودةُ الدبّوس وشكُّه، وأقربُ معلمٍ معتمد، **ومسافةُ لوحة «آخر الطريق» من إعدادات اللوحة.**
+ */
+@Serializable
+data class MapPrecision(
+    @SerialName("door_source") val doorSource: String = "",
+    @SerialName("door_learned_n") val doorLearnedN: Int = 0,
+    @SerialName("pin_quality") val pinQuality: Int = 100,
+    @SerialName("pin_doubtful") val pinDoubtful: Boolean = false,
+    @SerialName("landmark_name") val landmarkName: String = "",
+    @SerialName("landmark_m") val landmarkM: Double? = null,
+    @SerialName("panel_m") val panelM: Long = 150,
+)

@@ -47,6 +47,9 @@ export function debtCauseText(cause: string): string {
     // **عمولةُ طلب واتسابٍ ما كفاها رصيدُ المتجر** (قرارُ المالك ٢٠٢٦-١١-٠٨، هجرة 0524).
     case "whatsapp_order_commission":
       return D.whatsappCommission;
+    // **عمولةٌ ما دفعها المتجرُ للكابتن عند الاستلام** (قرارُ المالك ٢٠٢٦-١٢-٠٢، هجرة 0575).
+    case "store_commission_unpaid":
+      return D.storeCommission;
     default:
       return D.old;
   }

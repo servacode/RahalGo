@@ -1057,8 +1057,20 @@ func (s *Service) settleCustomCash(ctx context.Context, q wallet.Querier, in set
 // **نقدٌ مرّ بيده كالمستحقّ النقديّ**: صندوقُه يقبض `max(المستحقّ + المعادل − S, 0)` — **الأجرةَ
 // وعمولةَ المتجر التابع** ليرةً، ولا سلفةَ تُردّ (لم يدفع من مال المكتب).
 func (s *Service) settleCustomStore(ctx context.Context, q wallet.Querier, in settlement, out *settled) error {
-	storePaid, commission, err := customStoreCut(ctx, q, in.orderID)
+	cut, err := customStoreCutOf(ctx, q, in.orderID)
 	if err != nil {
+		return err
+	}
+	storePaid, commission := cut.storePaid, cut.commission
+	// **ودينُ المتجر القديمُ المقتطَعُ من دفعته** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — دفع له الكابتنُ أقلَّ، فصندوقُه
+	// يقبض الفرق.
+	took, err := takeStoreDebt(ctx, q, in.orderID, cut.merchantID, cut.answer, storePaid, in.actorID)
+	if err != nil {
+		return err
+	}
+	storePaid -= took
+	// **وما لم يدفعه المتجرُ من العمولة دينٌ عليه** — بعد الاقتطاع فلا يسدّ نفسَه.
+	if err := bookStoreCommission(ctx, q, in.orderID, cut.merchantID, cut.full, commission, in.actorID); err != nil {
 		return err
 	}
 	var usdSYP int64
@@ -1091,7 +1103,7 @@ func (s *Service) settleCustomStore(ctx context.Context, q wallet.Querier, in se
 	}
 	// **ونصيبُ مندوب المتجر التابع من العمولة** — القاعدةُ نفسُها في الطلب العاديّ
 	// (`settleRep`): الموقوفُ يُحجز، والمشتري نفسُه لا يأخذ، والكوبونُ يُطرح.
-	if commission > 0 {
+	if commission > 0 && cut.merchantID != "" {
 		return s.settleRep(ctx, q, in.orderID, in.actorID, out)
 	}
 	return nil
@@ -1122,6 +1134,10 @@ func (s *Service) refundCustomDeliveredFee(ctx context.Context, q wallet.Querier
 	}
 	if fee > paid {
 		fee = paid
+	}
+	// **ودينُ عمولةٍ ما دفعها المتجرُ يسقط باسترجاع الطلب** (قرارُ المالك ٢٠٢٦-١٢-٠٢).
+	if err := voidStoreCommissionDebt(ctx, q, in.orderID, in.actorID); err != nil {
+		return err
 	}
 	if already || fee <= 0 {
 		return nil
@@ -1158,10 +1174,17 @@ func (s *Service) settleCustomLostGoods(ctx context.Context, q wallet.Querier, i
 	if _, err := s.on(q).snapshotCustomGoodsFXTx(ctx, q, in.orderID, false); err != nil {
 		return err
 	}
-	storePaid, _, err := customStoreCut(ctx, q, in.orderID)
+	cut, err := customStoreCutOf(ctx, q, in.orderID)
 	if err != nil {
 		return err
 	}
+	storePaid := cut.storePaid
+	// **ودينُ المتجر المقتطَعُ من دفعته سُدّ ولو ضاعت البضاعة** — دفع له الكابتنُ أقلَّ بقدره.
+	took, err := takeStoreDebt(ctx, q, in.orderID, cut.merchantID, cut.answer, storePaid, in.actorID)
+	if err != nil {
+		return err
+	}
+	storePaid -= took
 	if storePaid <= 0 {
 		return nil
 	}

@@ -7,7 +7,7 @@
 > **ومعها ملفٌّ يُقرأ بالآلة**: `docs/testing/system/AUTHZ_CONTRACT.json`.
 
 <!-- gen:counts -->
-**42 قدرةً · 406 صفَّ سياسةٍ للمسارات · 3 استثناءً · 38 فعلاً حسّاساً · 9 حقلاً محروساً · 2 قدرةً حقليّةً لا تحرس باباً · 0 قدرةً لا تحرس شيئاً.**
+**42 قدرةً · 409 صفَّ سياسةٍ للمسارات · 3 استثناءً · 39 فعلاً حسّاساً · 9 حقلاً محروساً · 2 قدرةً حقليّةً لا تحرس باباً · 0 قدرةً لا تحرس شيئاً.**
 <!-- /gen:counts -->
 
 ---
@@ -65,8 +65,8 @@
 | `drivers.read` | 6 | — | قراءة سجل السائقين ومواقعهم |
 | `emergencies.manage` | 12 | — | غرفة الطوارئ: القراءة والاستلام والإغلاق |
 | `finance.export` | 6 | — | تصدير الدفتر وكشف الطلبات ملفا |
-| `finance.manage` | 54 | — | اقتراح حركات المحافظ والموافقة عليها والمصاريف والخزينة |
-| `finance.read` | 42 | — | قراءة المال والتقارير المالية |
+| `finance.manage` | 55 | — | اقتراح حركات المحافظ والموافقة عليها والمصاريف والخزينة |
+| `finance.read` | 43 | — | قراءة المال والتقارير المالية |
 | `finance.recompute` | 1 | — | إعادة حساب تسوية طلب مغلق |
 | `finance.writeoff.approve` | **0** + 1 داخلَ الباب | — | الموافقة على شطب دين متجر أو مندوب لن يسدد |
 | `market.manage` | 18 | — | إدارة السوق: الأقسام والأصناف والمتاجر |
@@ -79,7 +79,7 @@
 | `orders.customer_details.read` | **0** | **1** | هاتف زبون الطلب وموقعه وصورة التسليم |
 | `orders.edit_after_pickup` | **0** + 2 داخلَ الباب | — | تعديل الطلب بعد استلامه من المتجر |
 | `orders.intervene` | 34 | — | التدخل في طلب: تحويله أو إلغاؤه أو استرجاعه |
-| `orders.read` | 35 | — | قراءة الطلبات ولوحة العمليات |
+| `orders.read` | 36 | — | قراءة الطلبات ولوحة العمليات |
 | `orders.whatsapp` | 13 | — | طلبات الواتساب: إنشاؤها وإلغاؤها قبل الاستلام |
 | `payouts.decide` | 1 | — | الموافقة على طلبات السحب أو رفضها |
 | `platform.overview` | 2 | — | رئيسية مدير المنصة بأرقامها ومالها |
@@ -183,6 +183,7 @@
 | `finance.obligation_request_approved` | `POST` | `/obligation-requests/{id}/approve` | — | دائماً | `finance.manage` |
 | `finance.payout_decide` | `POST` | `/payouts/{id}/decide` | `status`, `amount`, `method` | `payoutMovesMoney` | `payouts.decide` |
 | `finance.settlement_recomputed` | `POST` | `/orders/{id}/recompute` | — | دائماً | `finance.recompute` |
+| `finance.store_commission_fixed` | `POST` | `/orders/{id}/store-commission` | `answer`, `amount` | دائماً | `finance.manage` |
 | `finance.ticket_resolve` | `POST` | `/tickets/{id}/resolve` | `compensation` | دائماً | `support.manage` |
 | `finance.treasury_withdrawal` | `POST` | `/treasury/withdrawals` | `amount` | دائماً | `treasury.manage` |
 | `finance.wallet_apply` | `POST` | `/users/{id}/wallet` | `amount`, `kind` | دائماً | `finance.manage` |

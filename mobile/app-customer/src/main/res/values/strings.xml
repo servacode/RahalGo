@@ -401,7 +401,7 @@
     <string name="here_no">لا، الطلب لشخص آخر</string>
     <string name="live_cant_stop">ما فيك توقف مشاركة موقعك وطلبك بالطريق — بلاها الكابتن ما رح يقدر يوصلك. بتوقف لحالها لما يوصلك الطلب</string>
     <string name="live_channel">مشاركة الموقع مع السائق</string>
-    <string name="live_card_sharing">أنت تشارك موقعك المباشر مع السائق</string>
+    <string name="live_card_sharing">أنت تشارك موقعك المباشر مع الكابتن — لا توقّفه لحتى يوصلك، مشان يوصلك بدقة</string>
     <!-- **صفحةُ «عنوان التوصيل»** (٢٠٢٦-١٠-٣٠). -->
     <string name="addrp_title">عنوان التوصيل</string>
     <string name="addrp_detail">العنوان التفصيلي</string>

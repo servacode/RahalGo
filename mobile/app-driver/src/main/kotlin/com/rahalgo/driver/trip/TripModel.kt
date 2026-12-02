@@ -324,6 +324,8 @@ data class TripActions(
     val setDeliveryCode: (String) -> Unit = {},
     /** **ما قبضه بشام كاش** من نافذة التأكيد — `null` = نقد. يُحفظ قبل `step`/`capture` مع الكود. */
     val setShamcash: (com.rahalgo.shared.driver.ShamcashPay?) -> Unit = {},
+    /** **جوابُ العمولة** (معرّفُ الطلب، الجواب) من نافذة السؤال — يُحفظ قبل `step("picked_up")`. */
+    val setCommission: (String, com.rahalgo.shared.driver.CommissionAnswer) -> Unit = { _, _ -> },
     /** يفتح الكاميرا لصورة التسليم. */
     val capture: () -> Unit,
     val chat: () -> Unit,

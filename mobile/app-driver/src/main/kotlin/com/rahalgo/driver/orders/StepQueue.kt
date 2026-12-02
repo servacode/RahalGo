@@ -29,6 +29,8 @@ data class PendingStep(
     val lng: Double? = null,
     /** **معرّفُ المتجر** في طلبٍ متعدّد المحطّات — وفارغٌ لغيره (٢٠٢٦-١١-٠٦). */
     val stop: String? = null,
+    /** **جوابُ العمولة** مع «استلمت» (٢٠٢٦-١٢-٠٢) — يُرسَل معها حين تعود الشبكة. */
+    val commission: com.rahalgo.shared.driver.CommissionAnswer? = null,
 )
 
 object StepQueue {
@@ -172,6 +174,10 @@ object StepQueue {
                     p.lat?.let { put("lat", it) }
                     p.lng?.let { put("lng", it) }
                     p.stop?.let { put("stop", it) }
+                    p.commission?.let {
+                        put("commission", it.answer)
+                        put("commission_amount", it.amount.toString())
+                    }
                 },
             )
         }
@@ -191,6 +197,9 @@ object StepQueue {
                 o["lat"]?.jsonPrimitive?.doubleOrNull,
                 o["lng"]?.jsonPrimitive?.doubleOrNull,
                 o["stop"]?.jsonPrimitive?.content,
+                o["commission"]?.jsonPrimitive?.content?.let {
+                    com.rahalgo.shared.driver.CommissionAnswer(it, o["commission_amount"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0)
+                },
             )
         }
     }.getOrDefault(emptyList())

@@ -102,6 +102,10 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
          */
         const val LIVE_TICK_MS = 10_000L
 
+        /** **آخرُ ٣٠٠ م من الباب: قراءةٌ كلَّ ٣٫٥ ثانية** (٢٠٢٦-١٢-٠٢) — انظر `watchLastMeters`. */
+        const val LAST_METERS_TICK_MS = 3_500L
+        const val LAST_METERS_FAST_M = 300f
+
         /**
          * **كم يتحرّك الزبونُ قبل أن يُعاد حسابُ الطريق إليه** — بالمتر.
          *
@@ -330,6 +334,7 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
         watchArrival()
         pollWhileDown()
         watchLive()
+        watchLastMeters()
         // **وفتحُ الورديّة يُعيد قراءةَ الطابور** — انظر `QueuePulse`.
         viewModelScope.launch { QueuePulse.flow.collect { refresh() } }
         // **والإشعارُ يُجدّد الرحلةَ والطابور** (٢٠٢٦-١٠-٠٦) — كانت النبضةُ تُجدّد الشاشاتِ الأخرى
@@ -662,8 +667,9 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** **يحفظ الخطوةَ وتتقدّم الشاشةُ** — و«استلمت» يتبعها «انطلقت» كما في الشبكة. */
-    private fun queueStep(id: String, to: String, key: String, at: Pair<Double, Double>? = null, stop: String? = null) {
-        val add = mutableListOf(PendingStep(id, to, key, at?.first, at?.second, stop))
+    private fun queueStep(id: String, to: String, key: String, at: Pair<Double, Double>? = null, stop: String? = null,
+        commission: com.rahalgo.shared.driver.CommissionAnswer? = null) {
+        val add = mutableListOf(PendingStep(id, to, key, at?.first, at?.second, stop, commission))
         // **و«انطلقت» بعد المحطّة الأخيرة وحدَها** في طلب المحطّات (`state.mine` فيه المنتظرُ سابقاً).
         val order = state.mine.firstOrNull { it.id == id }
         val last = stop == null || order == null || StepQueue.finalAfter(order, stop)
@@ -692,7 +698,7 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
                 if (p.to == StepQueue.GOODS) {
                     backend.driver.goodsHanded(p.orderId, p.lat, p.lng)
                 } else {
-                    backend.driver.transition(p.orderId, p.to, idempotencyKey = p.key, stop = p.stop)
+                    backend.driver.transition(p.orderId, p.to, idempotencyKey = p.key, stop = p.stop, storeCommission = p.commission)
                 }
             }
             val dead = r.rejected.map { it.first.orderId }.toSet()
@@ -857,6 +863,25 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
                 if (liveAnchor == null && state.mine.none { it.customerLive != null }) continue
                 liveTick++
                 if (updateLiveTarget(state.mine)) refresh()
+            }
+        }
+    }
+
+    /**
+     * **في آخر ٣٠٠ م من الزبون تُقرأ طلباتُه كلَّ ٣٫٥ ثانية** (قرارُ المالك ٢٠٢٦-١٢-٠٢) بدل انتظار نبضة الوصلة وحدَها —
+     * فيرى الكابتنُ موقعَ الزبون الحيَّ أسرعَ حين يهمّ. **ولا يعمل بعيداً عن الباب ولا بلا موقعٍ معروف** (لا نداءَ بلا لزوم).
+     */
+    private fun watchLastMeters() {
+        viewModelScope.launch {
+            while (true) {
+                delay(LAST_METERS_TICK_MS)
+                val fix = navSession.lastGoodFix ?: continue
+                val o = state.mine.firstOrNull { it.status in TO_CUSTOMER && !com.rahalgo.driver.trip.isReturnTrip(it) && it.dropoffKnown }
+                    ?: continue
+                val door = liveDoor(o) ?: com.rahalgo.driver.trip.dropoffPoint(o) ?: continue
+                val d = FloatArray(1)
+                android.location.Location.distanceBetween(fix.lat, fix.lng, door.first, door.second, d)
+                if (d[0] <= LAST_METERS_FAST_M) refresh()
             }
         }
     }
@@ -1351,6 +1376,9 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
      */
     var shamcash: com.rahalgo.shared.driver.ShamcashPay? = null
 
+    /** **جوابُ العمولة** من نافذة السؤال (قرارُ المالك ٢٠٢٦-١٢-٠٢) — يُرسَل مع «استلمت» لطلبه وحدَه. */
+    var commission: Pair<String, com.rahalgo.shared.driver.CommissionAnswer>? = null
+
     /** يحرّك الطلب خطوة — **ثمّ يعيد قراءة كلّ شيء.** */
     fun step(to: String) = stepStop(to, null)
 
@@ -1372,6 +1400,7 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
         detail = detail.copy(busy = true, error = "")
         val code = if (to == "delivered") deliveryCode else ""
         val sham = if (to == "delivered") shamcash else null
+        val comm = if (to == "picked_up") commission?.takeIf { it.first == id }?.second else null
         viewModelScope.launch {
             // ══════════════════════════════════════════════════════════
             // **بلا إنترنت: الخطوةُ تُحفظ والشاشةُ تتقدّم** (قرارُ المالك ٢٠٢٦-١٠-٣٠)
@@ -1382,7 +1411,7 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
             if (pending.isNotEmpty()) flushPending()
             if (pending.any { it.orderId == id } || (queueable && !com.rahalgo.ui.Net.online)) {
                 if (queueable) {
-                    queueStep(id, to, StepRetry.newKey(), stop = stop)
+                    queueStep(id, to, StepRetry.newKey(), stop = stop, commission = comm)
                     detail = detail.copy(busy = false)
                 } else {
                     detail = detail.copy(
@@ -1402,7 +1431,7 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // **بمفتاحٍ يُعاد بعينه إن ضاع الردّ** — انظر `StepRetry`.
                 StepRetry.send(stepKey) { key ->
-                    replied = backend.driver.transition(id, to, idempotencyKey = key, deliveryCode = code, stop = stop, shamcash = sham)
+                    replied = backend.driver.transition(id, to, idempotencyKey = key, deliveryCode = code, stop = stop, shamcash = sham, storeCommission = comm)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1411,7 +1440,7 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
                 // الخادمُ على الإعادة بالطلب كما هو. **و«سلّمت» لا تُحفظ** — كودُ الزبون يُفحص هناك.
                 if (StepRetry.retriable(e)) {
                     if (queueable) {
-                        queueStep(id, to, stepKey, stop = stop)
+                        queueStep(id, to, stepKey, stop = stop, commission = comm)
                         detail = detail.copy(busy = false)
                         return@launch
                     }

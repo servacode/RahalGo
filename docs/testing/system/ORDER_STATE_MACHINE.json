@@ -1174,14 +1174,12 @@
    "from": "at_pickup",
    "to": "cancelled",
    "declared_roles": [
-    "ops",
-    "merchant"
+    "ops"
    ],
    "effective_platform": [
     "admin"
    ],
    "effective_merchants": [
-    "merchant",
     "ops",
     "admin"
    ]
