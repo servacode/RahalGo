@@ -3508,6 +3508,32 @@
     },
     {
       "method": "POST",
+      "path": "/api/v1/admin/merchants/{id}/menu/availability",
+      "handler": "handleSetAllItemsAvailable",
+      "auth": true,
+      "capability": "merchants.manage",
+      "request": [
+        {
+          "name": "available",
+          "type": "?bool"
+        }
+      ],
+      "response": [
+        {
+          "name": "available",
+          "type": "unknown"
+        },
+        {
+          "name": "changed",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
       "path": "/api/v1/admin/merchants/{id}/menu/items",
       "handler": "handleCreateItem",
       "auth": true,

@@ -82,7 +82,7 @@
   {
    "code": "merchants.manage",
    "description": "إدارة المتاجر: الإنشاء والقوائم والساعات (بدون تعليق)",
-   "guards_routes": 19
+   "guards_routes": 20
   },
   {
    "code": "merchants.read",
@@ -273,7 +273,7 @@
   }
  ],
  "route_policy": {
-  "rules": 409,
+  "rules": 410,
   "note": "الصفوفُ نفسُها في api/contract.json بحقل capability لكلّ نقطة — فلا تُعاد هنا. المصدر: internal/authz/policy.go:36",
   "capabilities_used": [
    "analytics.read",

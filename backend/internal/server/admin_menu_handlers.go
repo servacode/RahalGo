@@ -99,3 +99,28 @@ func (s *Server) handleDeleteItem(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"deleted": true})
 }
+
+// errBulkAvailabilityBody the bulk availability body must carry a boolean `available`.
+var errBulkAvailabilityBody = httpx.NewError(http.StatusBadRequest, "bad_request", "errors.bad_request")
+
+// handleSetAllItemsAvailable POST /admin/merchants/{id}/menu/availability {available: bool} —
+// إخفاء كل أصناف المتجر أو إظهارها دفعة واحدة (قرار المالك ٢٠٢٦-١٢-٠٦). للإدارة فقط.
+func (s *Server) handleSetAllItemsAvailable(w http.ResponseWriter, r *http.Request) {
+	req, err := decode[struct {
+		Available *bool `json:"available"`
+	}](r)
+	if err != nil {
+		s.respondErr(w, err)
+		return
+	}
+	if req.Available == nil || !isUUID(chi.URLParam(r, "id")) {
+		s.respondErr(w, errBulkAvailabilityBody)
+		return
+	}
+	changed, err := s.catalog.SetAllItemsAvailable(r.Context(), userIDFrom(r), chi.URLParam(r, "id"), *req.Available, clientIP(r))
+	if err != nil {
+		s.respondErr(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"available": *req.Available, "changed": changed})
+}

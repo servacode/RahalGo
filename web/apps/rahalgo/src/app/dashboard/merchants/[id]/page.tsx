@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import BulkAvailability from "@/components/admin/BulkAvailability";
 import { getMessages, defaultLocale, fmtNum, fmtDate, errorText, fmtStoreNo } from "@rahalgo/i18n";
 import {
   Tabs,
@@ -94,6 +95,8 @@ interface Merchant {
   uses_ameen?: boolean;
   /** مفتاح «أضف أصناف بصورة واتساب» لهذا المتجر (٢٠٢٦-١١-١٠) — الافتراضي تشغيل. */
   wa_items_enabled?: boolean;
+  /** «أسعاره ممكن تتغيّر» — تنبيهٌ للزبون في صفحة المتجر والسلّة (٢٠٢٦-١٢-٠٦). */
+  price_may_change?: boolean;
   /** طريقةُ تسويةِ مستحقّاته — نقدٌ أو محفظة (الأدمنُ ذو الصلاحيّة الماليّة يغيّرها). */
   settlement_method: "cash" | "wallet";
   /** **الشعار** — يُرى في رأس الملفّ، وفراغُه أيقونةُ متجر. */
@@ -127,6 +130,8 @@ export default function MerchantProfilePage() {
   const [savingReturns, setSavingReturns] = useState(false);
   const [savingAmeen, setSavingAmeen] = useState(false);
   const [savingWaItems, setSavingWaItems] = useState(false);
+  const [savingPriceNotice, setSavingPriceNotice] = useState(false);
+  const [menuKey, setMenuKey] = useState(0);
   // **ومن لا يملك قراءةَ المتجر لا يُنادي بابَه** (فحصُ المتصفّح ٢٠٢٦-١٠-٠٥):
   // المالية تصل الصفحةَ من ملفّ صاحب المتجر، فكانت تُردّ ٤٠٣ وتُعرض
   // رسالةَ الخطأ حمراءَ بدل «غير مسموح».
@@ -192,6 +197,25 @@ export default function MerchantProfilePage() {
         setError(errorText(err));
       } finally {
         setSavingWaItems(false);
+      }
+    },
+    [id, load],
+  );
+
+  /** **تنبيه «أسعاره ممكن تتغيّر»** — يُحفظ فوراً ثمّ يُعاد التحميل. */
+  const setPriceNotice = useCallback(
+    async (v: boolean) => {
+      setSavingPriceNotice(true);
+      try {
+        await api(`/api/v1/admin/merchants/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ price_may_change: v }),
+        });
+        await load();
+      } catch (err) {
+        setError(errorText(err));
+      } finally {
+        setSavingPriceNotice(false);
       }
     },
     [id, load],
@@ -400,6 +424,22 @@ export default function MerchantProfilePage() {
               ))}
             </dd>
           </div>
+          <div className="flex items-center justify-between gap-3 sm:col-span-2">
+            <dt className="shrink-0 text-sm text-ink-muted">{P.priceMayChange}</dt>
+            <dd className="flex gap-1" data-testid="admin-price-may-change">
+              {[true, false].map((v) => (
+                <Button
+                  key={String(v)}
+                  size="sm"
+                  variant={(mr.price_may_change === true) === v ? "primary" : "secondary"}
+                  disabled={savingPriceNotice || !canEdit}
+                  onClick={() => void setPriceNotice(v)}
+                >
+                  {v ? P.priceMayChangeOn : P.priceMayChangeOff}
+                </Button>
+              ))}
+            </dd>
+          </div>
         </dl>
         <MerchantSettlement merchantId={mr.id} method={mr.settlement_method} onChanged={load} />
         {/* **عمولاتٌ ما دفعها المتجر** (قرارُ المالك ٢٠٢٦-١٢-٠٢). */}
@@ -421,8 +461,12 @@ export default function MerchantProfilePage() {
         </>
       )}
       {tab === "menu" && <DrinksAdmin merchantId={mr.id} canEdit={canEditMenu} />}
+      {tab === "menu" && canEditMenu && (
+        <BulkAvailability merchantId={mr.id} onDone={() => setMenuKey((k) => k + 1)} />
+      )}
       {tab === "menu" && (
         <MenuManager
+          key={menuKey}
           api={api}
           paths={PATHS}
           merchantID={mr.id}

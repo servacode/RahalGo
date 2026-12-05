@@ -131,6 +131,8 @@ type Merchant struct {
 	UsesAmeen bool `json:"uses_ameen"`
 	// WaItemsEnabled مفتاح «أضف أصناف بصورة واتساب» لهذا المتجر (0531) — الافتراضي تشغيل.
 	WaItemsEnabled bool `json:"wa_items_enabled"`
+	// PriceMayChange «أسعاره ممكن تتغيّر» (0578، قرار المالك ٢٠٢٦-١٢-٠٦) — إعلامٌ للزبون فقط.
+	PriceMayChange bool `json:"price_may_change"`
 }
 
 // ErrBadCommission **نسبةُ عمولةٍ خارجَ ٠–١٠٠ أو بأكثرَ من منزلتين.**
@@ -314,7 +316,7 @@ func merchantSelect(daysExpr string) string {
 	       -- يُعدَّل في مصدره، **فيبقى في اللوحة اسمٌ بدّله المالكُ من سنة.**
 	       m.district_id::text,
 	       COALESCE(dd.name || '، ' || gg.name, ''),
-	       m.settlement_method, m.featured, m.featured_order, m.uses_ameen, m.wa_items_enabled
+	       m.settlement_method, m.featured, m.featured_order, m.uses_ameen, m.wa_items_enabled, m.price_may_change
 	FROM merchants m
 	JOIN categories c ON c.id = m.category_id
 	LEFT JOIN users u ON u.id = m.owner_user_id
@@ -360,7 +362,7 @@ func scanMerchant(row pgx.Row) (*Merchant, error) {
 		&m.Phone, &m.AddressText, &m.OwnerUserID, &m.OwnerPhone, &m.OwnerName, &m.SalesRepPhone, &m.SalesRepCode, &m.SalesRepName,
 		&m.Lat, &m.Lng, &m.LogoURL, &m.LogoThumbURL,
 		&m.Status, &m.Violations, &m.CommissionExact, &m.EmergencyClosed, &m.AcceptsReturns, &m.CreatedAt, &m.DistrictID, &m.District,
-		&m.SettlementMethod, &m.Featured, &m.FeaturedOrder, &m.UsesAmeen, &m.WaItemsEnabled)
+		&m.SettlementMethod, &m.Featured, &m.FeaturedOrder, &m.UsesAmeen, &m.WaItemsEnabled, &m.PriceMayChange)
 	if err != nil {
 		return nil, err
 	}
@@ -456,6 +458,8 @@ type MerchantInput struct {
 	UsesAmeen *bool `json:"uses_ameen"`
 	// WaItemsEnabled مفتاح بوت أصناف الواتساب لهذا المتجر (0531). NULL لا يمسّ.
 	WaItemsEnabled *bool `json:"wa_items_enabled"`
+	// PriceMayChange «أسعاره ممكن تتغيّر» — NULL لا يمسّ (للإدارة).
+	PriceMayChange *bool `json:"price_may_change"`
 	// OwnerPhone **صاحبُ المتجر — ولا متجرَ بلاه.**
 	//
 	// (قرارُ المالك ٢٠٢٦-٠٨-١٥: «فتحُ متجرٍ بدون صاحبِ متجرٍ غلطٌ كبير
@@ -916,9 +920,10 @@ func (s *Service) updateMerchant(ctx context.Context, actorID, id string, in Mer
 			featured_order = COALESCE($18, featured_order),
 			uses_ameen     = COALESCE($19, uses_ameen),
 			wa_items_enabled = COALESCE($20, wa_items_enabled),
+			price_may_change = COALESCE($21, price_may_change),
 			updated_at    = now()
 		WHERE id = $1`,
-		id, in.Name, in.Description, in.CategoryID, in.Phone, in.AddressText, in.Status, in.EmergencyClosed, ownerID, repID, in.Lat, in.Lng, in.CommissionPct, in.LogoMediaID, in.AcceptsReturns, in.DistrictID, in.Featured, in.FeaturedOrder, in.UsesAmeen, in.WaItemsEnabled)
+		id, in.Name, in.Description, in.CategoryID, in.Phone, in.AddressText, in.Status, in.EmergencyClosed, ownerID, repID, in.Lat, in.Lng, in.CommissionPct, in.LogoMediaID, in.AcceptsReturns, in.DistrictID, in.Featured, in.FeaturedOrder, in.UsesAmeen, in.WaItemsEnabled, in.PriceMayChange)
 	if isFKViolation(err) {
 		return nil, ErrCategoryInvalid
 	}
@@ -930,6 +935,11 @@ func (s *Service) updateMerchant(ctx context.Context, actorID, id string, in Mer
 	}
 	if by == CommissionByAdmin {
 		s.audit(ctx, actorID, "admin.merchant_update", "merchant", id, ip)
+	}
+	// **وتبديلُ «أسعاره ممكن تتغيّر» حدثٌ مستقلٌّ بقيمته** (قرار المالك ٢٠٢٦-١٢-٠٦).
+	if in.PriceMayChange != nil {
+		s.auditDetail(ctx, actorID, "admin.merchant_price_notice", "merchant", id, ip,
+			map[string]any{"merchant_id": id, "price_may_change": *in.PriceMayChange})
 	}
 	if in.CommissionPct != nil {
 		var newCommission *pricing.Percent2

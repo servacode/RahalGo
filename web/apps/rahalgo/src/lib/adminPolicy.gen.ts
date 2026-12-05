@@ -153,6 +153,7 @@ export const ADMIN_POLICY: ReadonlyArray<readonly [string, string, string]> = [
   ["GET", "/merchants/{id}/hours", "merchants.read"],
   ["PUT", "/merchants/{id}/hours", "merchants.manage"],
   ["GET", "/merchants/{id}/menu", "merchants.read"],
+  ["POST", "/merchants/{id}/menu/availability", "merchants.manage"],
   ["POST", "/merchants/{id}/menu/items", "merchants.manage"],
   ["POST", "/merchants/{id}/menu/sections", "merchants.manage"],
   ["GET", "/merchants/{id}/order-phones", "merchants.read"],

@@ -702,6 +702,11 @@ export default function CartPage() {
             )}
           </div>
 
+          {/* **«أسعاره ممكن تتغيّر»** — تنبيهٌ إعلاميّ قبل التأكيد، لا يمسّ سعراً (قرارُ المالك ٢٠٢٦-١٢-٠٦). */}
+          {cart.lines.some((l) => l.item.price_may_change) && (
+            <Alert tone="warning">{m.shop.stores.priceMayChange}</Alert>
+          )}
+
           {/* **على الحاسوب الزرُّ في الملخّص اللاصق** — وعلى الجوّال في الشريط السفليّ الثابت (نفسُ الحالة والنفسُ الفعل). */}
           {user && (
             <div className={`${OUTLINE_CARD} hidden flex-col gap-2 lg:flex`}>

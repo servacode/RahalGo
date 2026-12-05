@@ -369,6 +369,12 @@ internal fun StoreScreen(
                         com.rahalgo.ui.Note(stringResource(R.string.store_browse_only), Rahal.colors.danger)
                     }
                 }
+                if (h.priceMayChange) {
+                    Spacer(Modifier.height(Rahal.space.sm))
+                    Column(Modifier.padding(horizontal = Rahal.space.md)) {
+                        com.rahalgo.ui.Note(stringResource(R.string.store_price_may_change), Rahal.colors.accent)
+                    }
+                }
                 Spacer(Modifier.height(Rahal.space.sm))
                 notice()
 

@@ -1,7 +1,7 @@
 {
   "baseline": "",
   "derived": {
-    "routes": 778,
+    "routes": 779,
     "transitions": 55,
     "ledger_kinds": [
       "adjustment",
@@ -33,8 +33,8 @@
     "setting_defs": 341,
     "behaviour_settings": 294,
     "order_fields": 158,
-    "test_files": 892,
-    "test_funcs": 3416
+    "test_files": 893,
+    "test_funcs": 3418
   },
   "flows": [
     {
@@ -29771,6 +29771,18 @@
     {
       "name": "TestSTOREOFFERS_FilterAndCount",
       "file": "internal/qa/store_offers_filter_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestAdminBulkAvailability_HideAndShowAll",
+      "file": "internal/qa/store_price_notice_bulk_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPriceMayChange_FlagReachesCustomerPayloads",
+      "file": "internal/qa/store_price_notice_bulk_test.go",
       "package": "qa",
       "orphan": true
     },

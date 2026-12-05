@@ -69,6 +69,8 @@ export interface StoreHeader {
   prep_minutes: number;
   /** **إغلاقٌ طارئ** — «مسكّر — إغلاق طارئ» بدل الدوام (٢٠٢٦-١٠-٢٨). */
   emergency_closed?: boolean;
+  /** «أسعاره ممكن تتغيّر» — تنبيهٌ إعلاميّ فقط (٢٠٢٦-١٢-٠٦). */
+  price_may_change?: boolean;
   /** **دوامُ اليوم** — بدل «مفتوح هلّق» (٢٠٢٦-١٠-١٨). */
   today?: { closed: boolean; open_24h: boolean; open: string; close: string };
 }
@@ -121,6 +123,8 @@ export interface Item {
   price: number;
   merchant_id?: string;
   merchant_name?: string | null;
+  /** متجرُ الصنف «أسعاره ممكن تتغيّر» — تنبيهُ السلّة (٢٠٢٦-١٢-٠٦). */
+  price_may_change?: boolean;
   image_url: string | null;
   image_thumb_url: string | null;
   available: boolean;

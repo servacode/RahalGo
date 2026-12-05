@@ -250,6 +250,7 @@ var adminPolicy = []Rule{
 	{"POST", "/merchant-cash-settlements/{id}/pay", FinanceManage},
 	{"POST", "/merchants/{id}/menu/sections", MerchantsManage},
 	{"POST", "/merchants/{id}/menu/items", MerchantsManage},
+	{"POST", "/merchants/{id}/menu/availability", MerchantsManage},
 	{"PUT", "/merchants/{id}/drinks", MerchantsManage},
 	{"PATCH", "/menu/sections/{sectionID}", MerchantsManage},
 	{"DELETE", "/menu/sections/{sectionID}", MerchantsManage},

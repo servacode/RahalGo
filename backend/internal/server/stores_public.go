@@ -131,6 +131,9 @@ type storeHeader struct {
 	// EmergencyClosed **إغلاقٌ طارئٌ بيد المتجر أو الإدارة** — فتقول الصفحةُ «مسكّر — إغلاق طارئ»
 	// بدل دوامٍ يُظنّ معه مفتوحاً (قرارُ المالك ٢٠٢٦-١٠-٢٨).
 	EmergencyClosed bool `json:"emergency_closed"`
+	// PriceMayChange **«أسعاره ممكن تتغيّر»** — تنبيهٌ إعلاميّ في صفحة المتجر وسلّته
+	// (قرار المالك ٢٠٢٦-١٢-٠٦). لا يمسّ سعراً ولا مجموعاً.
+	PriceMayChange bool `json:"price_may_change"`
 	// PrepMinutes **مدّةُ تحضيره المعتادة** — «يجهز خلال ٢٠ دقيقة».
 	PrepMinutes int `json:"prep_minutes"` // Today **دوامُ اليوم** (ملاحظةُ المالك ٢٠٢٦-١٠-١٨: «تحط ساعات الدوام… كل يوم بيومو»)
 	// — يُعرض بدل «مفتوح هلّق»: «مفتوح ٢٤ ساعة» أو «من … لـ …» أو «مغلق اليوم».
@@ -254,12 +257,12 @@ func (s *Server) publicStoreHead(r *http.Request, id string) (storeHeader, strin
 	err := s.pg.QueryRow(r.Context(), `
 		SELECT m.id, m.name, lm.path, lm.thumb_path,
 		       `+orders.OpenNowSQL+`, `+orders.NextOpenSQL+`,
-		       m.default_prep_minutes, m.emergency_closed
+		       m.default_prep_minutes, m.emergency_closed, m.price_may_change
 		FROM merchants m
 		LEFT JOIN media lm ON lm.id = m.logo_media_id
 		WHERE m.id = $1::uuid AND m.status = 'active'`+where,
 		append([]any{id}, geo...)...).
-		Scan(&h.ID, &h.Name, &h.LogoURL, &h.LogoThumbURL, &h.OpenNow, &h.OpensAt, &h.PrepMinutes, &h.EmergencyClosed)
+		Scan(&h.ID, &h.Name, &h.LogoURL, &h.LogoThumbURL, &h.OpenNow, &h.OpensAt, &h.PrepMinutes, &h.EmergencyClosed, &h.PriceMayChange)
 	if err != nil {
 		// **ولا صفّ ⇒ ٤٠٤** — ولا يُفرَّق بين «لا وجود» و«موقوف»: **الفرقُ
 		// يقول لزائرٍ أنّ المعرّفَ لمتجرٍ حقيقيّ.**

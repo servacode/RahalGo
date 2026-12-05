@@ -2193,6 +2193,8 @@ func (s *Server) Router() http.Handler {
 				r.Patch("/menu/sections/{sectionID}", s.handleUpdateSection)
 				r.Delete("/menu/sections/{sectionID}", s.handleDeleteSection)
 				r.Post("/merchants/{id}/menu/items", s.handleCreateItem)
+				// **إخفاء/إظهار كل أصناف المتجر دفعةً** (٢٠٢٦-١٢-٠٦) — للإدارة فقط.
+				r.Post("/merchants/{id}/menu/availability", s.handleSetAllItemsAvailable)
 				r.Put("/merchants/{id}/drinks", s.handleAdminSetDrinks)
 				r.Patch("/menu/items/{itemID}", s.handleUpdateItem)
 				r.Delete("/menu/items/{itemID}", s.handleDeleteItem)

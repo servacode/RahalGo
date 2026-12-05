@@ -230,6 +230,7 @@ export default function StorePageView() {
           </header>
 
           {!page.store.open_now && <Alert tone="warning">{ST.browseOnly}</Alert>}
+          {page.store.price_may_change && <Alert tone="warning">{ST.priceMayChange}</Alert>}
 
           {sections.length === 0 ? (
             <EmptyState icon={IconStore} title={ST.empty} line={ST.emptyHint} />

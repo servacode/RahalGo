@@ -56,6 +56,8 @@ data class StoreHeader(
     @SerialName("prep_minutes") val prepMinutes: Int = 0,
     /** **إغلاقٌ طارئ** — «مسكّر — إغلاق طارئ» بدل الدوام (قرارُ المالك ٢٠٢٦-١٠-٢٨). */
     @SerialName("emergency_closed") val emergencyClosed: Boolean = false,
+    /** **«أسعاره ممكن تتغيّر»** — تنبيهٌ إعلاميّ فقط (قرارُ المالك ٢٠٢٦-١٢-٠٦). */
+    @SerialName("price_may_change") val priceMayChange: Boolean = false,
     /** **دوامُ اليوم** — يُعرض بدل «مفتوح هلّق» (ملاحظةُ المالك ٢٠٢٦-١٠-١٨). */
     val today: TodayHours = TodayHours(),
 )
@@ -231,6 +233,8 @@ data class Item(
     @SerialName("merchant_name") val merchantName: String? = null,
     /** **معرّفُ متجره** — به تُفتح صفحتُه من اسمه على البطاقة (٢٠٢٦-١٠-١٨). */
     @SerialName("merchant_id") val merchantId: String = "",
+    /** **متجرُه «أسعاره ممكن تتغيّر»** — تنبيهُ السلّة (قرارُ المالك ٢٠٢٦-١٢-٠٦). */
+    @SerialName("price_may_change") val priceMayChange: Boolean = false,
 )
 
 /**

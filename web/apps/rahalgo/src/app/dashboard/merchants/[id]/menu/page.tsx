@@ -17,6 +17,7 @@ import { api, mediaUrl } from "@/lib/api";
 import ImageUpload, { MediaThumb } from "@/components/admin/ImageUpload";
 import { NotAllowed } from "@/components/admin/accounts/ProfileParts";
 import { useCanCall } from "@/lib/policy";
+import BulkAvailability from "@/components/admin/BulkAvailability";
 
 const m = getMessages(defaultLocale);
 
@@ -37,6 +38,7 @@ export default function AdminMenuPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [name, setName] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   // **ومن لا يقرأ قائمةَ المتجر لا يُعرض له محرّرُها** (فحصُ المتصفّح
   // ٢٠٢٦-١٠-٠٥): كانت المالية ترى «صنف جديد» والصفحةُ تنادي أربعةَ أبوابٍ
   // كلُّها ٤٠٣.
@@ -71,7 +73,12 @@ export default function AdminMenuPage() {
         </Button>
       </div>
 
+      {canRead && canEdit && (
+        <BulkAvailability merchantId={id} onDone={() => setReloadKey((k) => k + 1)} />
+      )}
+
       {!canRead ? <NotAllowed /> : <MenuManager
+        key={reloadKey}
         showSalePrice
         readOnly={!canEdit}
         api={api}

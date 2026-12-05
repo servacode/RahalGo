@@ -696,6 +696,11 @@ fun CartScreen(
         //
         // **فصار المحرّكُ يقول السببَ و`ServiceReason` ترسمه** —
         // **وموضعٌ واحدٌ لكلّ الشاشات.**
+        // **«أسعاره ممكن تتغيّر»** — تنبيهٌ إعلاميّ قبل التأكيد، لا يمسّ سعراً (قرارُ المالك ٢٠٢٦-١٢-٠٦).
+        if (Cart.lines.any { it.item.priceMayChange }) {
+            Spacer(Modifier.height(Rahal.space.sm))
+            Note(stringResource(R.string.store_price_may_change), Rahal.colors.accent)
+        }
         val av = vm.priced?.availability
         if (av != null && !av.available) {
             Spacer(Modifier.height(Rahal.space.sm))

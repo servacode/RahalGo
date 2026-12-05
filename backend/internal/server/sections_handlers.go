@@ -42,6 +42,9 @@ type publicItem struct {
 	// **كانا محجوبين منذ المرحلة الثانية، وعُكس القرارُ ٢٠٢٦-١٠-١٥.**
 	MerchantID   string `json:"merchant_id"`
 	MerchantName string `json:"merchant_name"`
+	// PriceMayChange **متجرُ الصنف «أسعاره ممكن تتغيّر»** — به تُظهر السلّةُ التنبيهَ
+	// (قرار المالك ٢٠٢٦-١٢-٠٦). إعلامٌ فقط.
+	PriceMayChange bool `json:"price_may_change"`
 	// ImageURL **الأصلُ للبطاقة، والمصغَّرةُ للمواضع الضيّقة.**
 	//
 	// المصغَّرةُ حدُّها ٤٠٠ بكسل، **وبطاقةٌ تمطّها تبهت** — وقد حدث في بطاقة
@@ -126,7 +129,7 @@ const itemFrom = `
 	            THEN m.exchange_rate::float8 END,
 	       i.price_usd_cents,
 	       -- **ومصدرُ الصنف** — اسمُ متجره يظهر على البطاقة (٢٠٢٦-١٠-١٥).
-	       m.id, m.name
+	       m.id, m.name, m.price_may_change
 	FROM menu_items i
 	JOIN merchants m ON m.id = i.merchant_id
 	JOIN platform_sections ps ON ps.id = i.platform_section_id
@@ -271,7 +274,7 @@ func (s *Server) queryItems(r *http.Request, sql string, args ...any) ([]publicI
 		if err := rows.Scan(&it.ID, &it.Name, &it.Description, &cost, &itemMargin,
 			&it.ImageURL, &it.ImageThumbURL, &it.Available, &it.SectionID, &it.SectionName,
 			&sectionMargin, &open, &opensAt, &pct, &amt, &it.HasOptions, &it.ExchangeRate, &usdCents,
-			&it.MerchantID, &it.MerchantName); err != nil {
+			&it.MerchantID, &it.MerchantName, &it.PriceMayChange); err != nil {
 			return nil, err
 		}
 		it.Price = rule.SalePrice(cost, itemMargin, sectionMargin)
@@ -529,7 +532,7 @@ func (s *Server) handlePublicItem(w http.ResponseWriter, r *http.Request) {
 		Scan(&it.ID, &it.Name, &it.Description, &cost, &itemMargin,
 			&it.ImageURL, &it.ImageThumbURL, &it.Available, &it.SectionID, &it.SectionName,
 			&sectionMargin, &open, &opensAt, &pct, &amt, &it.HasOptions, &it.ExchangeRate, &usdCents,
-			&it.MerchantID, &it.MerchantName); err != nil {
+			&it.MerchantID, &it.MerchantName, &it.PriceMayChange); err != nil {
 		s.respondErr(w, httpx.ErrNotFound)
 		return
 	}
