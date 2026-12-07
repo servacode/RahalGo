@@ -1,7 +1,7 @@
 {
   "baseline": "",
   "derived": {
-    "routes": 785,
+    "routes": 791,
     "transitions": 55,
     "ledger_kinds": [
       "adjustment",
@@ -21,8 +21,8 @@
       "reward",
       "topup"
     ],
-    "notify_sites": 162,
-    "notify_targeted": 86,
+    "notify_sites": 163,
+    "notify_targeted": 87,
     "publish_rooms": [
       "customer",
       "driver",
@@ -30,11 +30,11 @@
       "ops",
       "user"
     ],
-    "setting_defs": 343,
-    "behaviour_settings": 296,
+    "setting_defs": 346,
+    "behaviour_settings": 299,
     "order_fields": 158,
-    "test_files": 894,
-    "test_funcs": 3426
+    "test_files": 895,
+    "test_funcs": 3436
   },
   "flows": [
     {
@@ -5290,6 +5290,27 @@
       "status": "NO_REGRESSION_TEST_YET"
     },
     {
+      "key": "drivers.payout_cycle_build",
+      "group": "drivers",
+      "kind": "int",
+      "sensitive": false,
+      "money": true,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
       "key": "drivers.proof_max_m",
       "group": "drivers",
       "kind": "int",
@@ -7336,6 +7357,42 @@
         "TestXG12_TreasuryCannotReserve"
       ],
       "status": "REGRESSION_TEST_PRESENT"
+    },
+    {
+      "key": "payouts.monthly_day",
+      "group": "platform",
+      "kind": "int",
+      "sensitive": false,
+      "money": true,
+      "flows": [
+        "F-33"
+      ],
+      "apps": [
+        "customer",
+        "driver",
+        "merchant",
+        "rep"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
+      "key": "payouts.weekly_day",
+      "group": "platform",
+      "kind": "int",
+      "sensitive": false,
+      "money": true,
+      "flows": [
+        "F-33"
+      ],
+      "apps": [
+        "customer",
+        "driver",
+        "merchant",
+        "rep"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
     },
     {
       "key": "platform.day_start_hour",
@@ -25823,6 +25880,66 @@
         "RELEASE"
       ],
       "orphan": false
+    },
+    {
+      "name": "TestPAYC01_DailyKeepsFeeWeeklyUnchanged",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC01b_DailyKeepsFeeModel2",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC02_SwitchAppliesFromNextOrder",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC03_AllDailyButton",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC04_DailyWithDebtOrAdvance",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC05_FeeEditBeforeAndAfterDelivery",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC06_UndeliverDailyLikeWeekly",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC07_CustomOrder",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC07b_WhatsAppOrder",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPAYC08_PayoutDayListAndPaid",
+      "file": "internal/qa/payout_cycle_test.go",
+      "package": "qa",
+      "orphan": true
     },
     {
       "name": "TestPAYOUT_NotifBodyStatesBalanceEffect",

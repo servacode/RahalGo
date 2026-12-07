@@ -54,7 +54,7 @@ var auditGroups = []auditGroup{
 	{Key: "ops", Prefixes: []string{"ops"}},
 	{Key: "admin", Prefixes: []string{"admin"}},
 	{Key: "order", Prefixes: []string{"order"}},
-	{Key: "driver", Prefixes: []string{"driver"}},
+	{Key: "driver", Prefixes: []string{"driver", "drivers"}},
 	{Key: "merchant", Prefixes: []string{"merchant"}},
 	{Key: "customer", Prefixes: []string{"customer"}},
 	{Key: "user", Prefixes: []string{"user"}},

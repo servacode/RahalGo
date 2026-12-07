@@ -93,6 +93,34 @@ class SectionsViewModel(app: Application) : AndroidViewModel(app) {
     var orderDebts by mutableStateOf<com.rahalgo.shared.model.OrderDebts?>(null)
         private set
 
+    /** **دورةُ قبض المستحقّات** — تُجلب مع الكشف، **وتعذّرُها لا يُسقطه** (فلا بطاقة). */
+    var payout by mutableStateOf<com.rahalgo.shared.model.PayoutCycle?>(null)
+        private set
+
+    var payoutBusy by mutableStateOf(false)
+        private set
+
+    var payoutError by mutableStateOf("")
+        private set
+
+    /** **يحفظ الدورةَ المختارة** ثمّ يعيد قراءتها. */
+    fun setPayoutCycle(cycle: String) {
+        if (payoutBusy || payout?.cycle == cycle) return
+        payoutBusy = true
+        payoutError = ""
+        viewModelScope.launch {
+            try {
+                backend.driver.setPayoutCycle(cycle)
+                payout = backend.driver.payoutCycle()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                payoutError = describe(e)
+            }
+            payoutBusy = false
+        }
+    }
+
     /** **سقفُ صندوقه وما فيه** — من `driver/me`، وهو ما يقرؤه الويب. */
     var me by mutableStateOf<DriverMe?>(null)
         private set
@@ -113,6 +141,7 @@ class SectionsViewModel(app: Application) : AndroidViewModel(app) {
                 cash = backend.driver.cash()
                 me = backend.driver.me()
                 orderDebts = runCatching { backend.driver.orderDebts() }.getOrNull()
+                payout = runCatching { backend.driver.payoutCycle() }.getOrNull()
             }
             MenuItem.Tickets -> if (force || reputation == null) load { reputation = backend.me.reputation() }
             // **والدردشاتُ والسجلُّ لهما عقلُهما** — رُفعت الدردشاتُ

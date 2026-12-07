@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,6 +111,12 @@ fun CustomScreen(
     LaunchedEffect(Unit) { Serving.refreshIfStale(scope) }
     // **وأهليّتُه لعرض التوصيل المجاني** (٢٠٢٦-١٠-٢٦) — تُقرأ عند الفتح.
     LaunchedEffect(Unit) { com.rahalgo.customer.FreeOffer.refresh(scope) }
+    // **وأجرةُ المنطقة عند نقطة التسليم** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — وتعذّرُها أو غيابُ النقطة: الإعدادُ العامّ.
+    val zoneFee by produceState<com.rahalgo.shared.customer.CustomFeeQuote?>(null, address?.lat, address?.lng, mode) {
+        value = null
+        val a = address ?: return@produceState
+        value = runCatching { vm.customFee(a.lat, a.lng, mode) }.getOrNull()
+    }
 
     // ══════════════════════════════════════════════════════════════════
     // **ونجاحُ الإرسال يُفرِّغ ما كُتب ثمّ ينتقل**
@@ -352,8 +359,8 @@ fun CustomScreen(
         Spacer(Modifier.height(Rahal.space.md))
         // **بلا ظلٍّ (تدقيق D9)**: بطاقةُ الأجرة خبرٌ لا زرّ — أرضٌ هادئةٌ وحدٌّ رفيع.
         com.rahalgo.ui.RahalCard(variant = com.rahalgo.ui.CardVariant.Plain) {
-        if (Serving.customFeeAdminDefined) {
-            val fee = Serving.customFeeFor(mode)
+        if (zoneFee?.adminDefined ?: Serving.customFeeAdminDefined) {
+            val fee = zoneFee?.takeIf { it.adminDefined }?.fee ?: Serving.customFeeFor(mode)
             // **وعرضُ التوصيل المجاني يُسقطها** (٢٠٢٦-١٠-٢٦) — مشطوبةً وسطرُ العرض تحتها.
             val waive = com.rahalgo.customer.FreeOffer.state.waiveFor(mode, fee)
             Text(
@@ -485,6 +492,9 @@ class CustomViewModel(app: Application) : AndroidViewModel(app) {
     var draftAmanahDir by mutableStateOf("")
 
     private val api = CustomerApi(AppCore.get().api)
+
+    /** **أجرةُ الطلب الخاصّ عند نقطة التسليم** — يرمي عند التعذّر فتبقى الأجرةُ العامّة. */
+    suspend fun customFee(lat: Double, lng: Double, mode: String) = api.customFee(lat, lng, mode)
 
     // ══════════════════════════════════════════════════════════════════
     // **صورُ القائمة أو الغرض** (قرارُ المالك ٢٠٢٦-١١-١١) — ١ إلى ٣، اختياريّة

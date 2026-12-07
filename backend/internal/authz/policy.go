@@ -318,6 +318,9 @@ var adminPolicy = []Rule{
 
 	// ── المال ───────────────────────────────────────────────────
 	{"POST", "/payouts/{id}/decide", PayoutsDecide},
+	{"GET", "/captain-payouts", FinanceRead},              // مستحقّو الكباتن اليوم والمتأخّرون (٢٠٢٦-١٢-٠٧)
+	{"POST", "/captain-payouts/{id}/paid", PayoutsDecide}, // «دفعت» — بطريق طلبات السحب
+	{"POST", "/captain-payouts/all-daily", DriversManage}, // «خلص»: كلُّ الكباتن يومي — للأدمن وحدَه
 	{"GET", "/payouts", FinanceRead},
 	// **والديون** — القراءةُ ماليّة، والتصديرُ بقدرته، والدفعُ والشطبُ اقتراحٌ
 	// بـ`finance.manage`. **وموافقةُ الشطب تشترط `finance.writeoff.approve` داخلَ

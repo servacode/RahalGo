@@ -594,7 +594,9 @@ var All = []Check{
 				SELECT sum(e.amount) AS cash FROM driver_cash_entries e
 				WHERE e.ref = o.id::text
 				  AND e.kind IN ('order_collection', 'commission_waived', 'recipient_cash_returned',
-				                 'collection_reversed', 'store_commission_fix')
+				                 'collection_reversed', 'store_commission_fix',
+				                 -- **وأجرُ الكابتن اليوميّ بقي بجيبه** (٢٠٢٦-١٢-٠٧) — يقابله driver_fee_cash بالدفتر.
+				                 'driver_fee_kept')
 			) c ON true
 			-- **وما لم يغطّه نقدُ الزبون سلفةٌ ردّها المكتبُ من الدرج** (advance_return)
 			-- — فالنقدُ المقابلُ للدفتر = المحصَّلُ ناقصَها.
@@ -768,7 +770,7 @@ var All = []Check{
 			"**و`platform_commission` = المخصومُ + الدينُ بسببها** في المسلَّم، وصفرٌ في غيره.",
 		Flows: []string{"F-14"},
 		Kinds: []string{"driver_earning", "platform_profit", "compensation", "platform_expense",
-			"order_payment", "refund", "commission"},
+			"order_payment", "refund", "commission", "driver_fee_cash"},
 		// **أجرُ السائق وحصّةُ المنصّة عند التسليم، وتعويضُه ومصروفُه إن فشل بغير ذنبه** — وما
 		// سواها خرق. **وتسويةُ متجرٍ عليه خرقٌ كذلك** (لا متجرَ مربوطاً).
 		SQL: `
@@ -776,7 +778,9 @@ var All = []Check{
 			FROM orders o
 			JOIN wallet_transactions t ON t.ref = o.id::text
 			WHERE o.origin = 'whatsapp'
-			  AND t.kind NOT IN ('driver_earning', 'platform_profit', 'compensation', 'platform_expense')
+			  AND t.kind NOT IN ('driver_earning', 'platform_profit', 'compensation', 'platform_expense',
+			                     -- **وأجرُ الكابتن اليوميّ انصرف كاش** (٢٠٢٦-١٢-٠٧) — من أجره لا ثمنُ بضاعة.
+			                     'driver_fee_cash')
 			  -- **والمستلِمُ دفع الأجرةَ من محفظته** (قرارُ المالك ٢٠٢٦-١١-٢٨، orders/party_fee.go) — خصمُه
 			  -- وردُّه باسمه هو (party_fee_paid_by)، لا ثمنُ بضاعة.
 			  AND NOT (o.party_fee_paid_by IS NOT NULL AND t.user_id = o.party_fee_paid_by
@@ -1905,7 +1909,7 @@ var All = []Check{
 				SELECT sum(e.amount) AS cash FROM driver_cash_entries e
 				WHERE e.ref = o.id::text
 				  AND e.kind IN ('order_collection', 'commission_waived', 'collection_reversed',
-				                 'recipient_cash_returned', 'store_commission_fix')
+				                 'recipient_cash_returned', 'store_commission_fix', 'driver_fee_kept')
 			) c ON true
 			-- **وما ردّه الدرجُ من تحصيلٍ لم يقع** (تصحيحُ تسليمٍ خاطئ) نقدٌ خرج من المنصّة.
 			LEFT JOIN LATERAL (
@@ -2059,6 +2063,48 @@ var All = []Check{
 	//
 	// **المتجر بيشحن بشام كاش، ومحفظته بتنسحب** — فالمشحون بيدخل `wallets.topup_locked`:
 	// جزء من الرصيد بينصرف عالتوصيل والديون بس، وطلب السحب ما بيتجاوز (الرصيد − المحجوز − هوّي).
+	// ═══════════════════════════════════════════════════════════════════
+	// FI-18 — قبضُ الكابتن اليوميّ (قرارُ المالك ٢٠٢٦-١٢-٠٧، `orders/payout_cycle.go`)
+	// ═══════════════════════════════════════════════════════════════════
+	{
+		ID: "FI-18.a", Family: FI18, Status: ProvableNow, Ops: true,
+		Name: "أجرةٌ انصرفت كاش = سطرُ صندوقها، لكلّ طلبٍ وكابتن",
+		Why: "**سطرُ المحفظة `driver_fee_cash` وسطرُ الصندوق `driver_fee_kept` وجهان لفعلٍ واحد** — " +
+			"افتراقُهما يعني كابتناً أخذ أجرتَه كاشاً ونزلت بمحفظته كمان، أو صندوقاً نقص بلا مقابل.",
+		Flows: []string{"F-14", "F-27"},
+		Kinds: []string{"driver_fee_cash"},
+		SQL: `
+			SELECT x.ref, x.driver, x.wallet_side, x.box_side
+			FROM (
+				SELECT COALESCE(w.ref, b.ref) AS ref, COALESCE(w.uid, b.uid)::text AS driver,
+				       COALESCE(w.amt, 0)::bigint AS wallet_side, COALESCE(b.amt, 0)::bigint AS box_side
+				FROM (SELECT ref, user_id AS uid, sum(amount) AS amt FROM wallet_transactions
+				       WHERE kind = 'driver_fee_cash' GROUP BY ref, user_id) w
+				FULL JOIN (SELECT ref, driver_id AS uid, sum(amount) AS amt FROM driver_cash_entries
+				            WHERE kind = 'driver_fee_kept' GROUP BY ref, driver_id) b
+				  ON b.ref = w.ref AND b.uid = w.uid
+			) x
+			WHERE x.wallet_side <> x.box_side`,
+	},
+	{
+		ID: "FI-18.b", Family: FI18, Status: ProvableNow, Ops: true,
+		Name: "ما انصرف كاش لا يتجاوز صافي الأجر، وعلى طلبٍ يوميٍّ وحدَه",
+		Why: "**الكابتنُ اليوميُّ ياخد أجرتَه بعد دينه لا أكثر** — وأجرةٌ انصرفت على طلبٍ دورتُه غيرُ " +
+			"يوميّة مالٌ خرج من صندوق المنصّة بلا قرار.",
+		Flows: []string{"F-14"},
+		Kinds: []string{"driver_fee_cash", "driver_earning"},
+		SQL: `
+			SELECT o.number, o.payout_cycle, k.kept, COALESCE(e.net, 0)::bigint AS صافي_الأجر
+			FROM orders o
+			JOIN LATERAL (SELECT user_id, -sum(amount) AS kept FROM wallet_transactions
+			               WHERE ref = o.id::text AND kind = 'driver_fee_cash'
+			               GROUP BY user_id) k ON true
+			LEFT JOIN LATERAL (SELECT sum(amount) AS net FROM wallet_transactions
+			                    WHERE ref = o.id::text AND kind = 'driver_earning'
+			                      AND user_id = k.user_id) e ON true
+			WHERE k.kept <> 0
+			  AND (k.kept < 0 OR k.kept > COALESCE(e.net, 0) OR o.payout_cycle IS DISTINCT FROM 'daily')`,
+	},
 	{
 		ID: "FI-16.a", Family: FI16, Status: ProvableNow, Ops: true,
 		Name: "رصيدُ الشحن بين الصفر والرصيد",

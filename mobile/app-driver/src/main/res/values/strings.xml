@@ -343,6 +343,24 @@
     <!-- طلب تعديل بالطلب العادي (قرار المالك ٢٠٢٦-١١-١٠): ناقص · الزبون لغاه · انزاد صنف، والمكتب يوافق -->
     <string name="edit_req_button">طلب تعديل</string>
     <string name="fee_req_button">تعديل الأجرة</string>
+    <!-- «قبض المستحقات» (قرار المالك ٢٠٢٦-١٢-٠٧) -->
+    <string name="handover_title">حسابك من هالطلب</string>
+    <string name="handover_store_commission">عمولة المتجر</string>
+    <string name="handover_delivery_fee">أجرة التوصيل</string>
+    <string name="handover_my_share">حصتك</string>
+    <string name="handover_platform_share">حصة المنصة</string>
+    <string name="handover_keeps">حصتك بتاخدها كاش — بتسلّم حصة المنصة وعمولة المتجر بس</string>
+    <string name="handover_wallet">حصتك بتنزل بمحفظتك</string>
+    <string name="payout_title">قبض مستحقاتك</string>
+    <string name="payout_daily">يومي</string>
+    <string name="payout_daily_hint">حصتك من الأجرة بتبقى كاش بجيبك، وبتسلّم بس حصة المنصة وعمولة المتاجر</string>
+    <string name="payout_weekly">أسبوعي</string>
+    <string name="payout_weekly_hint">بتسلّم كل النقد، وحصتك بتنزل بمحفظتك، والإدارة بتدفعلك كل خميس</string>
+    <string name="payout_monthly">شهري</string>
+    <string name="payout_monthly_hint">بتسلّم كل النقد، وحصتك بتنزل بمحفظتك، والإدارة بتدفعلك أول كل شهر</string>
+    <string name="payout_note">التغيير بيمشي من طلبك الجاي. وإذا عليك دين أو سلفة بتنخصم من حصتك أول، فبتسلّم أكتر لحد ما تتسدّد.</string>
+    <string name="payout_current">الحالي</string>
+    <string name="payout_saved">تم تغيير دورة القبض</string>
     <!-- «صاروا طلبين» (قرار المالك ٢٠٢٦-١٢-٠٦) -->
     <string name="split_button">صاروا طلبين</string>
     <string name="split_pending">طلبك «صاروا طلبين» منتظر موافقة الإدارة — الأجرة ما بتزيد قبلها</string>
@@ -513,6 +531,7 @@
     <string name="cash_k_settlement">سلّمت للمكتب</string>
     <string name="cash_k_commission_waived">أُلغيت العمولة — لم يخصمها المتجر</string>
     <string name="cash_k_recipient_cash_returned">أعدت النقد للمستلم — لم تتم التوصيلة</string>
+    <string name="cash_k_driver_fee_kept">حصتك من الأجرة — أخدتها كاش (قبض يومي)</string>
     <string name="cash_k_store_commission_fix">تصحيح عمولة المتجر</string>
     <string name="cash_k_collection_reversed">أُلغي قبض طلب سُجّل تسليمه خطأً</string>
 

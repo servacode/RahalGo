@@ -374,6 +374,7 @@
     <string name="wal_k_adjustment">تسوية من الإدارة</string>
     <string name="wal_k_commission">عمولة</string>
     <string name="wal_k_compensation">تعويض</string>
+    <string name="wal_k_driver_fee_cash">أجرتك قبضتها كاش من الزبون — قبض يومي</string>
     <string name="wal_k_driver_earning">أجرة توصيل</string>
     <string name="wal_k_custom_goods_return">إرجاع ثمن بضاعة مشتريات</string>
     <string name="wal_k_advance">سلفة</string>

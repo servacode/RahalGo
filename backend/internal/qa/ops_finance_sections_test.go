@@ -231,8 +231,10 @@ var financeOwnerSections = []string{
 	"/dashboard/promos",     // العروض والخصومات
 	// **وأقسامُ المال رجعت كلٌّ قسماً لحاله في القائمة** — قرارُ المالك ٢٠٢٦-١٠-٢٧:
 	// «كل واحد قسم لحاله نرجعهن ع القائمة»، وشُطب صفُّ روابط الخزينة.
-	"/dashboard/cash",            // النقد
-	"/dashboard/payouts",         // الدفعات
+	"/dashboard/cash",    // النقد
+	"/dashboard/payouts", // الدفعات
+	// قبضُ مستحقّات الكابتن — قرارُ المالك ٢٠٢٦-١٢-٠٧، بقدرة الدفعات نفسِها (payouts.decide).
+	"/dashboard/captain-payouts",
 	"/dashboard/obligations",     // الديون
 	"/dashboard/profits",         // الأرباح
 	"/dashboard/expenses",        // المصروفات

@@ -51,6 +51,7 @@ var criticalAuditActions = map[string]bool{
 	"finance.wallet_apply":   true,
 	"finance.incentive":      true,
 	"finance.payout_decide":  true,
+	"finance.cycle_payout":   true,
 	"finance.driver_settle":  true,
 	"finance.expense_added":  true,
 	"finance.expense_voided": true,

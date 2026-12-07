@@ -399,8 +399,8 @@ func TestExtractorsAgreeWithSource(t *testing.T) {
 	// ٢٩٤ (٢٠٢٦-١٢-٠٢): + whatsapp.app_invite_enabled و drivers.commission_ask_build وثلاثةُ دقّة الخريطة
 	// (orders.stop_point_max_accuracy_m · orders.doubtful_pin_score · orders.last_meters_panel_m).
 	// ٢٩٦ (٢٠٢٦-١٢-٠٦): + delivery.zone_fees_enabled (أجرةُ المنطقة) و drivers.split_request_build («صاروا طلبين»).
-	if d.BehaviourSettings != 296 {
-		t.Errorf("إعداداتُ السلوك = %d لا 296 — راجِعْ قاعدةَ `behaviour` أو المعجم",
+	if d.BehaviourSettings != 299 {
+		t.Errorf("إعداداتُ السلوك = %d لا 299 — راجِعْ قاعدةَ `behaviour` أو المعجم",
 			d.BehaviourSettings)
 	}
 	// **والموجَّهُ من الإشعارات ١١ من ٤٩** — حقيقةٌ مقيسةٌ في إغلاق المنظومة.

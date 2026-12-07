@@ -2907,6 +2907,13 @@ var Catalog = []Def{
 	{Key: "delivery.zone_fees_enabled", Group: GroupDrivers, Kind: KindBool, Default: false},
 	// **أوّلُ نسخةِ كابتنٍ فيها زرّ «صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — صفرٌ: الزرّ مخفيّ عند الكلّ.
 	{Key: "drivers.split_request_build", Group: GroupDrivers, Kind: KindInt, Min: 0, Max: 100000, Default: 33},
+	// **قبض مستحقات الكابتن** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — يومي/أسبوعي/شهري بيختاره الكابتن من تطبيقه.
+	// أوّلُ نسخةِ كابتنٍ فيها الاختيار — صفرٌ: مخفيّ عند الكلّ. انظر `server/captain_payout.go`.
+	{Key: "drivers.payout_cycle_build", Group: GroupDrivers, Kind: KindInt, Min: 0, Max: 100000, Default: 33},
+	// **يومُ دفع الأسبوعي** (٠ الأحد … ٤ الخميس … ٦ السبت) بتوقيت دمشق — والافتراضُ الخميس.
+	{Key: "payouts.weekly_day", Group: GroupPlatform, Kind: KindInt, Min: 0, Max: 6, Default: 4},
+	// **يومُ دفع الشهري** من الشهر — والافتراضُ أوّلُه.
+	{Key: "payouts.monthly_day", Group: GroupPlatform, Kind: KindInt, Min: 1, Max: 28, Default: 1},
 }
 
 // byKey فهرسٌ يُبنى مرّة — البحث الخطّي في كل كتابة إعداد ترفٌ لا داعي له.

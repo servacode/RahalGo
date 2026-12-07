@@ -126,6 +126,15 @@ var Kinds = map[string]KindContract{
 	// **رجعةُ ثمن بضاعة المشتريات للخزينة** (قرارُ المالك ٢٠٢٦-١٠-١٣) — المكتبُ يعطي
 	// السائقَ ثمنَ البضاعة، فيعود إليه مع المقبوض. **ليس ربحاً**: يُطرح في
 	// `creditTreasury` مع أنصبة الأطراف.
+	"driver_fee_cash": {
+		Kind: "driver_fee_cash", Sign: "±", RefRequired: true, RefTarget: "orders",
+		Creators: []string{"internal/orders/payout_cycle.go"},
+		Path:     "تسويةُ التسليم · وتصحيحُ تسليمٍ خاطئ",
+		Semantics: "أجرُ كابتنٍ دورتُه يوميّة انصرف له كاشاً من نقد الطلب (قرارُ المالك ٢٠٢٦-١٢-٠٧) — سالبٌ " +
+			"بقدر ما بقي بجيبه، ويقابله سطرُ `driver_fee_kept` بصندوقه بالمقدار نفسِه؛ والموجبُ عكسُه.",
+		Invariants: []string{"FI-06.a", "FI-06.e", "FI-17.e", "FI-18.a", "FI-18.b"},
+		Reachable:  true,
+	},
 	"custom_goods_return": {
 		// **تاريخيٌّ وحدَه** (0435): عُكس كلُّه — ثمنُ البضاعة لا يدخل الدفتر.
 		Kind: "custom_goods_return", Sign: "±", RefRequired: true, RefTarget: "orders",

@@ -18,6 +18,7 @@ object WalletLabels {
         "payout" -> R.string.wal_k_payout
         "payout_reversal" -> R.string.wal_k_payout_reversal
         "driver_earning" -> R.string.wal_k_driver_earning
+        "driver_fee_cash" -> R.string.wal_k_driver_fee_cash
         "commission" -> R.string.wal_k_commission
         "compensation" -> R.string.wal_k_compensation
         "penalty" -> R.string.wal_k_penalty

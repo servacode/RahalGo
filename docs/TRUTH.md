@@ -881,6 +881,8 @@ kosom` |
 | `whatsapp.bot_menu_silence_min` | المنصة | int | `60` |
 | `whatsapp.closed_reply_enabled` | المنصة | bool | `true` |
 | `whatsapp.app_invite_enabled` | المنصة | bool | `true` |
+| `payouts.weekly_day` | المنصة | int | `4` |
+| `payouts.monthly_day` | المنصة | int | `1` |
 | `launch.customer_signup` |  | bool | `false` |
 | `launch.customer_browse` |  | bool | `false` |
 | `launch.customer_orders` |  | bool | `false` |
@@ -1398,6 +1400,7 @@ kosom` |
 | `drivers.commission_ask_build` | السائقون | int | `32` |
 | `delivery.zone_fees_enabled` | السائقون | bool | `false` |
 | `drivers.split_request_build` | السائقون | int | `33` |
+| `drivers.payout_cycle_build` | السائقون | int | `33` |
 | `app.min_version.merchant` | المتاجر | int | `0` |
 | `merchants.commission_percent` | المتاجر | decimal | `10` |
 | `merchants.usd_reference_rate` | المتاجر | decimal | `0` |

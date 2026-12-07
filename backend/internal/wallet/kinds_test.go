@@ -40,6 +40,8 @@ var walletKinds = []string{
 	"advance",
 	// **إكراميةُ الكابتن** — قرارُ المالك ٢٠٢٦-١١-٢٥.
 	"tip",
+	// **أجرةُ القبض اليوميّ انصرفت كاش** — قرارُ المالك ٢٠٢٦-١٢-٠٧.
+	"driver_fee_cash",
 }
 
 func TestWalletKinds_AllAcceptedByTheDatabase(t *testing.T) {

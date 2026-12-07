@@ -662,7 +662,7 @@ private fun txIcon(kind: String, positive: Boolean): Int = when (kind) {
     "reward" -> R.drawable.ic_star
     "refund", "custom_goods_return" -> R.drawable.ic_return
     "penalty" -> R.drawable.ic_warning
-    "driver_earning" -> R.drawable.ic_moto
+    "driver_earning", "driver_fee_cash" -> R.drawable.ic_moto
     "tip" -> R.drawable.ic_heart
     else -> if (positive) R.drawable.ic_plus else R.drawable.ic_minus
 }

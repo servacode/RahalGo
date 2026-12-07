@@ -2396,6 +2396,9 @@ private fun TripCard(
                             else -> Unit
                         }
 
+                        // ── **«قبض المستحقات»** (قرار المالك ٢٠٢٦-١٢-٠٧) — ما بتسلّمه وما بيبقى معك ──
+                        order.handover?.let { HandoverCard(it) }
+
                         // ── **«صاروا طلبين»** (قرار المالك ٢٠٢٦-١٢-٠٦) — الأجرة ما بتزيد لحتى توافق الإدارة ──
                         order.split?.let { sp ->
                             when {
@@ -2716,6 +2719,42 @@ private fun TripPrimary(label: Int, onClick: () -> Unit, enabled: Boolean, busy:
 private fun CollectTint(): Color = Rahal.colors.danger
 
 /** **مربّعُ خبر** — أيقونةٌ ونصٌّ على أرضٍ بلونِ معناه. */
+/** **بطاقةُ «قبض المستحقات»** — عمولةُ المتجر (إن وُجدت) وأجرةُ التوصيل وحصّتُه وحصّةُ المنصّة، وسطرٌ يقول أين تذهب حصّتُه. */
+@Composable
+private fun HandoverCard(h: com.rahalgo.shared.model.Handover) {
+    @Composable
+    fun line(label: String, value: Long, strong: Boolean = false) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Rahal.colors.inkMuted, style = Rahal.type.caption)
+            Text(
+                com.rahalgo.driver.Bidi.isolate(money(value)),
+                color = if (strong) Rahal.colors.success else Rahal.colors.ink,
+                style = Rahal.type.label,
+            )
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(Rahal.shape.md)
+            .background(Rahal.colors.brand.copy(alpha = 0.08f))
+            .padding(horizontal = Rahal.space.md, vertical = Rahal.space.md),
+        verticalArrangement = Arrangement.spacedBy(Rahal.space.xs),
+    ) {
+        Text(stringResource(R.string.handover_title), color = Rahal.colors.ink, style = Rahal.type.label)
+        if (h.storeCommission > 0) line(stringResource(R.string.handover_store_commission), h.storeCommission)
+        line(stringResource(R.string.handover_delivery_fee), h.deliveryFee)
+        line(stringResource(R.string.handover_my_share), h.driverFee, strong = true)
+        line(stringResource(R.string.handover_platform_share), h.platformFeeShare)
+        Text(
+            stringResource(if (h.keepsFee) R.string.handover_keeps else R.string.handover_wallet),
+            color = Rahal.colors.brand,
+            style = Rahal.type.caption,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
 @Composable
 private fun InfoBox(icon: Int, text: String, tint: Color, bold: Boolean = false) {
     Row(

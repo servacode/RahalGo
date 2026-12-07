@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -158,6 +161,9 @@ fun CashScreen(vm: SectionsViewModel) {
                 }
             }
         }
+
+        // **«قبض مستحقاتك»** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — لا تظهر إلّا لبناءٍ يبلغ الحدّ (`available`).
+        vm.payout?.takeIf { it.available }?.let { PayoutCycleCard(vm, it) }
 
         // **والتحذيرُ عند الحدّ لا بعده** — من بلغ السقفَ وقف طابورُه.
         Spacer(Modifier.height(Rahal.space.md))
@@ -327,8 +333,44 @@ private fun cashKind(kind: String): String = when (kind) {
     "recipient_cash_returned" -> stringResource(R.string.cash_k_recipient_cash_returned)
     "collection_reversed" -> stringResource(R.string.cash_k_collection_reversed)
     "store_commission_fix" -> stringResource(R.string.cash_k_store_commission_fix)
+    "driver_fee_kept" -> stringResource(R.string.cash_k_driver_fee_kept)
     else -> ""
 }
 
 /** **مسافةٌ لا تنكسر** — تربط المبلغَ بعملته في سطرٍ واحد. */
 private const val NBSP = '\u00A0'
+
+/** **اختيارُ دورة القبض** — يومي · أسبوعي · شهري، والحاليّةُ معلَّمة، والتغييرُ من الطلب الجاي. */
+@Composable
+private fun PayoutCycleCard(vm: SectionsViewModel, p: com.rahalgo.shared.model.PayoutCycle) {
+    Spacer(Modifier.height(Rahal.space.md))
+    com.rahalgo.ui.RahalCard(padding = Rahal.space.lg) {
+        Text(stringResource(R.string.payout_title), color = Rahal.colors.ink, style = Rahal.type.sectionTitle)
+        val opts = listOf(
+            Triple("daily", R.string.payout_daily, R.string.payout_daily_hint),
+            Triple("weekly", R.string.payout_weekly, R.string.payout_weekly_hint),
+            Triple("monthly", R.string.payout_monthly, R.string.payout_monthly_hint),
+        )
+        opts.forEach { (key, label, hint) ->
+            Spacer(Modifier.height(Rahal.space.sm))
+            val on = p.cycle == key
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(Rahal.shape.md)
+                    .background(if (on) Rahal.colors.brand.copy(alpha = 0.10f) else Color.Transparent)
+                    .clickable(enabled = !vm.payoutBusy && !on) { vm.setPayoutCycle(key) }
+                    .padding(Rahal.space.md),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(label), color = Rahal.colors.ink, style = Rahal.type.label)
+                    if (on) Text(stringResource(R.string.payout_current), color = Rahal.colors.brand, style = Rahal.type.caption)
+                }
+                Text(stringResource(hint), color = Rahal.colors.inkMuted, style = Rahal.type.caption)
+            }
+        }
+        Spacer(Modifier.height(Rahal.space.sm))
+        Text(stringResource(R.string.payout_note), color = Rahal.colors.inkMuted, style = Rahal.type.caption)
+        if (vm.payoutError.isNotEmpty()) Note(vm.payoutError, Rahal.colors.danger)
+    }
+}

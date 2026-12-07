@@ -649,6 +649,11 @@ func (s *Service) applyTransitionTx(ctx context.Context, tx pgx.Tx, lo *lockedOr
 	}, &done); err != nil {
 		return nil, err
 	}
+	// **وقبضُ الكابتن اليوميّ** (قرارُ المالك ٢٠٢٦-١٢-٠٧، `payout_cycle.go`) — بعد كلّ التسوية: أجرُه
+	// المقيَّدُ ينصرف كاشاً من نقد الطلب، وصندوقُه يطالبه بحصّة المنصّة بس. وغيرُ اليوميّ لا يُمسّ.
+	if err := unit.applyDailyKeepTx(ctx, tx, orderID, driverID, actorID, &done); err != nil {
+		return nil, err
+	}
 
 	// **وكودُ التسليم يُولَّد لحظةَ الاستلام** (قرارُ المالك ٢٠٢٦-١٠-٠٦) — داخلَ
 	// المعاملة، **ويُرسَل بعد التثبيت** (`delivery_code.go`).

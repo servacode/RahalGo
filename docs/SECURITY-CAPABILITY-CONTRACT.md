@@ -7,7 +7,7 @@
 > **ومعها ملفٌّ يُقرأ بالآلة**: `docs/testing/system/AUTHZ_CONTRACT.json`.
 
 <!-- gen:counts -->
-**42 قدرةً · 414 صفَّ سياسةٍ للمسارات · 3 استثناءً · 39 فعلاً حسّاساً · 9 حقلاً محروساً · 2 قدرةً حقليّةً لا تحرس باباً · 0 قدرةً لا تحرس شيئاً.**
+**42 قدرةً · 417 صفَّ سياسةٍ للمسارات · 3 استثناءً · 41 فعلاً حسّاساً · 9 حقلاً محروساً · 2 قدرةً حقليّةً لا تحرس باباً · 0 قدرةً لا تحرس شيئاً.**
 <!-- /gen:counts -->
 
 ---
@@ -60,13 +60,13 @@
 | `audit.read` | 2 | — | قراءة سجل الأحداث |
 | `content.manage` | 15 | — | اللافتات والحملات والبث والمحتوى |
 | `disputes.manage` | 3 | — | عرض النزاعات وفتح نزاع يدوي (الحسم للمالية) |
-| `drivers.manage` | 9 | — | إدارة السائقين وتشغيلهم |
+| `drivers.manage` | 10 | — | إدارة السائقين وتشغيلهم |
 | `drivers.monitor` | 4 | — | مراقبة حركة السائقين اليومية: الكيلومترات والوقفات والانقطاع |
 | `drivers.read` | 6 | — | قراءة سجل السائقين ومواقعهم |
 | `emergencies.manage` | 12 | — | غرفة الطوارئ: القراءة والاستلام والإغلاق |
 | `finance.export` | 6 | — | تصدير الدفتر وكشف الطلبات ملفا |
 | `finance.manage` | 55 | — | اقتراح حركات المحافظ والموافقة عليها والمصاريف والخزينة |
-| `finance.read` | 43 | — | قراءة المال والتقارير المالية |
+| `finance.read` | 44 | — | قراءة المال والتقارير المالية |
 | `finance.recompute` | 1 | — | إعادة حساب تسوية طلب مغلق |
 | `finance.writeoff.approve` | **0** + 1 داخلَ الباب | — | الموافقة على شطب دين متجر أو مندوب لن يسدد |
 | `market.manage` | 18 | — | إدارة السوق: الأقسام والأصناف والمتاجر |
@@ -81,7 +81,7 @@
 | `orders.intervene` | 37 | — | التدخل في طلب: تحويله أو إلغاؤه أو استرجاعه |
 | `orders.read` | 36 | — | قراءة الطلبات ولوحة العمليات |
 | `orders.whatsapp` | 13 | — | طلبات الواتساب: إنشاؤها وإلغاؤها قبل الاستلام |
-| `payouts.decide` | 1 | — | الموافقة على طلبات السحب أو رفضها |
+| `payouts.decide` | 2 | — | الموافقة على طلبات السحب أو رفضها |
 | `platform.overview` | 2 | — | رئيسية مدير المنصة بأرقامها ومالها |
 | `roles.manage` | 9 | — | إدارة الأدوار والصلاحيات — أقوى صلاحية بالمنصة، تعطي صاحبها كل شيء |
 | `safety.manage` | 8 | — | الإنذارات والمخالفات وتعليق المتاجر |
@@ -165,11 +165,13 @@
 | `admin.role_revoke` | `DELETE` | `/users/{id}/roles/{role}` | — | دائماً | `roles.manage` |
 | `admin.setting_update` | `PUT` | `/settings/{key}` | `value` | `settingSensitivity` | *بحسب المفتاح* |
 | `admin.user_update` | `PATCH` | `/users/{id}` | `phone`, `status` | `userUpdateStrong` | `users.status.manage` |
+| `drivers.payout_cycle_all_daily` | `POST` | `/captain-payouts/all-daily` | — | دائماً | `drivers.manage` |
 | `finance.cash_owner_deposit` | `POST` | `/cashbox/deposits` | `amount` | دائماً | `treasury.manage` |
 | `finance.cash_shortfall_loss` | `POST` | `/cashbox/shortfalls/{id}/approve` | — | دائماً | `treasury.manage` |
 | `finance.commission_waived` | `POST` | `/orders/{id}/waive-commission` | — | دائماً | `finance.manage` |
 | `finance.compensate_driver` | `POST` | `/orders/{id}/compensate-driver` | `amount` | دائماً | `finance.manage` |
 | `finance.compensation_approved` | `POST` | `/compensations/{id}/approve` | `amount` | دائماً | `finance.manage` |
+| `finance.cycle_payout` | `POST` | `/captain-payouts/{id}/paid` | `amount`, `method` | دائماً | `payouts.decide` |
 | `finance.dispute_proposed` | `POST` | `/disputes/{id}/propose` | `action` | دائماً | `finance.manage` |
 | `finance.dispute_resolution_approved` | `POST` | `/dispute-resolutions/{id}/approve` | — | دائماً | `finance.manage` |
 | `finance.driver_settle` | `POST` | `/drivers/{id}/settle` | `amount` | دائماً | `finance.manage` |

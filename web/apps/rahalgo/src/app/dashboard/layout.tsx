@@ -141,6 +141,9 @@ const ALL_NAV: NavItem[] = [
   // **طلباتُ «صاروا طلبين»** — الأجرةُ لا تزيد حتّى تقبل الإدارة (قرارُ المالك ٢٠٢٦-١٢-٠٦).
   { href: "/dashboard/split-requests", label: m.admin.nav.splitRequests, icon: IconHourglass,
     caps: ["orders.intervene"] },
+  // **قبضُ مستحقّات الكباتن** — من حلّ موعدُه (أسبوعيّ/شهريّ) ومن «خلص» يوميّ (قرارُ المالك ٢٠٢٦-١٢-٠٧).
+  { href: "/dashboard/captain-payouts", label: m.admin.nav.captainPayouts, icon: IconCash,
+    caps: ["payouts.decide"] },
   // ══════════════════════════════════════════════════════════════════
   // **خريطةُ العمليات — «أين» لا «كم»**
   // ══════════════════════════════════════════════════════════════════

@@ -132,6 +132,11 @@ var sensitiveActions = []Sensitive{
 	// **وشرطيٌّ منذ ٢٠٢٦-١٠-١٥** — «بدأ الصرف» و«ارفض» لا يحرّكان مالاً (`CondPayoutMovesMoney`).
 	{"POST", "/payouts/{id}/decide", "finance.payout_decide", "payout", 1,
 		[]string{"status", "amount", "method"}, CondPayoutMovesMoney},
+	// **«دفعت» لمستحقّات كابتن** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — مالٌ يخرج كطلب السحب.
+	{"POST", "/captain-payouts/{id}/paid", "finance.cycle_payout", "user", 1,
+		[]string{"amount", "method"}, ""},
+	// **«خلص»: كلُّ الكباتن يومي** — يبدّل طريقَ مال كلّ كابتن.
+	{"POST", "/captain-payouts/all-daily", "drivers.payout_cycle_all_daily", "user", -1, nil, ""},
 	{"POST", "/drivers/{id}/settle", "finance.driver_settle", "user", 1,
 		[]string{"amount"}, ""},
 	{"POST", "/expenses", "finance.expense_added", "expense", -1,

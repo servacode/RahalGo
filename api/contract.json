@@ -575,6 +575,94 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/admin/captain-payouts",
+      "handler": "handleAdminCaptainPayouts",
+      "auth": true,
+      "capability": "finance.read",
+      "response": [
+        {
+          "name": "counts",
+          "type": "unknown"
+        },
+        {
+          "name": "due",
+          "type": "unknown"
+        },
+        {
+          "name": "monthly_day",
+          "type": "unknown"
+        },
+        {
+          "name": "monthly_due",
+          "type": "unknown"
+        },
+        {
+          "name": "today",
+          "type": "unknown"
+        },
+        {
+          "name": "total",
+          "type": "unknown"
+        },
+        {
+          "name": "weekly_day",
+          "type": "unknown"
+        },
+        {
+          "name": "weekly_due",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/captain-payouts/all-daily",
+      "handler": "handleAdminCaptainsAllDaily",
+      "auth": true,
+      "capability": "drivers.manage",
+      "request": [
+        {
+          "name": "confirm",
+          "type": "bool"
+        }
+      ],
+      "response": [
+        {
+          "name": "switched",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/captain-payouts/{id}/paid",
+      "handler": "handleAdminCaptainPaid",
+      "auth": true,
+      "capability": "payouts.decide",
+      "idempotent": true,
+      "request": [
+        {
+          "name": "amount",
+          "type": "int64"
+        },
+        {
+          "name": "method",
+          "type": "string"
+        },
+        {
+          "name": "note",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/admin/cash/merchant-dues",
       "handler": "handleMerchantCashDues",
       "auth": true,
@@ -10405,6 +10493,68 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/driver/payout-cycle",
+      "handler": "handleDriverPayoutCycle",
+      "auth": true,
+      "roles": [
+        "driver"
+      ],
+      "response": [
+        {
+          "name": "available",
+          "type": "unknown"
+        },
+        {
+          "name": "changed_at",
+          "type": "unknown"
+        },
+        {
+          "name": "cycle",
+          "type": "unknown"
+        },
+        {
+          "name": "monthly_day",
+          "type": "unknown"
+        },
+        {
+          "name": "weekly_day",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/driver/payout-cycle",
+      "handler": "handleDriverSetPayoutCycle",
+      "auth": true,
+      "roles": [
+        "driver"
+      ],
+      "request": [
+        {
+          "name": "cycle",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "name": "changed",
+          "type": "unknown"
+        },
+        {
+          "name": "cycle",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/driver/queue",
       "handler": "handleDriverQueue",
       "auth": true,
@@ -13595,6 +13745,33 @@
       ],
       "statuses": [
         "StatusCreated"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/public/custom-fee",
+      "handler": "handlePublicCustomFee",
+      "auth": false,
+      "response": [
+        {
+          "name": "admin_defined",
+          "type": "unknown"
+        },
+        {
+          "name": "fee",
+          "type": "unknown"
+        },
+        {
+          "name": "source",
+          "type": "unknown"
+        },
+        {
+          "name": "zone",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
       ]
     },
     {

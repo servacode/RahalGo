@@ -627,6 +627,9 @@ type driverOrder struct {
 	// Split **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — للنسخة التي تعرف الزرّ وحدَها (`attachSplitStates`)،
 	// **وغيابُه: لا زرّ.**
 	Split *orders.SplitState `json:"split,omitempty"`
+	// Handover **ما بيسلّمه عن الطلب: عمولةُ المتجر وحصّتُه من الأجرة ودورةُ قبضه** (قرارُ المالك ٢٠٢٦-١٢-٠٧)
+	// — للنسخة التي تعرف قبضَ المستحقّات وحدَها (`attachHandovers`)، **وغيابُه: لا بطاقة.**
+	Handover *orders.Handover `json:"handover,omitempty"`
 	// CustomerLive **موقعُ الزبون المباشر إن شاركه وهو حديث** (قرارُ المالك ٢٠٢٦-١٠-١٦) —
 	// يُلحَق في طلباته هو وحدَها (`attachDriverLive`)، **وغيابُه يعني: امشِ إلى الدبّوس.**
 	CustomerLive *orders.LivePoint `json:"customer_live,omitempty"`
@@ -909,6 +912,9 @@ func (s *Server) loadDriverOrders(r *http.Request, sql string, args ...any) ([]d
 		return nil, err
 	}
 	if err := s.attachSplitStates(r, out); err != nil {
+		return nil, err
+	}
+	if err := s.attachHandovers(r, out); err != nil {
 		return nil, err
 	}
 	if err := s.attachDriverStops(r.Context(), userIDFrom(r), out); err != nil {
@@ -1951,7 +1957,7 @@ func (s *Server) handleDriverCash(w http.ResponseWriter, r *http.Request) {
 		LEFT JOIN orders o ON o.id::text = e.ref
 		LEFT JOIN users cu ON cu.id = o.customer_id
 		-- تفصيل الطلب لسطور التحصيل والمحو وردّ نقد المستلم وحدها — كالكشف بلوحة الإدارة (cashbox.go).
-		LEFT JOIN orders od ON e.kind IN ('order_collection', 'commission_waived', 'recipient_cash_returned', 'collection_reversed', 'store_commission_fix')
+		LEFT JOIN orders od ON e.kind IN ('order_collection', 'commission_waived', 'recipient_cash_returned', 'collection_reversed', 'store_commission_fix', 'driver_fee_kept')
 		                   AND od.id::text = e.ref
 		WHERE e.driver_id = $1
 		ORDER BY e.id DESC LIMIT $2 OFFSET $3`, userIDFrom(r), pg.PerPage, pg.Offset)

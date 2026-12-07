@@ -238,6 +238,8 @@ data class DriverOrder(
     @SerialName("commission_ask") val commissionAsk: CommissionAsk? = null,
     /** **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — وغيابُه: لا زرّ (خادمٌ قديم أو الإعدادُ أطفأه). */
     val split: SplitState? = null,
+    /** **«قبض المستحقات»** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — وغيابُه: لا بطاقة (بناءٌ أقدم أو خادمٌ قديم). */
+    val handover: Handover? = null,
     /**
      * **المتجرُ التابعُ الذي يشتري منه** في المشتريات (قرارُ المالك ٢٠٢٦-١٠-١٥) — وفارغٌ:
      * يشتري من حيث شاء. وما يدفعه له في `payMerchant` بعد توثيق الثمن (الثمنُ ناقصَ العمولة).
@@ -364,6 +366,27 @@ data class CustomerLive(
  * **يُسأل حين يختفي طلبٌ من قائمته** — فيُقال له «ألغى الزبونُ الطلب» بدل أن تُغلَق
  * الملاحةُ ويقفز صامتاً. **و`reason` فارغٌ: لا خبر** (سلّمه هو أو أعاده هو).
  */
+/** **ما يسلّمه الكابتن وما يبقى معه من هذا الطلب** — `keepsFee`: حصتُه تبقى كاشاً في جيبه (قبضٌ يوميّ). */
+@Serializable
+data class Handover(
+    val cycle: String = "weekly",
+    @SerialName("store_commission") val storeCommission: Long = 0,
+    @SerialName("delivery_fee") val deliveryFee: Long = 0,
+    @SerialName("driver_fee") val driverFee: Long = 0,
+    @SerialName("platform_fee_share") val platformFeeShare: Long = 0,
+    @SerialName("keeps_fee") val keepsFee: Boolean = false,
+)
+
+/** **دورةُ قبض مستحقّات الكابتن** — `daily` · `weekly` · `monthly`، و`available` أبلغ بناؤه الحدَّ؟ */
+@Serializable
+data class PayoutCycle(
+    val cycle: String = "weekly",
+    @SerialName("changed_at") val changedAt: String? = null,
+    val available: Boolean = false,
+    @SerialName("weekly_day") val weeklyDay: Int = 4,
+    @SerialName("monthly_day") val monthlyDay: Int = 1,
+)
+
 /** **حالُ «صاروا طلبين» على الطلب** — `fee` الزيادةُ المطبّقة (صفر: طلبٌ واحد)، و`pending` طلبٌ ينتظر الإدارة. */
 @Serializable
 data class SplitState(

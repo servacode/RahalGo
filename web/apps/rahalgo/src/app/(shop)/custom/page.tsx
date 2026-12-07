@@ -102,12 +102,35 @@ export default function CustomOrderPage() {
     return () => clearInterval(timer);
   }, [ask, askReq]);
 
+  // **الأجرةُ حسب منطقة التغطية** — من نقطة التسليم والوضع؛ وقبل وصولها أو عند الخطأ تبقى قيمةُ الإعدادات العامّة.
+  const lat = address?.lat;
+  const lng = address?.lng;
+  const [zoneFee, setZoneFee] = useState<{ key: string; fee: number; admin: boolean } | null>(null);
+  useEffect(() => {
+    if (lat == null || lng == null) return;
+    const key = `${lat},${lng},${mode}`;
+    let live = true;
+    api<{ fee: number; admin_defined: boolean }>(
+      `/api/v1/public/custom-fee?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}&mode=${mode}`,
+    )
+      .then((r) => {
+        if (live) setZoneFee({ key, fee: r.fee, admin: r.admin_defined });
+      })
+      .catch(() => {
+        if (live) setZoneFee(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [lat, lng, mode]);
+
   if (loading) return <LoadingState variant="list" rows={3} />;
   if (!user) return <NeedLogin />;
 
   const cd = platform?.custom_delivery;
-  const adminFee = cd?.source === "admin_defined";
-  const fee = cd ? customFee(cd, mode) : 0;
+  const zone = zoneFee && zoneFee.key === `${lat},${lng},${mode}` ? zoneFee : null;
+  const adminFee = zone ? zone.admin : cd?.source === "admin_defined";
+  const fee = zone ? zone.fee : cd ? customFee(cd, mode) : 0;
   // **والتوصيلةُ المجانيّةُ تُقال قبل الطلب** (قرارُ المالك ٢٠٢٦-١٠-٢٦: «الزبون لسا يشوف السعر ١٠٠ —
   // رح يفكّر إنّا خدعناه»). والإعفاءُ يقع في الخادم عند تثبيت الأجرة، **بسقف العرض إن كان.**
   const freeOn = freeCustomOn(freeDelivery, mode);

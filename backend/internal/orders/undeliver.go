@@ -155,6 +155,11 @@ func (s *Service) undeliverTx(ctx context.Context, q wallet.Querier,
 		return res, ErrUndeliverCommissionWaived
 	}
 
+	// (١ب) **القبضُ اليوميّ يرجع أوّلاً** (`payout_cycle.go`) — فيصير الطلبُ كطلبٍ أسبوعيٍّ ويُصحَّح مثلَه.
+	if _, err := s.unwindDailyKeepTx(ctx, q, orderID, actorID); err != nil {
+		return res, err
+	}
+
 	// (٢) **صندوقُ السائق** — كلُّ تحصيلٍ لهذا الطلب يُعكَس بقدر ما في صندوقه اليوم، **وما سلّمه
 	// للمكتب منه يردّه الدرجُ له** (في (٨)) — لم يقبضه من الزبون.
 	type collected struct {

@@ -718,6 +718,16 @@ class DriverApi(private val api: ApiClient) {
     @kotlinx.serialization.Serializable
     private data class FeeRequestBody(val fee: Long, val reason: String)
 
+    /** **دورةُ قبض المستحقّات** (قرارُ المالك ٢٠٢٦-١٢-٠٧). */
+    suspend fun payoutCycle(): com.rahalgo.shared.model.PayoutCycle = api.call("/api/v1/driver/payout-cycle")
+
+    suspend fun setPayoutCycle(cycle: String) {
+        api.call<Ack>("/api/v1/driver/payout-cycle", HttpMethod.Put, PayoutCycleBody(cycle))
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class PayoutCycleBody(val cycle: String)
+
     /** **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — يروح للإدارة، والأجرة ما بتزيد لحتى توافق. */
     suspend fun requestSplit(orderId: String) {
         api.call<Ack>("/api/v1/driver/orders/" + orderId + "/split", HttpMethod.Post, null)

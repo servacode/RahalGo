@@ -719,6 +719,8 @@ func (s *Server) Router() http.Handler {
 		// **تسعيرةُ السلّة قبل الطلب** — رقمٌ يتغيّر أمام العين يُقبل، ورقمٌ
 		// يظهر عند الدفع يُراجَع. (انظر `quote_handlers.go`)
 		r.Post("/public/quote", s.handleQuote)
+		// **وأجرةُ الطلب الخاصّ لنقطة التسليم قبل الطلب** (٢٠٢٦-١٢-٠٧) — أجرةُ المنطقة إن وجبت.
+		r.Get("/public/custom-fee", s.handlePublicCustomFee)
 		// البحث عام كالتصفّح — من يشتهي صنفاً لا يعرف اسم المتجر الذي يصنعه
 		// **التصفّحُ بالأصناف لا بالمتاجر** — الزبونُ يشتهي شاورما ولا يعرف
 		// من يصنع أفضلَها. (انظر `sections_handlers.go`)
@@ -1156,6 +1158,9 @@ func (s *Server) Router() http.Handler {
 			// **«اطلب تعديل الأجرة» لطلب الواتساب** (قرارُ المالك ٢٠٢٦-١١-١٨) — والإدارة توافق.
 			// **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — الطلبُ للإدارة، و«رجع طلب واحد» فوراً. `order_split.go`.
 			r.Post("/orders/{id}/split", s.handleDriverSplitRequest)
+			// **قبضُ المستحقّات: يومي/أسبوعي/شهري** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — `captain_payout.go`.
+			r.Get("/payout-cycle", s.handleDriverPayoutCycle)
+			r.Put("/payout-cycle", s.handleDriverSetPayoutCycle)
 			r.Delete("/orders/{id}/split", s.handleDriverSplitUndo)
 			r.Post("/orders/{id}/fee-request", s.handleDriverFeeRequest)
 			r.Get("/orders/{id}/fee-request", s.handleDriverGetFeeRequest)
@@ -1777,6 +1782,13 @@ func (s *Server) Router() http.Handler {
 				Post("/split-requests/{id}/approve", s.handleAdminSplitDecide(true))
 			r.With(s.RequireCapability(authz.OrdersIntervene)).
 				Post("/split-requests/{id}/reject", s.handleAdminSplitDecide(false))
+			// **قبضُ مستحقّات الكباتن** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — المستحقّون و«دفعت» بطريق السحب، و«خلص».
+			r.With(s.RequireCapability(authz.FinanceRead)).
+				Get("/captain-payouts", s.handleAdminCaptainPayouts)
+			r.With(s.RequireCapability(authz.PayoutsDecide)).
+				Post("/captain-payouts/{id}/paid", s.idempotent(s.handleAdminCaptainPaid))
+			r.With(s.RequireCapability(authz.DriversManage)).
+				Post("/captain-payouts/all-daily", s.handleAdminCaptainsAllDaily)
 			r.With(s.RequireCapability(authz.OrdersIntervene)).
 				Get("/orders/{id}/fee-request", s.handleAdminGetFeeRequest)
 			r.With(s.RequireCapability(authz.OrdersIntervene)).

@@ -411,6 +411,13 @@ class CustomerApi(private val api: ApiClient) {
         ).maxAccuracyM
 
     /**
+     * **أجرةُ الطلب الخاصّ عند نقطة التسليم** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — أجرةُ منطقة التغطية إن فُعّلت
+     * أجورُ المناطق، وإلّا الإعدادُ العامّ. (`GET /api/v1/public/custom-fee`، بلا دخول.)
+     */
+    suspend fun customFee(lat: Double, lng: Double, mode: String): CustomFeeQuote =
+        api.raw("/api/v1/public/custom-fee?lat=$lat&lng=$lng&mode=" + mode.encodeURLParameter())
+
+    /**
      * **جوابُ «إنت هلق بعنوان التوصيل؟»** (قرارُ المالك ٢٠٢٦-١١-٢٤) — `true` = لا، عم يطلب لشخص تاني:
      * **ما بينقبل موقعُه المباشر لهالطلب** والكابتنُ بيمشي عالعنوان المكتوب.
      */
@@ -1246,4 +1253,13 @@ data class CartStateInput(
     @SerialName("merchant_id") val merchantId: String,
     @SerialName("items_count") val itemsCount: Int,
     val signature: String,
+)
+
+/** **أجرةُ الطلب الخاصّ عند نقطةٍ بعينها** — `adminDefined` أحدّدتها المنصّة، و`zone` أجرةُ منطقة. */
+@Serializable
+data class CustomFeeQuote(
+    val source: String = "driver_defined",
+    @SerialName("admin_defined") val adminDefined: Boolean = false,
+    val fee: Long = 0,
+    val zone: Boolean = false,
 )

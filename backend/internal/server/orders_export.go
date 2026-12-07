@@ -343,6 +343,7 @@ var ledgerKinds = map[string]string{
 	"operating_expense":     "مصروف تشغيل",
 	"merchant_earning":      "مستحق مبيعات",
 	"driver_earning":        "أجر توصيل",
+	"driver_fee_cash":       "أجرة قبضها الكابتن كاش (قبض يومي)",
 	"custom_goods_return":   "رجعة ثمن بضاعة",
 	"reward":                "مكافأة",
 	"penalty":               "عقوبة",

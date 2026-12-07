@@ -29,7 +29,7 @@
   {
    "code": "drivers.manage",
    "description": "إدارة السائقين وتشغيلهم",
-   "guards_routes": 9
+   "guards_routes": 10
   },
   {
    "code": "drivers.monitor",
@@ -59,7 +59,7 @@
   {
    "code": "finance.read",
    "description": "قراءة المال والتقارير المالية",
-   "guards_routes": 43
+   "guards_routes": 44
   },
   {
    "code": "finance.recompute",
@@ -145,7 +145,7 @@
   {
    "code": "payouts.decide",
    "description": "الموافقة على طلبات السحب أو رفضها",
-   "guards_routes": 1
+   "guards_routes": 2
   },
   {
    "code": "platform.overview",
@@ -273,7 +273,7 @@
   }
  ],
  "route_policy": {
-  "rules": 414,
+  "rules": 417,
   "note": "الصفوفُ نفسُها في api/contract.json بحقل capability لكلّ نقطة — فلا تُعاد هنا. المصدر: internal/authz/policy.go:36",
   "capabilities_used": [
    "analytics.read",
@@ -477,6 +477,15 @@
   },
   {
    "method": "POST",
+   "pattern": "/captain-payouts/all-daily",
+   "action": "drivers.payout_cycle_all_daily",
+   "target_type": "user",
+   "target_segment": -1,
+   "fingerprint_params": [],
+   "need": "drivers.manage"
+  },
+  {
+   "method": "POST",
    "pattern": "/cashbox/deposits",
    "action": "finance.cash_owner_deposit",
    "target_type": "office_cash_entry",
@@ -525,6 +534,18 @@
     "amount"
    ],
    "need": "finance.manage"
+  },
+  {
+   "method": "POST",
+   "pattern": "/captain-payouts/{id}/paid",
+   "action": "finance.cycle_payout",
+   "target_type": "user",
+   "target_segment": 1,
+   "fingerprint_params": [
+    "amount",
+    "method"
+   ],
+   "need": "payouts.decide"
   },
   {
    "method": "POST",
