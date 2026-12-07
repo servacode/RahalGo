@@ -18,7 +18,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { getMessages, defaultLocale, errorText } from "@rahalgo/i18n";
+import { getMessages, defaultLocale, errorText, fmtMoney } from "@rahalgo/i18n";
 import {
   Alert,
   Button,
@@ -60,6 +60,8 @@ interface Zone {
   radius_m: number;
   area?: unknown;
   min_order: number;
+  /** **أجرةُ التوصيل لهذه المنطقة** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — صفرٌ: الأجرةُ العاديّة. */
+  zone_fee: number;
   city_id?: string;
 }
 
@@ -119,6 +121,9 @@ export default function ZonesPanel() {
   const [maskOn, setMaskOn] = useState(true);
   /** **المنطقةُ المرشَّحةُ للحذف** — تنتظر تأكيداً من نافذة المنصّة. */
   const [pendingDelete, setPendingDelete] = useState<Zone | null>(null);
+  /** **أجرةُ المنطقة المختارة قيدَ الكتابة** — نصٌّ حتّى يُحفظ. */
+  const [feeDraft, setFeeDraft] = useState<{ id: string; value: string } | null>(null);
+  const [feeSaved, setFeeSaved] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -409,6 +414,31 @@ export default function ZonesPanel() {
     }
   }
 
+  /** **أجرةُ المنطقة من بابها وحدَه** — فلا يمحوها حفظُ الشكل (قرارُ المالك ٢٠٢٦-١٢-٠٦). */
+  async function saveFee(z: Zone, raw: string) {
+    const v = raw.trim() === "" ? 0 : Number(raw);
+    if (!Number.isFinite(v) || v < 0 || !Number.isInteger(v)) {
+      setError(m.errors.validation);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setFeeSaved("");
+    try {
+      await api(`/api/v1/admin/ops-map/coverage/${z.id}/fee`, {
+        method: "POST",
+        body: JSON.stringify({ zone_fee: v }),
+      });
+      setFeeDraft(null);
+      setFeeSaved(z.id);
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /* **وحذفُ منطقةٍ يُسأل عنه بنافذة المنصّة** — و`confirm()` الأصليّةُ نافذةُ
      نظامٍ بخطّه ولغته وأزرارِها التي لا تقول فعلَها. (شكوى المالك
      ٢٠٢٦-٠٨-١٠.) */
@@ -583,6 +613,32 @@ export default function ZonesPanel() {
                   </Button>
                 </div>
               )}
+              {/* **وأجرتُها** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — صفرٌ أو فراغ: الأجرةُ العاديّة. */}
+              <div className="space-y-2">
+                <Input
+                  id="z-fee"
+                  label={Z.zoneFee}
+                  inputMode="numeric"
+                  disabled={!isAdmin || busy}
+                  value={feeDraft?.id === selected.id ? feeDraft.value : selected.zone_fee ? String(selected.zone_fee) : ""}
+                  onChange={(e) => {
+                    setFeeSaved("");
+                    setFeeDraft({ id: selected.id, value: e.target.value.replace(/[^0-9]/g, "") });
+                  }}
+                  placeholder={Z.zoneFeeNone}
+                />
+                <p className="text-xs text-ink-muted">{Z.zoneFeeHint}</p>
+                {isAdmin && (
+                  <Button
+                    variant="secondary"
+                    disabled={busy || feeDraft?.id !== selected.id}
+                    onClick={() => feeDraft && void saveFee(selected, feeDraft.value)}
+                  >
+                    {Z.zoneFeeSave}
+                  </Button>
+                )}
+                {feeSaved === selected.id && <p className="text-sm text-success">{Z.zoneFeeSaved}</p>}
+              </div>
               {/* **ووقتُ المنطقة صفةٌ من صفاتها** (`ZH`، ٢٠٢٦-٠٩-١٤). */}
               <ZoneHoursCard zoneID={selected.id} may={isAdmin} />
             </div>
@@ -612,6 +668,8 @@ export default function ZonesPanel() {
                 {z.shape === "polygon"
                   ? C.polygon
                   : `${C.radius} · ${(z.radius_m / 1000).toFixed(1)} ${Z.km}`}
+                {" · "}
+                {Z.zoneFee}: {z.zone_fee > 0 ? fmtMoney(z.zone_fee) : Z.zoneFeeNone}
               </p>
             </button>
           ))}

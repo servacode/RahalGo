@@ -305,6 +305,9 @@ type waPricing struct {
 	// anchorLat/anchorLng **نقطةٌ تُحكم منها التغطيةُ والمنطقة** — المستلِمُ ثمّ المتجرُ ثمّ مركزُ أوّل
 	// منطقةٍ فعّالة (`waCityAnchor`). وهي نقطةُ التسليم «غيرُ المعروفة» حتّى يصل الموقع.
 	anchorLat, anchorLng float64
+	// zonePending **أجرةُ المنطقة تنتظر موقعَ الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — المفتاحُ مشتعلٌ والطلبُ
+	// بلا موقع: أجرةُ اليوم الآن، وأجرةُ المنطقة حين يصل الموقع (`applyWhatsAppZoneFee`).
+	zonePending bool
 }
 
 // waCityAnchor **مركزُ أوّل منطقةٍ فعّالة** — لطلبٍ لا نقطةَ فيه أصلاً: متجرٌ غيرُ تابعٍ باسمه
@@ -371,6 +374,16 @@ func (s *Service) whatsAppPricing(ctx context.Context, q dbtx.Querier,
 		return p, err
 	}
 	p.zone = zone
+	// **وأجرةُ منطقة الزبون تسبق** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — بموقعه وحدَه، وبلاه أجرةُ اليوم حتّى يصل.
+	if hasPoint {
+		if zf, ok := s.zoneFeeOf(ctx, q, zone); ok {
+			p.fee, p.basis, p.computed = zf, FeeBasisZone, true
+			p.pct, p.fixed = s.platformShare(ctx, q, ShareWhatsApp)
+			return p, nil
+		}
+	} else {
+		p.zonePending = s.zoneFeesOn(ctx, q)
+	}
 	if store.known && hasPoint {
 		if p.fee, p.distanceM, err = s.whatsAppFee(ctx, q, store.lat, store.lng, lat, lng); err != nil {
 			return p, err
@@ -623,6 +636,12 @@ func (s *Service) CreateWhatsAppOrderIn(ctx context.Context, tx dbtx.Querier,
 		in.GoodsAmount, in.Currency, hasPoint, s.newOrderMoneyModel(ctx, tx),
 		status, in.Amanah).Scan(&out.ID, &out.Number); err != nil {
 		return nil, err
+	}
+	// **وأجرةُ المنطقة تنتظر الموقع** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — `zone_fee.go`.
+	if p.zonePending {
+		if _, err := tx.Exec(ctx, `UPDATE orders SET zone_fee_pending = true WHERE id = $1`, out.ID); err != nil {
+			return nil, err
+		}
 	}
 	// **وثمنٌ بالدولار كتبه الموظّف يُلقط سعرُه الآن** (قرارُ المالك ٢٠٢٦-١١-٠٩) — كما يُلقط حين يكتبه
 	// السائق: عمولتُه عند التسليم بسعر يوم كتابته.
@@ -878,6 +897,13 @@ func (s *Service) applyWhatsAppShared(ctx context.Context, orderID string, lat, 
 	}
 	if err != nil {
 		return false, err
+	}
+	// **وأجرةُ المنطقة تنتظر هذا الموقع** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — تصير أجرةَ الطلب ما لم تكن يدويّة،
+	// **ويُخبَر الزبونُ برقمها** (`SetZoneFeeNotice`). وعطبُها لا يُسقط كتابةَ الموقع.
+	if res, err := s.applyWhatsAppZoneFee(ctx, orderID, lat, lng); err != nil {
+		s.logger.Warn("طلب واتساب: أجرةُ المنطقة بعد الموقع لم تقع", "order", orderID, "error", err)
+	} else if res != nil && s.zoneFeeNotice != nil {
+		s.zoneFeeNotice(ctx, orderID, res.NewFee-res.Waived)
 	}
 	// **«إرسال أمانة» من البوت تنتظر موقعَ المستلِم** (قرارُ المالك ٢٠٢٦-١١-٢٧) — «مقبولةٌ» بعد موافقة الإدارة
 	// لا تراها الكباتن؛ فإن وصل موقعُه داخلَ التغطية نزلت للطابور كما تنزل أمانةُ «الاستلام» بموقع صاحبها.

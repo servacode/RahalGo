@@ -233,6 +233,9 @@ func TerminalStatuses() []string {
 	return []string{StDelivered, StRejected, StCancelled, StFailed, StRefunded}
 }
 
+// IsTerminal **أنهائيّةٌ هذه الحال؟** — `terminal` لمن خارجَ الحزمة.
+func IsTerminal(status string) bool { return terminal(status) }
+
 func terminal(status string) bool {
 	switch status {
 	case StDelivered, StRejected, StCancelled, StFailed, StRefunded:

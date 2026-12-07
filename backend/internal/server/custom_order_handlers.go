@@ -129,7 +129,8 @@ func (s *Server) handleCreateCustomOrder(w http.ResponseWriter, r *http.Request)
 				return IdempotentBody{}, err
 			}
 			// **وأجرتُها أجرتُها** (٢٠٢٦-١٠-١٣) — تُلقَط بدل أجرة المشتريات إن ضُبطت.
-			if fee := s.orders.AmanahFeeSnapshot(ctx, q); fee != nil {
+			// **إلّا أجرةَ المنطقة** (٢٠٢٦-١٢-٠٦) — تسبقها، و«أبعت» تُعاد بنقطة المستلِم تحت.
+			if fee := s.orders.AmanahFeeSnapshot(ctx, q); fee != nil && !o.ZoneFeeApplied {
 				if _, err := q.Exec(ctx, `UPDATE orders SET custom_fee_snapshot = $2
 					WHERE id = $1 AND custom_fee_source = 'admin_defined'`, o.ID, *fee); err != nil {
 					return IdempotentBody{}, err
@@ -155,6 +156,14 @@ func (s *Server) handleCreateCustomOrder(w http.ResponseWriter, r *http.Request)
 				}
 				known, err := s.orders.SetAmanahSendTx(ctx, q, o.ID, rLat, rLng)
 				if err != nil {
+					return IdempotentBody{}, err
+				}
+				// **وأجرةُ المنطقة من نقطة المستلِم** — وبلاها أجرةُ اليوم (قرارُ المالك ٢٠٢٦-١٢-٠٦).
+				var zLat, zLng *float64
+				if known {
+					zLat, zLng = rLat, rLng
+				}
+				if err := s.orders.AmanahSendZoneFeeTx(ctx, q, o, zLat, zLng); err != nil {
 					return IdempotentBody{}, err
 				}
 				sLat, sLng := req.Lat, req.Lng

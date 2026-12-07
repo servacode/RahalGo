@@ -326,6 +326,8 @@ func New(cfg *config.Config, logger *slog.Logger, pg *pgxpool.Pool, rdb *redis.C
 	// **والطلبُ من عدّة متاجر لا يُفتح حتّى تُفرض نسخةُ السائق التي تعرف
 	// المحطّات** (٢٠٢٦-١١-٠٥) — **والخادمُ وحدَه يعرف أدنى نسخةٍ نافذة.**
 	ordersSvc.SetMultiStopGate(srv.multiStopReady)
+	// **رسالةُ الزبون حين تصير أجرتُه أجرةَ منطقته** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — `order_split.go`.
+	ordersSvc.SetZoneFeeNotice(srv.zoneFeeNotice)
 	// **وتعويضُ الشكوى يدخل طابورَ التعويضات الموحّد** (قرارُ المالك ٢٠٢٦-١٠-٠٤) —
 	// لا طلبَ محفظة: صفحةُ التعويضات والموافقاتُ الموحّدة تريانه.
 	if supportSvc != nil {
@@ -1152,6 +1154,9 @@ func (s *Server) Router() http.Handler {
 			r.Get("/orders/{id}/edit-request", s.handleDriverGetEditRequest)
 			r.Post("/orders/{id}/edit-request/withdraw", s.handleDriverWithdrawEditRequest)
 			// **«اطلب تعديل الأجرة» لطلب الواتساب** (قرارُ المالك ٢٠٢٦-١١-١٨) — والإدارة توافق.
+			// **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — الطلبُ للإدارة، و«رجع طلب واحد» فوراً. `order_split.go`.
+			r.Post("/orders/{id}/split", s.handleDriverSplitRequest)
+			r.Delete("/orders/{id}/split", s.handleDriverSplitUndo)
 			r.Post("/orders/{id}/fee-request", s.handleDriverFeeRequest)
 			r.Get("/orders/{id}/fee-request", s.handleDriverGetFeeRequest)
 			r.Get("/orders", s.handleDriverOrders)
@@ -1465,6 +1470,8 @@ func (s *Server) Router() http.Handler {
 				r.Get("/coverage", s.requirePerm(opsmap.PermViewMap, s.handleOpsMapCoverage))
 				r.Post("/coverage", s.requirePerm(opsmap.PermManageCoverage, s.handleOpsMapCoverageSave))
 				r.Put("/coverage/{id}", s.requirePerm(opsmap.PermManageCoverage, s.handleOpsMapCoverageSave))
+				// **أجرةُ المنطقة** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — بقدرة إدارة التغطية. `order_split.go`.
+				r.Post("/coverage/{id}/fee", s.requirePerm(opsmap.PermManageCoverage, s.handleZoneFee))
 				r.Post("/coverage/{id}/active",
 					s.requirePerm(opsmap.PermManageCoverage, s.handleOpsMapCoverageActive))
 
@@ -1763,6 +1770,13 @@ func (s *Server) Router() http.Handler {
 			// **الموقعُ المباشر اليوم** (قرارُ المالك ٢٠٢٦-١١-١٨) — سطرٌ بلوحة الطلبات. انظر `orders/live_nudge.go`.
 			r.With(s.RequireCapability(authz.OrdersRead)).
 				Get("/orders/live-stats", s.handleLiveStats)
+			// **طلباتُ «صاروا طلبين» من الكباتن** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — بقدرة «تعديل الأجرة» نفسِها.
+			r.With(s.RequireCapability(authz.OrdersIntervene)).
+				Get("/split-requests", s.handleAdminSplitRequests)
+			r.With(s.RequireCapability(authz.OrdersIntervene)).
+				Post("/split-requests/{id}/approve", s.handleAdminSplitDecide(true))
+			r.With(s.RequireCapability(authz.OrdersIntervene)).
+				Post("/split-requests/{id}/reject", s.handleAdminSplitDecide(false))
 			r.With(s.RequireCapability(authz.OrdersIntervene)).
 				Get("/orders/{id}/fee-request", s.handleAdminGetFeeRequest)
 			r.With(s.RequireCapability(authz.OrdersIntervene)).

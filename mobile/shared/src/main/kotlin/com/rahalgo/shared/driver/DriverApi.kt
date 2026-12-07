@@ -718,6 +718,16 @@ class DriverApi(private val api: ApiClient) {
     @kotlinx.serialization.Serializable
     private data class FeeRequestBody(val fee: Long, val reason: String)
 
+    /** **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — يروح للإدارة، والأجرة ما بتزيد لحتى توافق. */
+    suspend fun requestSplit(orderId: String) {
+        api.call<Ack>("/api/v1/driver/orders/" + orderId + "/split", HttpMethod.Post, null)
+    }
+
+    /** **«رجع طلب واحد»** — بيسحب الطلب المنتظر، أو بيرجّع الأجرة فوراً. */
+    suspend fun undoSplit(orderId: String) {
+        api.call<Ack>("/api/v1/driver/orders/" + orderId + "/split", HttpMethod.Delete, null)
+    }
+
     @kotlinx.serialization.Serializable
     private data class WithdrawEditBody(@kotlinx.serialization.SerialName("request_id") val requestId: String)
 

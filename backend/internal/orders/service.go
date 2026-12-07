@@ -60,6 +60,8 @@ type Service struct {
 	pub       Publisher
 	notify    Notifier
 	logger    *slog.Logger
+	// zoneFeeNotice **رسالةُ الزبون حين تصير أجرتُه أجرةَ منطقته** (٢٠٢٦-١٢-٠٦) — `SetZoneFeeNotice`.
+	zoneFeeNotice func(ctx context.Context, orderID string, fee int64)
 	// offers الخصومُ السارية — **تُقرأ لحظةَ بناء الطلب.**
 	//
 	// **وواجهةٌ ضيّقةٌ لا حزمةٌ كاملة**: هذا المحرّكُ يسأل سؤالاً واحداً —

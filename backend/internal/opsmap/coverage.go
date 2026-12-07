@@ -38,10 +38,13 @@ type Zone struct {
 	// Area **هندسةُ المضلَّع بصيغة GeoJSON** — وفارغةٌ للدوائر.
 	Area json.RawMessage `json:"area,omitempty"`
 
-	DeliveryFee int64   `json:"delivery_fee"`
-	MinOrder    int64   `json:"min_order"`
-	CityID      *string `json:"city_id,omitempty"`
-	CityName    *string `json:"city,omitempty"`
+	DeliveryFee int64 `json:"delivery_fee"`
+	MinOrder    int64 `json:"min_order"`
+	// ZoneFee **أجرةُ التوصيل لهذه المنطقة** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — صفرٌ: بلا أجرة خاصّة. تُكتب من
+	// بابها وحدَه (`/coverage/{id}/fee`) لا من الحفظ، **فلا يمحوها تعديلُ الشكل.**
+	ZoneFee  int64   `json:"zone_fee"`
+	CityID   *string `json:"city_id,omitempty"`
+	CityName *string `json:"city,omitempty"`
 }
 
 // Ring حلقةٌ من نقاطٍ — `[[lng,lat], …]`.
@@ -90,7 +93,7 @@ const zoneSelect = `
 	       ST_Y(z.center::geometry), ST_X(z.center::geometry), z.radius_m,
 	       CASE WHEN z.area IS NULL THEN NULL
 	            ELSE ST_AsGeoJSON(z.area::geometry) END,
-	       z.delivery_fee, z.min_order, z.city_id::text, c.name
+	       z.delivery_fee, z.min_order, z.zone_fee, z.city_id::text, c.name
 	FROM delivery_zones z
 	LEFT JOIN cities c ON c.id = z.city_id`
 
@@ -131,7 +134,7 @@ func Zones(ctx context.Context, q Querier, box *BBox, onlyActive bool) ([]Zone, 
 		var area *string
 		if err := rows.Scan(&z.ID, &z.Name, &z.Shape, &z.Active,
 			&z.Lat, &z.Lng, &z.RadiusM, &area,
-			&z.DeliveryFee, &z.MinOrder, &z.CityID, &z.CityName); err != nil {
+			&z.DeliveryFee, &z.MinOrder, &z.ZoneFee, &z.CityID, &z.CityName); err != nil {
 			return nil, err
 		}
 		if area != nil {

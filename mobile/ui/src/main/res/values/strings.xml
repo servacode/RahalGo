@@ -722,6 +722,12 @@
     <string name="err_order_edit_reason_required">اكتب سبب التعديل.</string>
     <string name="err_order_edit_settlement_state">حق هذا المتجر لا يُصحَّح آلياً.</string>
     <string name="err_order_edit_needs_driver">الطلب بلا سائق.</string>
+    <string name="err_fee_manual_locked">الأجرة معدّلة من الإدارة باليد، فما بتتغيّر.</string>
+    <string name="err_split_already">الطلب صار طلبين من قبل، أو في طلب منتظر موافقة الإدارة.</string>
+    <string name="err_split_none">الطلب طلب واحد أصلاً.</string>
+    <string name="err_split_no_extra">رسم المتجر الإضافي صفر بالإعدادات، فما في زيادة.</string>
+    <string name="err_split_not_applicable">أجرة هالطلب بيحدّدها الكابتن وقت التوثيق، فما في «صاروا طلبين» عليه.</string>
+    <string name="err_split_request_not_found">الطلب مو موجود أو انقرّر من قبل.</string>
     <string name="err_fee_edit_range">الأجرة لازم تكون أكبر من حصة المنصة.</string>
     <string name="err_fee_edit_cash_collected">الأجرة انقبضت نقداً، فما بتتعدّل هلق.</string>
     <string name="err_fee_edit_merchant_wallet">رصيد محفظة المتجر ما بيكفي الزيادة.</string>

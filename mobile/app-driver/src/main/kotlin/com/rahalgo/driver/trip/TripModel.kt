@@ -344,6 +344,9 @@ data class TripActions(
     val sendEditRequest: (EditDraft) -> Unit = {},
     val dismissEditRequest: () -> Unit = {},
     val askFeeRequest: () -> Unit = {},
+    /** **«صاروا طلبين» و«رجع طلب واحد»** (قرار المالك ٢٠٢٦-١٢-٠٦). */
+    val requestSplit: () -> Unit = {},
+    val undoSplit: () -> Unit = {},
     val sendFeeRequest: (Long, String) -> Unit = { _, _ -> },
     val dismissFeeRequest: () -> Unit = {},
     val withdrawEditRequest: () -> Unit = {},

@@ -2901,6 +2901,12 @@ var Catalog = []Def{
 	{Key: "drivers.commission_ask_build", Group: GroupDrivers, Kind: KindInt, Min: 0, Max: 100000, Default: 32},
 	// **دعوةُ التطبيق بعد التسليم** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — لزبون الواتساب غير المسجّل، مرّة للرقم.
 	{Key: "whatsapp.app_invite_enabled", Group: GroupPlatform, Kind: KindBool, Default: true},
+	// **أجرةُ التوصيل حسب منطقة التغطية** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — مطفأٌ افتراضاً: الأجرةُ كما هي اليوم.
+	// مشتعلاً: أجرةُ الطلب الجديد أجرةُ المنطقة التي فيها نقطةُ التسليم (`delivery_zones.zone_fee`)، والأرخصُ
+	// إن غطّتها أكثرُ من منطقة، ومنطقةٌ بلا أجرة ⇐ أجرةُ اليوم. انظر `orders/zone_fee.go`.
+	{Key: "delivery.zone_fees_enabled", Group: GroupDrivers, Kind: KindBool, Default: false},
+	// **أوّلُ نسخةِ كابتنٍ فيها زرّ «صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — صفرٌ: الزرّ مخفيّ عند الكلّ.
+	{Key: "drivers.split_request_build", Group: GroupDrivers, Kind: KindInt, Min: 0, Max: 100000, Default: 33},
 }
 
 // byKey فهرسٌ يُبنى مرّة — البحث الخطّي في كل كتابة إعداد ترفٌ لا داعي له.

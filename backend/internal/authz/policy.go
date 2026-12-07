@@ -152,6 +152,9 @@ var adminPolicy = []Rule{
 	{"GET", "/orders/{id}/fee-request", OrdersIntervene},                 // طلبُ أجرة الكابتن (٢٠٢٦-١١-١٨)
 	{"POST", "/orders/{id}/fee-request/approve", OrdersIntervene},        // الموافقة — من باب «تعديل الأجرة»
 	{"POST", "/orders/{id}/fee-request/reject", OrdersIntervene},         // الرفض بسبب
+	{"GET", "/split-requests", OrdersIntervene},                          // «صاروا طلبين» من الكباتن (٢٠٢٦-١٢-٠٦)
+	{"POST", "/split-requests/{id}/approve", OrdersIntervene},            // الموافقة — من باب «تعديل الأجرة»
+	{"POST", "/split-requests/{id}/reject", OrdersIntervene},             // الرفض
 	{"POST", "/orders/{id}/partner", OrdersIntervene},                    // ربطُ متجرٍ تابعٍ بالمشتريات (٢٠٢٦-١٠-١٥)
 	{"DELETE", "/orders/{id}/partner", OrdersIntervene},                  // وفكُّه
 	{"POST", "/orders/{id}/external-store", OrdersIntervene},             // «من متجر غير تابع لنا» (٢٠٢٦-١٠-٢٩)
@@ -537,6 +540,7 @@ var adminPolicy = []Rule{
 	{"", "/ops-map/coverage", SettingsGeneralManage},
 	{"", "/ops-map/coverage/{id}", SettingsGeneralManage},
 	{"", "/ops-map/coverage/{id}/active", SettingsGeneralManage},
+	{"", "/ops-map/coverage/{id}/fee", SettingsGeneralManage}, // أجرةُ المنطقة (٢٠٢٦-١٢-٠٦)
 	// **وكثافةُ الطلب بالمكان الإداريّ** — `CR`. **ولا قدرةَ جديدة.**
 	// **وكانت تحليليّةً ثمّ صارت بـ`orders.read`** (قرارُ المالك ٢٠٢٦-١٠-٠٥): «طلباتُ التوسّع» قسمٌ
 	// لموظّف العمليّات، **ولا يُمنَح `analytics.read` لأجلها** — فتلك تقاريرُ المدير.

@@ -624,6 +624,9 @@ type driverOrder struct {
 	TakeFromStores []orders.StorePay `json:"take_from_stores,omitempty"`
 	// CommissionAsk **السؤالُ عن العمولة قبل «استلمت»** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — وغيابُه: لا سؤال.
 	CommissionAsk *orders.CommissionAsk `json:"commission_ask,omitempty"`
+	// Split **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — للنسخة التي تعرف الزرّ وحدَها (`attachSplitStates`)،
+	// **وغيابُه: لا زرّ.**
+	Split *orders.SplitState `json:"split,omitempty"`
 	// CustomerLive **موقعُ الزبون المباشر إن شاركه وهو حديث** (قرارُ المالك ٢٠٢٦-١٠-١٦) —
 	// يُلحَق في طلباته هو وحدَها (`attachDriverLive`)، **وغيابُه يعني: امشِ إلى الدبّوس.**
 	CustomerLive *orders.LivePoint `json:"customer_live,omitempty"`
@@ -903,6 +906,9 @@ func (s *Server) loadDriverOrders(r *http.Request, sql string, args ...any) ([]d
 		return nil, err
 	}
 	if err := s.attachCommissionAsks(r.Context(), out); err != nil {
+		return nil, err
+	}
+	if err := s.attachSplitStates(r, out); err != nil {
 		return nil, err
 	}
 	if err := s.attachDriverStops(r.Context(), userIDFrom(r), out); err != nil {

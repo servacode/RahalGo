@@ -208,6 +208,8 @@ var placeRules = []placeRule{
 	{prefix: "orders.multistop_driver_build", exact: true, topic: TopicOrders, section: "orders.limits"},
 	// **ونسخةُ الكابتن التي تسأل عن العمولة** (قرارُ المالك ٢٠٢٦-١٢-٠٢).
 	{prefix: "drivers.commission_ask_build", exact: true, topic: TopicOrders, section: "orders.limits"},
+	// **ونسخةُ الكابتن التي فيها «صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) بجانب رسم المصدر الإضافيّ.
+	{prefix: "drivers.split_request_build", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.max_open_per_customer", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.extra_source_fee", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.source_proximity_m", exact: true, topic: TopicOrders, section: "orders.limits"},

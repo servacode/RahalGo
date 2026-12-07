@@ -202,7 +202,7 @@ func (s *Service) CreateMerchantDeliveryIn(ctx context.Context, tx dbtx.Querier,
 	//
 	// **ولها أجرتُها الخاصّة إن ضُبطت** (قرارُ المالك ٢٠٢٦-١٠-٠٥) — **ومنذ ٢٠٢٦-١٠-١٦
 	// مفاتيحُ أساسها ومسافتها هي لا مفاتيحُ العاديّ.** انظر `merchantDeliveryFee`.
-	fee, _, _, err := s.merchantDeliveryFee(ctx, tx, merchantID, in.Lat, in.Lng, in.HasPoint, mode)
+	fee, _, _, err := s.merchantDeliveryFee(ctx, tx, merchantID, in.Lat, in.Lng, in.HasPoint, mode, zone)
 	if err != nil {
 		return "", err
 	}
@@ -431,7 +431,7 @@ type MerchantDeliveryQuote struct {
 	ZoneName string `json:"zone_name"`
 	// FeeBasis **من أين جاءت الأجرة** (قرارُ المالك ٢٠٢٦-١٠-١٥) — `distance` (الأساسُ
 	// ومسافةُ المتجر ← المستلِم) · `no_point` (بلا نقطةٍ: الأساسُ وحدَه) · `flat` (أجرةُ
-	// «لدي توصيلة» الخاصّة).
+	// «لدي توصيلة» الخاصّة) · `zone` (أجرةُ منطقة التسليم، ٢٠٢٦-١٢-٠٦).
 	FeeBasis string `json:"fee_basis"`
 	// DistanceM **المسافةُ التي سُعّرت** — خطٌّ مستقيمٌ بالمتر، ومضاعفةٌ في الإحضار. وصفرٌ
 	// بلا نقطة.
@@ -480,7 +480,7 @@ func (s *Service) QuoteMerchantDelivery(ctx context.Context, merchantID string,
 	// **ولا شرطَ سائقٍ بالدوام** (قرارُ المالك ٢٠٢٦-١٠-٢٩) — دوامُ المنصّة يُحرَس
 	// في البوّابة (`requireOrdering`) ويُقال عند فتح الشاشة.
 	// **والرقمُ بدالّة الإنشاء نفسِها** — فلا يُعرض رقمٌ ويُخصم غيرُه.
-	fee, dist, basis, err := s.merchantDeliveryFee(ctx, s.db, merchantID, lat, lng, hasPoint, mode)
+	fee, dist, basis, err := s.merchantDeliveryFee(ctx, s.db, merchantID, lat, lng, hasPoint, mode, zone)
 	if err != nil {
 		return nil, err
 	}
@@ -572,8 +572,15 @@ const (
 //   - **وبلا نقطةٍ الأساسُ وحدَه** — والعرضُ يقوله (`no_point`).
 //   - **و`delivery.merchant_fee` فوق الصفر أجرةٌ ثابتةٌ تسبق كلَّ هذا** (قرارُ المالك
 //     ٢٠٢٦-١٠-٠٥) — **وصفرُه «لا أجرةَ خاصّة» لا «مجّاناً».**
+//   - **وأجرةُ منطقة التسليم تسبق كلَّ هذا** حين يشتعل مفتاحُها وللمنطقة أجرة (قرارُ المالك
+//     ٢٠٢٦-١٢-٠٦، `zone_fee.go`) — **وبنقطة المستلِم وحدَها**: بلاها الحالُ كما هو.
 func (s *Service) merchantDeliveryFee(ctx context.Context, q dbtx.Querier, merchantID string,
-	lat, lng float64, hasPoint bool, mode string) (fee int64, distanceM float64, basis string, err error) {
+	lat, lng float64, hasPoint bool, mode string, zone ZoneCharge) (fee int64, distanceM float64, basis string, err error) {
+	if hasPoint {
+		if zf, ok := s.zoneFeeOf(ctx, q, zone); ok {
+			return zf, 0, FeeBasisZone, nil
+		}
+	}
 	flat, rule := s.merchantFeeRule(ctx, q)
 	if flat > 0 {
 		return flat, 0, FeeBasisFlat, nil

@@ -175,6 +175,48 @@ func (s *Service) customFeePolicy(ctx context.Context) (source string, snapshot 
 	return
 }
 
+// customMayChange **أيُغيّر الكابتنُ أجرةَ المنصّة؟** — `delivery.custom_driver_may_change_fee`.
+func (s *Service) customMayChange(ctx context.Context) bool {
+	return s.settings != nil && s.settings.GetBool(ctx, "delivery.custom_driver_may_change_fee")
+}
+
+// AmanahSendZoneFeeTx **«أبعت أمانة»: التسليمُ لموقع المستلِم لا لموقع صاحبها** (٢٠٢٦-١٢-٠٦) — فأجرةُ
+// المنطقة من نقطة المستلِم إن عُرفت، **وبلاها أجرةُ اليوم** (سياسةُ المخصَّص وأجرةُ الأمانة) ولو سُعّر
+// الطلبُ بمنطقة صاحبها عند الإنشاء. **ومفتاحُ المنطقة مطفأٌ: لا شيء.**
+func (s *Service) AmanahSendZoneFeeTx(ctx context.Context, q dbtx.Querier, o *Order, lat, lng *float64) error {
+	if o == nil || !s.zoneFeesOn(ctx, q) {
+		return nil
+	}
+	u := s.on(q)
+	source, snap, may := u.customFeePolicy(ctx)
+	if source == "admin_defined" {
+		if fee := s.AmanahFeeSnapshot(ctx, q); fee != nil {
+			snap = fee
+		}
+	}
+	applied := false
+	if lat != nil && lng != nil {
+		zf, ok, err := s.ZoneFeeAt(ctx, q, *lat, *lng)
+		if err != nil {
+			return err
+		}
+		if ok {
+			source, snap, may, applied = "admin_defined", &zf, u.customMayChange(ctx), true
+		}
+	}
+	if !applied && !o.ZoneFeeApplied {
+		return nil
+	}
+	if _, err := q.Exec(ctx, `
+		UPDATE orders SET custom_fee_source = $2, custom_fee_snapshot = $3, custom_driver_may_change_fee = $4
+		 WHERE id = $1`, o.ID, source, snap, may); err != nil {
+		return err
+	}
+	o.CustomFeeSource, o.CustomFeeSnapshot, o.CustomDriverMayChangeFee = source, snap, may
+	o.ZoneFeeApplied = applied
+	return nil
+}
+
 // AmanahFeeSnapshot **أجرةُ الأمانة حين تحدّدها المنصّة** (قرارُ المالك ٢٠٢٦-١٠-١٣) — منفصلةٌ
 // عن المشتريات، **وصفرُها «مثل أجرة المشتريات»** فتُردّ فارغة.
 func (s *Service) AmanahFeeSnapshot(ctx context.Context, q dbtx.Querier) *int64 {
@@ -452,6 +494,11 @@ func (s *Service) CreateCustomTx(ctx context.Context, q dbtx.Querier, customerID
 	// **ولقطةُ سياسة الأجرة تُثبَّت مع الطلب في معاملته** — Batch 2a.
 	// **وتُقرأ من المنفّذ المُمرَّر** (`s.on(q)`) — لا من المَسبَح داخلَ معاملة.
 	feeSource, feeSnap, feeMayChange := s.on(q).customFeePolicy(ctx)
+	// **وأجرةُ منطقة التسليم تسبق السياسة** (قرارُ المالك ٢٠٢٦-١٢-٠٦، `zone_fee.go`) — المنصّةُ تحدّدها.
+	zoneFee, zoneApplied := s.zoneFeeOf(ctx, q, z)
+	if zoneApplied {
+		feeSource, feeSnap, feeMayChange = "admin_defined", &zoneFee, s.on(q).customMayChange(ctx)
+	}
 	var id string
 	err = q.QueryRow(ctx, `
 		INSERT INTO orders (kind, customer_id, address_text, dropoff, custom_request,
@@ -482,6 +529,7 @@ func (s *Service) CreateCustomTx(ctx context.Context, q dbtx.Querier, customerID
 	if err != nil {
 		return nil, nil, err
 	}
+	o.ZoneFeeApplied = zoneApplied
 	// **والإشعارُ بعد التثبيت كالبثّ** — لا داخلَ المعاملة: **إشعارٌ خرج ثمّ
 	// ارتدّت المعاملةُ يُخبر عن طلبٍ لا وجودَ له**، وهو حدُّ `R24`/`XG-44`
 	// نفسُه. **وبابا الخاصِّ كلاهما يُشعران الآن** — فلا يفترقان بحسب من دخل.

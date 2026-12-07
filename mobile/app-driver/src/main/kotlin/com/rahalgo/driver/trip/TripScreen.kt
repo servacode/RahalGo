@@ -2396,6 +2396,52 @@ private fun TripCard(
                             else -> Unit
                         }
 
+                        // ── **«صاروا طلبين»** (قرار المالك ٢٠٢٦-١٢-٠٦) — الأجرة ما بتزيد لحتى توافق الإدارة ──
+                        order.split?.let { sp ->
+                            when {
+                                sp.manual -> InfoBox(
+                                    icon = R.drawable.ic_warning,
+                                    text = stringResource(R.string.split_manual),
+                                    tint = Rahal.colors.inkMuted,
+                                )
+                                sp.pending -> {
+                                    InfoBox(
+                                        icon = com.rahalgo.ui.R.drawable.ic_time,
+                                        text = stringResource(R.string.split_pending),
+                                        tint = Rahal.colors.brand,
+                                        bold = true,
+                                    )
+                                    com.rahalgo.ui.RahalTextButton(
+                                        onClick = actions.undoSplit,
+                                        enabled = !state.busy,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) { Text(stringResource(R.string.split_withdraw), fontWeight = FontWeight.Bold) }
+                                }
+                                sp.fee > 0 -> {
+                                    InfoBox(
+                                        icon = com.rahalgo.ui.R.drawable.ic_time,
+                                        text = stringResource(R.string.split_on, money(sp.fee)),
+                                        tint = Rahal.colors.success,
+                                        bold = true,
+                                    )
+                                    com.rahalgo.ui.RahalOutlineButton(
+                                        onClick = actions.undoSplit,
+                                        enabled = !state.busy,
+                                        tone = Tone.Brand,
+                                        compact = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) { Text(stringResource(R.string.split_undo), style = Rahal.type.button, maxLines = 1) }
+                                }
+                                else -> com.rahalgo.ui.RahalOutlineButton(
+                                    onClick = actions.requestSplit,
+                                    enabled = !state.busy,
+                                    tone = Tone.Brand,
+                                    compact = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(stringResource(R.string.split_button), style = Rahal.type.button, maxLines = 1) }
+                            }
+                        }
+
                         // ── **طلب تعديل بالطلب العادي** (قرار المالك ٢٠٢٦-١١-١٠) ──
                         when (editRequestBadge(order, state.editRequest)) {
                             EditRequestBadge.PENDING -> {

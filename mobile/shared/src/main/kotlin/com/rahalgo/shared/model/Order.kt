@@ -236,6 +236,8 @@ data class DriverOrder(
     @SerialName("take_from_stores") val takeFromStores: List<StorePay> = emptyList(),
     /** **سؤالُ العمولة قبل «استلمت»** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — وغيابُه: لا سؤال. */
     @SerialName("commission_ask") val commissionAsk: CommissionAsk? = null,
+    /** **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — وغيابُه: لا زرّ (خادمٌ قديم أو الإعدادُ أطفأه). */
+    val split: SplitState? = null,
     /**
      * **المتجرُ التابعُ الذي يشتري منه** في المشتريات (قرارُ المالك ٢٠٢٦-١٠-١٥) — وفارغٌ:
      * يشتري من حيث شاء. وما يدفعه له في `payMerchant` بعد توثيق الثمن (الثمنُ ناقصَ العمولة).
@@ -362,6 +364,14 @@ data class CustomerLive(
  * **يُسأل حين يختفي طلبٌ من قائمته** — فيُقال له «ألغى الزبونُ الطلب» بدل أن تُغلَق
  * الملاحةُ ويقفز صامتاً. **و`reason` فارغٌ: لا خبر** (سلّمه هو أو أعاده هو).
  */
+/** **حالُ «صاروا طلبين» على الطلب** — `fee` الزيادةُ المطبّقة (صفر: طلبٌ واحد)، و`pending` طلبٌ ينتظر الإدارة. */
+@Serializable
+data class SplitState(
+    val fee: Long = 0,
+    val pending: Boolean = false,
+    val manual: Boolean = false,
+)
+
 /** **السؤالُ عن عمولة المتجر** — `partner` متجرٌ تابع («نقّصت X؟»)، و`other` غيرُ تابع («أخدت عمولة؟»). */
 @Serializable
 data class CommissionAsk(

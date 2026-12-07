@@ -1193,6 +1193,8 @@ private fun SignedIn(theme: ThemeState, onLogout: () -> Unit) {
                         sendEditRequest = orders::sendEditRequest,
                         dismissEditRequest = orders::dismissEditRequest,
                         askFeeRequest = orders::askFeeRequest,
+                        requestSplit = orders::requestSplit,
+                        undoSplit = orders::undoSplit,
                         sendFeeRequest = orders::sendFeeRequest,
                         dismissFeeRequest = orders::dismissFeeRequest,
                         withdrawEditRequest = orders::withdrawEditRequest,

@@ -4146,6 +4146,13 @@
       "capability": "settings.general.manage"
     },
     {
+      "method": "POST",
+      "path": "/api/v1/admin/ops-map/coverage/{id}/fee",
+      "handler": "requirePerm",
+      "auth": true,
+      "capability": "settings.general.manage"
+    },
+    {
       "method": "GET",
       "path": "/api/v1/admin/ops-map/customers",
       "handler": "requirePerm",
@@ -7002,6 +7009,74 @@
       "response": [
         {
           "name": "@out",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/split-requests",
+      "handler": "handleAdminSplitRequests",
+      "auth": true,
+      "capability": "orders.intervene",
+      "response": [
+        {
+          "name": "requests",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/split-requests/{id}/approve",
+      "handler": "handleAdminSplitDecide",
+      "auth": true,
+      "capability": "orders.intervene",
+      "request": [
+        {
+          "name": "note",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "name": "split",
+          "type": "unknown"
+        },
+        {
+          "name": "status",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/split-requests/{id}/reject",
+      "handler": "handleAdminSplitDecide",
+      "auth": true,
+      "capability": "orders.intervene",
+      "request": [
+        {
+          "name": "note",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "name": "split",
+          "type": "unknown"
+        },
+        {
+          "name": "status",
           "type": "unknown"
         }
       ],
@@ -10234,6 +10309,46 @@
         {
           "name": "available",
           "type": "bool"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/driver/orders/{id}/split",
+      "handler": "handleDriverSplitUndo",
+      "auth": true,
+      "roles": [
+        "driver"
+      ],
+      "response": [
+        {
+          "name": "cancelled",
+          "type": "bool"
+        },
+        {
+          "name": "split",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/driver/orders/{id}/split",
+      "handler": "handleDriverSplitRequest",
+      "auth": true,
+      "roles": [
+        "driver"
+      ],
+      "response": [
+        {
+          "name": "request",
+          "type": "unknown"
         }
       ],
       "statuses": [

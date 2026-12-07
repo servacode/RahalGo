@@ -123,6 +123,39 @@ type feeOrderRow struct {
 // `hook` **أثرُ التدخّل في المعاملة نفسِها** (التدقيق) — ولا يُنادى في المعاينة.
 func (s *Service) EditDeliveryFee(ctx context.Context, actorID, orderID string, req EditFeeRequest,
 	hook func(context.Context, dbtx.Querier, EditFeeResult) error) (*Order, EditFeeResult, error) {
+	return s.editDeliveryFee(ctx, actorID, orderID, req, hook, nil)
+}
+
+// autoFee **تبديلُ أجرةٍ بقاعدةٍ لا بيد المكتب** (٢٠٢٦-١٢-٠٦) — أجرةُ المنطقة حين يصل موقعُ زبون
+// الواتساب، و«صاروا طلبين» و«رجع طلب واحد». **لا يُعلَّم الطلبُ «أجرةً يدويّة»** (`fee_manual`)،
+// **وأجرةٌ عدّلها المكتبُ لا تُمسّ** (`ErrFeeManualLocked`، قرارُ المالك ٢٠٢٦-١١-٢٧).
+//
+// `fee` **يحسب الأجرةَ الجديدة (قبل الإعفاء) من صفّ الطلب المقفول** — فلا تُقرأ الأجرةُ قبل القفل.
+type autoFee struct {
+	fee func(ctx context.Context, tx pgx.Tx, row autoFeeRow) (int64, error)
+}
+
+// autoFeeRow **ما يلزم حسابَ الأجرة الجديدة** — من الصفّ المقفول.
+type autoFeeRow struct {
+	Kind, Status string
+	// FeeBefore **الأجرةُ قبل أيّ إعفاء الآن.**
+	FeeBefore int64
+	SplitFee  int64
+}
+
+// ErrFeeManualLocked **الأجرةُ عدّلها المكتبُ بيده** — لا يُعيدها حسابٌ تلقائيّ (قرارُ المالك ٢٠٢٦-١١-٢٧).
+var ErrFeeManualLocked = httpx.NewError(http.StatusConflict, "fee_manual_locked", "errors.fee_manual_locked")
+
+// actorRef **الفاعلُ أو لا أحد** — النظامُ بلا معرّف (`""`) لا يُكتب معرّفاً فارغاً.
+func actorRef(actorID string) *string {
+	if actorID == "" {
+		return nil
+	}
+	return &actorID
+}
+
+func (s *Service) editDeliveryFee(ctx context.Context, actorID, orderID string, req EditFeeRequest,
+	hook func(context.Context, dbtx.Querier, EditFeeResult) error, auto *autoFee) (*Order, EditFeeResult, error) {
 	var res EditFeeResult
 	res.DryRun = req.DryRun
 	req.Reason = strings.TrimSpace(req.Reason)
@@ -133,7 +166,7 @@ func (s *Service) EditDeliveryFee(ctx context.Context, actorID, orderID string, 
 	if utf8.RuneCountInString(req.Reason) > 500 {
 		return nil, res, httpx.NewError(http.StatusBadRequest, "validation", "errors.validation")
 	}
-	if req.Fee < 1 || req.Fee > maxEditFee {
+	if auto == nil && (req.Fee < 1 || req.Fee > maxEditFee) {
 		return nil, res, ErrFeeEditRange
 	}
 	if _, err := uuid.Parse(orderID); err != nil {
@@ -170,6 +203,31 @@ func (s *Service) EditDeliveryFee(ctx context.Context, actorID, orderID string, 
 	if terminal(o.status) {
 		return nil, res, ErrOrderEditClosed
 	}
+	// **والحسابُ التلقائيّ لا يمسّ أجرةً يدويّة** — ويحسب الجديدةَ من الصفّ المقفول.
+	if auto != nil {
+		var manual bool
+		var split int64
+		if err := tx.QueryRow(ctx, `SELECT fee_manual, split_fee FROM orders WHERE id = $1`, orderID).
+			Scan(&manual, &split); err != nil {
+			return nil, res, err
+		}
+		if manual {
+			return nil, res, ErrFeeManualLocked
+		}
+		before := o.deliveryFee + o.waived
+		if o.kind == KindCustom {
+			before = 0 // الخاصُّ أجرتُه في `custom_fee` — يقرؤها الحاسبُ بنفسه
+		}
+		fee, err := auto.fee(ctx, tx, autoFeeRow{Kind: o.kind, Status: o.status, FeeBefore: before, SplitFee: split})
+		if err != nil {
+			return nil, res, err
+		}
+		if fee < 1 || fee > maxEditFee {
+			return nil, res, ErrFeeEditRange
+		}
+		req.Fee = fee
+		res.NewFee = fee
+	}
 	res.Kind = o.kind
 	res.AfterPickup = pastPickup[o.status]
 	res.OldTotal, res.OldCashDue = o.total, o.cashDue
@@ -191,8 +249,11 @@ func (s *Service) EditDeliveryFee(ctx context.Context, actorID, orderID string, 
 		return nil, res, err
 	}
 	// **والأجرةُ صارت نهائيّة** (قرارُ المالك ٢٠٢٦-١١-٢٧، هجرة ٠٥٦٩) — لا يُعيدها حسابٌ لاحق.
-	if _, err := tx.Exec(ctx, `UPDATE orders SET fee_manual = true WHERE id = $1`, orderID); err != nil {
-		return nil, res, err
+	// **إلّا الحسابَ التلقائيّ** (`autoFee`): قاعدةٌ لا يد، فلا يقفل الأجرةَ عن يد المكتب.
+	if auto == nil {
+		if _, err := tx.Exec(ctx, `UPDATE orders SET fee_manual = true WHERE id = $1`, orderID); err != nil {
+			return nil, res, err
+		}
 	}
 
 	// ── ما صار: من الصفّ نفسِه لا من الحساب — فالمعاينةُ هي ما يقع ────────
@@ -300,7 +361,7 @@ func (s *Service) feeEditStandardTx(ctx context.Context, tx pgx.Tx, actorID, ord
 	target := WalletPortion(o.scope, total, deliveryFee)
 	if target < walletPaid {
 		diff := walletPaid - target
-		if _, err := s.wallet.ApplyTx(ctx, tx, o.customerID, diff, "refund", orderID, note, &actorID); err != nil {
+		if _, err := s.wallet.ApplyTx(ctx, tx, o.customerID, diff, "refund", orderID, note, actorRef(actorID)); err != nil {
 			return err
 		}
 		res.Refunded = diff
@@ -313,7 +374,7 @@ func (s *Service) feeEditStandardTx(ctx context.Context, tx pgx.Tx, actorID, ord
 		charge := min64(target-walletPaid, avail)
 		if charge > 0 {
 			if _, err := s.wallet.ApplyTx(ctx, tx, o.customerID, -charge, "order_payment",
-				orderID, note, &actorID); err != nil {
+				orderID, note, actorRef(actorID)); err != nil {
 				return err
 			}
 			res.Charged = charge
@@ -382,7 +443,7 @@ func (s *Service) feeEditMerchantDeliveryTx(ctx context.Context, tx pgx.Tx, acto
 		if o.status != StPending {
 			if charge < walletPaid {
 				diff := walletPaid - charge
-				if _, err := s.wallet.ApplyTx(ctx, tx, owner, diff, "refund", orderID, note, &actorID); err != nil {
+				if _, err := s.wallet.ApplyTx(ctx, tx, owner, diff, "refund", orderID, note, actorRef(actorID)); err != nil {
 					return "", err
 				}
 				res.Refunded = diff
@@ -417,7 +478,7 @@ func (s *Service) feeEditMerchantDeliveryTx(ctx context.Context, tx pgx.Tx, acto
 		if o.partyPaidBy != "" && walletPaid > 0 {
 			if charge < walletPaid {
 				diff := walletPaid - charge
-				if _, err := s.wallet.ApplyTx(ctx, tx, o.partyPaidBy, diff, "refund", orderID, note, &actorID); err != nil {
+				if _, err := s.wallet.ApplyTx(ctx, tx, o.partyPaidBy, diff, "refund", orderID, note, actorRef(actorID)); err != nil {
 					return "", err
 				}
 				res.Refunded = diff

@@ -130,7 +130,7 @@
   {
    "code": "orders.intervene",
    "description": "التدخل في طلب: تحويله أو إلغاؤه أو استرجاعه",
-   "guards_routes": 34
+   "guards_routes": 37
   },
   {
    "code": "orders.read",
@@ -170,7 +170,7 @@
   {
    "code": "settings.general.manage",
    "description": "إعدادات عامة: المناطق والمدن ودوام المنصة",
-   "guards_routes": 33
+   "guards_routes": 34
   },
   {
    "code": "settings.read",
@@ -273,7 +273,7 @@
   }
  ],
  "route_policy": {
-  "rules": 410,
+  "rules": 414,
   "note": "الصفوفُ نفسُها في api/contract.json بحقل capability لكلّ نقطة — فلا تُعاد هنا. المصدر: internal/authz/policy.go:36",
   "capabilities_used": [
    "analytics.read",

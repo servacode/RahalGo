@@ -2971,6 +2971,32 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * **«صاروا طلبين» و«رجع طلب واحد»** (قرار المالك ٢٠٢٦-١٢-٠٦) — الأول بيروح للإدارة والأجرة ما بتزيد
+     * لحتى توافق، والتاني بيسحب الطلب المنتظر أو بيرجّع الأجرة فوراً. والحالة بتوصل مع الطلب (`split`).
+     */
+    fun requestSplit() = splitCall { backend.driver.requestSplit(it) }
+
+    fun undoSplit() = splitCall { backend.driver.undoSplit(it) }
+
+    private fun splitCall(call: suspend (String) -> Unit) {
+        val id = currentId() ?: return
+        if (detail.busy) return
+        detail = detail.copy(busy = true, error = "")
+        viewModelScope.launch {
+            try {
+                call(id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                detail = detail.copy(busy = false, error = describe(e))
+                return@launch
+            }
+            detail = detail.copy(busy = false)
+            reload()
+        }
+    }
+
     /** **يقرأ آخر طلب أجرة للطلب المفتوح** — طلب الواتساب بين القبول والتسليم بس. */
     private suspend fun loadFeeRequest() {
         val id = currentId() ?: return

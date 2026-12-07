@@ -282,8 +282,10 @@ type Order struct {
 	CustomGoodsPending       bool   `json:"custom_goods_pending"`
 	CustomFeeSnapshot        *int64 `json:"custom_fee_snapshot"`
 	CustomDriverMayChangeFee bool   `json:"custom_driver_may_change_fee"`
-	MerchantID               string `json:"merchant_id"`
-	MerchantName             string `json:"merchant_name"`
+	// ZoneFeeApplied **أجرتُه أجرةُ منطقة التسليم** (٢٠٢٦-١٢-٠٦) — لحظةَ الإنشاء وحدَها، لا يُخزَّن ولا يُرسَل.
+	ZoneFeeApplied bool   `json:"-"`
+	MerchantID     string `json:"merchant_id"`
+	MerchantName   string `json:"merchant_name"`
 	// MerchantPhone **هاتفُ صاحب المتجر** — للمكتب وحدَه (`orderview.go`)، زرُّ اتّصالٍ على البطاقة.
 	MerchantPhone string `json:"merchant_phone"`
 	// PartnerMerchantID **المتجرُ التابعُ في طلب المشتريات** (قرارُ المالك ٢٠٢٦-١٠-١٥) — يربطه

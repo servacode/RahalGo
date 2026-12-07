@@ -1,7 +1,7 @@
 {
   "baseline": "",
   "derived": {
-    "routes": 779,
+    "routes": 785,
     "transitions": 55,
     "ledger_kinds": [
       "adjustment",
@@ -21,8 +21,8 @@
       "reward",
       "topup"
     ],
-    "notify_sites": 160,
-    "notify_targeted": 85,
+    "notify_sites": 162,
+    "notify_targeted": 86,
     "publish_rooms": [
       "customer",
       "driver",
@@ -30,11 +30,11 @@
       "ops",
       "user"
     ],
-    "setting_defs": 341,
-    "behaviour_settings": 294,
+    "setting_defs": 343,
+    "behaviour_settings": 296,
     "order_fields": 158,
-    "test_files": 893,
-    "test_funcs": 3418
+    "test_files": 894,
+    "test_funcs": 3426
   },
   "flows": [
     {
@@ -4549,6 +4549,27 @@
       "status": "NO_REGRESSION_TEST_YET"
     },
     {
+      "key": "delivery.zone_fees_enabled",
+      "group": "drivers",
+      "kind": "bool",
+      "sensitive": false,
+      "money": true,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
       "key": "drivers.assigned_silence_sec",
       "group": "drivers",
       "kind": "int",
@@ -5522,6 +5543,27 @@
     },
     {
       "key": "drivers.same_route_spread_m",
+      "group": "drivers",
+      "kind": "int",
+      "sensitive": false,
+      "money": false,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
+      "key": "drivers.split_request_build",
       "group": "drivers",
       "kind": "int",
       "sensitive": false,
@@ -31832,6 +31874,54 @@
     {
       "name": "TestZD02_ZoneWithOpenOrderIsRefusedClearly",
       "file": "internal/qa/zone_delete_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestZFEE01_NearFarOverlapSwitchOutside",
+      "file": "internal/qa/zone_fee_split_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestZFEE02_TwoStoresKeepExtra",
+      "file": "internal/qa/zone_fee_split_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestZFEE03_CustomAndMerchantDelivery",
+      "file": "internal/qa/zone_fee_split_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestZFEE04_StampCardWaivesZoneFee",
+      "file": "internal/qa/zone_fee_split_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestZFEE05_FreeDeliveryWaivesZoneFee",
+      "file": "internal/qa/zone_fee_split_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestZFEE06_WhatsAppFeeBeforeAfterLocation",
+      "file": "internal/qa/zone_fee_split_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestZFEE07_CaptainSplitApproveRejectRevert",
+      "file": "internal/qa/zone_fee_split_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestZFEE08_WhatsAppStaffCommand",
+      "file": "internal/qa/zone_fee_split_test.go",
       "package": "qa",
       "orphan": true
     },

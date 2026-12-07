@@ -623,6 +623,13 @@ private val CODES: Map<String, Int> = mapOf(
     "order_edit_settlement_state" to R.string.err_order_edit_settlement_state,
     "order_edit_needs_driver" to R.string.err_order_edit_needs_driver,
     // **«تعديل الأجرة»** (قرارُ المالك ٢٠٢٦-١١-١٨) — بابُ اللوحة، ويُترجم إن بلغ هاتفاً.
+    // **«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — زرّ الكابتن.
+    "fee_manual_locked" to R.string.err_fee_manual_locked,
+    "split_already" to R.string.err_split_already,
+    "split_none" to R.string.err_split_none,
+    "split_no_extra" to R.string.err_split_no_extra,
+    "split_not_applicable" to R.string.err_split_not_applicable,
+    "split_request_not_found" to R.string.err_split_request_not_found,
     "fee_edit_range" to R.string.err_fee_edit_range,
     "fee_edit_cash_collected" to R.string.err_fee_edit_cash_collected,
     "fee_edit_merchant_wallet" to R.string.err_fee_edit_merchant_wallet,

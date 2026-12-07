@@ -233,6 +233,11 @@ func (s *Server) WABotTakesMedia(ctx context.Context, from string) bool {
 
 // HandleWABotMenu **معالِجُ القائمة** — يُربط بالبوت (`notify.SetMenu`).
 func (s *Server) HandleWABotMenu(ctx context.Context, in notify.MenuInbound) notify.MenuReply {
+	// **«صاروا طلبين» و«طلب واحد» يكتبها موظّفٌ بمحادثة الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — تقع على
+	// طلبه المفتوح ولو كانت القائمةُ مطفأة، ثمّ تمضي الرسالةُ نشاطاً كما كانت. `order_split.go`.
+	if in.Outgoing && in.Kind == notify.MenuText {
+		s.waSplitFromStaff(ctx, in.From, in.Text)
+	}
 	if !s.WABotMenuEnabled(ctx) {
 		return s.waClosedReplyOnly(ctx, in)
 	}

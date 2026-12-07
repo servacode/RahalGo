@@ -343,6 +343,13 @@
     <!-- طلب تعديل بالطلب العادي (قرار المالك ٢٠٢٦-١١-١٠): ناقص · الزبون لغاه · انزاد صنف، والمكتب يوافق -->
     <string name="edit_req_button">طلب تعديل</string>
     <string name="fee_req_button">تعديل الأجرة</string>
+    <!-- «صاروا طلبين» (قرار المالك ٢٠٢٦-١٢-٠٦) -->
+    <string name="split_button">صاروا طلبين</string>
+    <string name="split_pending">طلبك «صاروا طلبين» منتظر موافقة الإدارة — الأجرة ما بتزيد قبلها</string>
+    <string name="split_withdraw">اسحب الطلب</string>
+    <string name="split_on">الطلب صار طلبين — زادت الأجرة %1$s</string>
+    <string name="split_undo">رجع طلب واحد</string>
+    <string name="split_manual">الأجرة معدّلة من الإدارة باليد — «صاروا طلبين» ما بيغيّرها</string>
     <string name="fee_req_title">اطلب تعديل أجرة التوصيل</string>
     <string name="fee_req_hint">الأجرة هلق %1$s. اكتب الأجرة الجديدة والسبب، والإدارة بتوافق، وبعدها بيتعدّل المبلغ اللي بتقبضه من الزبون.</string>
     <string name="fee_req_fee">الأجرة الجديدة (ل.س)</string>

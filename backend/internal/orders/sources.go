@@ -397,6 +397,11 @@ type ZoneCharge struct {
 	// ثانٍ: **الترتيبُ يحسبه أصلاً**، وقياسُه مرّةً أخرى بعده قد يقع على
 	// منطقةٍ غيرِها لو تداخلت الدوائر.
 	DistanceM float64
+
+	// ZoneFee **أرخصُ أجرةِ منطقةٍ بين كلّ المناطق التي تغطّي الدبّوس** (قرارُ المالك ٢٠٢٦-١٢-٠٦) —
+	// `delivery_zones.zone_fee` فوق الصفر وحدَها، وصفرٌ: لا منطقةَ لها أجرة. **ولا يُقرأ إلّا والمفتاحُ
+	// مشتعل** (`zoneFeeOf`). ويُقاس في الاستعلام نفسِه الذي اختار المنطقة.
+	ZoneFee int64
 }
 
 // ZoneAt المنطقةُ التي يقع فيها هذا الدبوس — **والمفتوحةُ منها حين تتداخل.**
@@ -434,7 +439,7 @@ func (s *Service) ZoneAt(ctx context.Context, q dbtx.Querier, lat, lng float64) 
 	// مركزُ ثقله، فيفوز الأقربُ عند تساوي `sort_order`.
 	rows, qerr := q.Query(ctx, `
 		SELECT id::text, name, delivery_fee, min_order, hours_enforced,
-		       ST_Distance(center, ST_SetSRID(ST_MakePoint($2,$1),4326)::geography)
+		       ST_Distance(center, ST_SetSRID(ST_MakePoint($2,$1),4326)::geography), zone_fee
 		FROM delivery_zones
 		WHERE active AND (
 		        (shape = 'radius'
@@ -449,11 +454,16 @@ func (s *Service) ZoneAt(ctx context.Context, q dbtx.Querier, lat, lng float64) 
 		return z, qerr
 	}
 	var cands []ZoneCharge
+	var cheapest int64
 	for rows.Next() {
 		var c ZoneCharge
-		if e := rows.Scan(&c.ID, &c.Name, &c.DeliveryFee, &c.MinOrder, &c.HoursEnforced, &c.DistanceM); e != nil {
+		var fee int64
+		if e := rows.Scan(&c.ID, &c.Name, &c.DeliveryFee, &c.MinOrder, &c.HoursEnforced, &c.DistanceM, &fee); e != nil {
 			rows.Close()
 			return z, e
+		}
+		if fee > 0 && (cheapest == 0 || fee < cheapest) {
+			cheapest = fee
 		}
 		cands = append(cands, c)
 	}
@@ -527,7 +537,9 @@ func (s *Service) ZoneAt(ctx context.Context, q dbtx.Querier, lat, lng float64) 
 		}
 		return z, ErrCoverageUnavailable
 	}
-	return s.effectiveZone(ctx, q, cands), nil
+	z = s.effectiveZone(ctx, q, cands)
+	z.ZoneFee = cheapest
+	return z, nil
 }
 
 // effectiveZone **يختار منطقةَ التسليم النافذةَ من المناطق المتداخلة.**
@@ -601,8 +613,11 @@ func (s *Service) HasUsableCoverage(ctx context.Context, q dbtx.Querier) (bool, 
 // DeliveryCharge أجرةُ التوصيل ومنطقتُها — **مصدرُ الحقيقة الواحد.**
 type DeliveryCharge struct {
 	ZoneCharge
-	// Fee الأجرةُ النافذة — **رقمٌ مقطوعٌ من الإعدادات، لا من عمود المنطقة.**
+	// Fee الأجرةُ النافذة — **رقمٌ مقطوعٌ من الإعدادات، لا من عمود المنطقة** — إلّا أجرةَ المنطقة
+	// الجديدةَ حين يشتعل مفتاحُها (`ZoneFeeApplied`).
 	Fee int64
+	// ZoneFeeApplied **الأجرةُ أجرةُ منطقة التغطية** (`delivery.zone_fees_enabled`، ٢٠٢٦-١٢-٠٦).
+	ZoneFeeApplied bool
 }
 
 // DeliveryAt أجرةُ التوصيل لهذا الدبّوس — **والمنطقةُ تغطيةٌ لا تسعير.**
@@ -630,6 +645,11 @@ func (s *Service) DeliveryAt(ctx context.Context, q dbtx.Querier, lat, lng float
 		return out, err
 	}
 	out.ZoneCharge = z
+	// **وأجرةُ المنطقة تسبق** حين يشتعل المفتاح ولها أجرة (قرارُ المالك ٢٠٢٦-١٢-٠٦) — `zone_fee.go`.
+	if fee, ok := s.zoneFeeOf(ctx, q, z); ok {
+		out.Fee, out.ZoneFeeApplied = fee, true
+		return out, nil
+	}
 	out.Fee = pricing.DeliveryFeeAt(ctx, s.settings.On(q), z.DistanceM)
 	return out, nil
 }

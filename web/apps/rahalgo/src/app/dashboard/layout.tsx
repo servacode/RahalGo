@@ -138,6 +138,9 @@ const ALL_NAV: NavItem[] = [
   // **طلباتُ سكّر الدوام** — الكابتن لا يسكّر قبل نهاية ساعات المنصّة، فيطلب والإدارةُ تقرّر (قرارُ المالك ٢٠٢٦-١٢-٠١).
   { href: "/dashboard/shift-requests", label: m.admin.nav.shiftRequests, icon: IconHourglass,
     caps: ["drivers.read"] },
+  // **طلباتُ «صاروا طلبين»** — الأجرةُ لا تزيد حتّى تقبل الإدارة (قرارُ المالك ٢٠٢٦-١٢-٠٦).
+  { href: "/dashboard/split-requests", label: m.admin.nav.splitRequests, icon: IconHourglass,
+    caps: ["orders.intervene"] },
   // ══════════════════════════════════════════════════════════════════
   // **خريطةُ العمليات — «أين» لا «كم»**
   // ══════════════════════════════════════════════════════════════════

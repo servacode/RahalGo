@@ -286,6 +286,12 @@ func (s *Service) createWABotAmanah(ctx context.Context, in WABotOrderInput) (*W
 				}
 			}
 		}
+		// **و«أبعت» بلا موقع المستلِم: أجرةُ المنطقة تنتظره** (قرارُ المالك ٢٠٢٦-١٢-٠٦، `zone_fee.go`).
+		if send && s.zoneFeesOn(ctx, tx) {
+			if _, err := tx.Exec(ctx, `UPDATE orders SET zone_fee_pending = true WHERE id = $1`, out.ID); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO order_events (order_id, from_status, to_status, actor_id, note)
 			VALUES ($1, '', 'pending', NULL, $2)`, out.ID, waBotAmanahBirthNote); err != nil {
