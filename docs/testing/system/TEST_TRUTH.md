@@ -12,25 +12,25 @@
 
 | ما هو | العدد |
 |---|---|
-| أبوابٌ في الموجّه | **791** |
+| أبوابٌ في الموجّه | **793** |
 | انتقالاتُ الطلب | **55** |
 | أنواعُ قيدِ المحفظة | **16** — `adjustment` · `commission` · `compensation` · `driver_earning` · `merchant_cash_accrued` · `merchant_cash_paid` · `merchant_earning` · `operating_expense` · `order_payment` · `payout` · `penalty` · `platform_expense` · `platform_profit` · `refund` · `reward` · `topup` |
 | مواضعُ الإشعار | **163** — منها **87** موجَّهٌ بـ`Apps` |
 | غرفُ البثّ | **5** — `customer` · `driver` · `merchant` · `ops` · `user` |
 | تعريفاتُ الإعدادات | **346** — منها **299** مُغيِّرٌ للسلوك |
 | حقولُ الطلب | **158** — من عقد `P-1` |
-| ملفّاتُ اختبار | **895** |
-| دوالُّ اختبار | **3436** |
+| ملفّاتُ اختبار | **896** |
+| دوالُّ اختبار | **3441** |
 
 ---
 
 # ٢ · الاختبارات
 
 ```
-TOTAL      = 3436
+TOTAL      = 3441
 MAPPED     = 457
 INFRA      = 123
-ORPHAN     = 2856
+ORPHAN     = 2861
 ```
 
 **واليتيمُ اختبارٌ لا يعرف ماذا يحرس** — **ولا يُسقط البناءَ اليومَ**،
@@ -38,7 +38,7 @@ ORPHAN     = 2856
 
 | الحزمة | يتيمٌ |
 |---|---|
-| `qa` | 1232 |
+| `qa` | 1237 |
 | `server` | 590 |
 | `orders_test` | 309 |
 | `routing` | 88 |

@@ -591,6 +591,15 @@ class CustomerApi(private val api: ApiClient) {
         )
     }
 
+    /** **يمسح طلباً منتهياً من سجلّه** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — من عنده وحدَه، ولا استرجاع. */
+    suspend fun hideOrder(orderId: String) {
+        api.call<Ack>("/api/v1/my/orders/$orderId/hide", HttpMethod.Post)
+    }
+
+    /** **يمسح كلَّ طلباته المنتهية من سجلّه** — ويردّ عددَ ما مُسح. */
+    suspend fun hideFinishedOrders(): Int =
+        api.call<HiddenCount>("/api/v1/my/orders/hide-finished", HttpMethod.Post).hidden
+
     /** **شكاواه وأين وصلت** — ومن اشتكى ولم يرَ جواباً ظنّ شكواه ضاعت. */
     suspend fun tickets(): TicketsPage = api.call("/api/v1/my/tickets")
 
@@ -1263,3 +1272,6 @@ data class CustomFeeQuote(
     val fee: Long = 0,
     val zone: Boolean = false,
 )
+
+@Serializable
+data class HiddenCount(val hidden: Int = 0)

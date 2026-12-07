@@ -907,6 +907,9 @@ func (s *Server) Router() http.Handler {
 			r.Post("/orders/{id}/messages/attachment", s.handleSendOrderAttachment)
 			r.Get("/my/orders", s.handleMyOrders)
 			r.Get("/my/orders/{id}", s.handleMyOrder)
+			// **مسحُ السجلّ من عند الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — `customer_hide_handlers.go`.
+			r.Post("/my/orders/{id}/hide", s.handleHideMyOrder)
+			r.Post("/my/orders/hide-finished", s.handleHideMyFinishedOrders)
 			r.Get("/my/wallet", s.handleMyWallet)
 			// **شحن المحفظة بشام كاش** (قرار المالك ٢٠٢٦-١١-٢٥، `shamcash_topup_handlers.go`).
 			r.Get("/my/shamcash", s.handleMyShamcash)

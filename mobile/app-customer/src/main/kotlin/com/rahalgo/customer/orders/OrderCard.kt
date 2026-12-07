@@ -106,6 +106,8 @@ fun OrderCard(
     onChangeWalletScope: ((String, Boolean?, Long?) -> Unit)? = null,
     /** **«اطلب مرة تانية»** (قرارُ المالك ٢٠٢٦-١١-١١) — للمُسلَّم العاديّ وحدَه، و`null` لا زرّ. */
     onReorder: (() -> Unit)? = null,
+    /** **«امسح من السجل»** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — للمنتهي وحدَه، و`null` لا زرّ. */
+    onHide: (() -> Unit)? = null,
 ) {
     // ══════════════════════════════════════════════════════════════════
     // **المنتهي بطاقةٌ مطويّةٌ تُفتح بلمسة** (قرارُ المالك ٢٠٢٦-١١-١١، تدقيق D3)
@@ -213,6 +215,11 @@ fun OrderCard(
                 Spacer(Modifier.height(Rahal.space.sm))
                 com.rahalgo.ui.RahalOutlineButton(onClick = it, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.ord_reorder))
+                }
+            }
+            onHide?.let {
+                com.rahalgo.ui.RahalTextButton(onClick = it, tone = com.rahalgo.ui.Tone.Danger) {
+                    Text(stringResource(R.string.ord_hide_one))
                 }
             }
             return@RahalCard
@@ -443,7 +450,7 @@ fun OrderCard(
         }
 
         val actions = listOfNotNull(onCancel, onComplain, onRate, onChat, onReorder)
-        if (actions.isEmpty()) return@RahalCard
+        if (actions.isEmpty() && onHide == null) return@RahalCard
 
         // ══════════════════════════════════════════════════════════════
         // **الأفعالُ سطران: الثانويّةُ متساويةٌ ثمّ الأساسيُّ بعرض البطاقة** (إعادةُ التصميم ٢٠٢٦-١١-١١)
@@ -490,6 +497,11 @@ fun OrderCard(
             Spacer(Modifier.height(Rahal.space.sm))
             com.rahalgo.ui.RahalOutlineButton(onClick = it, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.ord_reorder))
+            }
+        }
+        onHide?.let {
+            com.rahalgo.ui.RahalTextButton(onClick = it, tone = com.rahalgo.ui.Tone.Danger) {
+                Text(stringResource(R.string.ord_hide_one))
             }
         }
     }

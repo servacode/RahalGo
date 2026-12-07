@@ -522,9 +522,11 @@ func (s *Server) handleMyOrders(w http.ResponseWriter, r *http.Request) {
 	perPage, _ := strconv.Atoi(q.Get("per_page"))
 	res, err := s.orders.List(r.Context(), orders.ListFilter{
 		CustomerID: userIDFrom(r),
-		OpenOnly:   q.Get("open_only") == "true",
-		Page:       page,
-		PerPage:    perPage,
+		// **ما مسحه الزبونُ من سجلّه لا يعود** (٢٠٢٦-١٢-٠٧).
+		CustomerVisibleOnly: true,
+		OpenOnly:            q.Get("open_only") == "true",
+		Page:                page,
+		PerPage:             perPage,
 	})
 	if err != nil {
 		s.respondErr(w, err)
@@ -566,6 +568,11 @@ func (s *Server) handleMyOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if o.CustomerID != userIDFrom(r) {
+		s.respondErr(w, httpx.ErrNotFound)
+		return
+	}
+	// **وما مسحه من سجلّه ٤٠٤ عنده** — والطلبُ باقٍ لغيره (٢٠٢٦-١٢-٠٧).
+	if hidden, herr := s.orders.IsHiddenFromCustomer(r.Context(), o.ID); herr != nil || hidden {
 		s.respondErr(w, httpx.ErrNotFound)
 		return
 	}

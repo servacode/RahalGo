@@ -162,6 +162,8 @@ private fun OrdersList(
     var rateId by rememberSaveable { mutableStateOf<String?>(null) }
     var complainId by rememberSaveable { mutableStateOf<String?>(null) }
     var chatId by rememberSaveable { mutableStateOf<String?>(null) }
+    // **مسحُ السجلّ من عنده** (قرارُ المالك ٢٠٢٦-١٢-٠٧): "" = الكلّ، وإلّا معرّفُ طلبٍ بعينه.
+    var hideId by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (list.isEmpty() && vm.error.isNotEmpty()) {
         LoadState(loading = vm.busy, error = vm.error, onRetry = vm::load)
@@ -312,6 +314,11 @@ private fun OrdersList(
                     null
                 },
                 confirming = vm.acting,
+                onHide = if (history) {
+                    { vm.clearAction(); hideId = o.id }
+                } else {
+                    null
+                },
                 // **وتبديلُ الدفع من المحفظة لحد ما يوصل الكابتن** (قرارُ المالك ٢٠٢٦-١١-٠٩).
                 onChangeWalletScope = if (!history) {
                     { scope, sham, tip -> vm.changeWalletScope(o, scope, sham, tip) }
@@ -319,6 +326,18 @@ private fun OrdersList(
                     null
                 },
             )
+        }
+        // **«امسح السجل» — كلُّ المنتهي دفعةً** (قرارُ المالك ٢٠٢٦-١٢-٠٧).
+        if (history && list.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(Rahal.space.md))
+                com.rahalgo.ui.RahalOutlineButton(
+                    onClick = { vm.clearAction(); hideId = "" },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.ord_hide_all))
+                }
+            }
         }
         // **مزيدٌ من السجلّ — صفحةً صفحة** (`CAF-14`/`CUST-14-026`).
         // **ولا يظهر إلّا في السجلّ وحين يبقى ما يُجلب.**
@@ -353,6 +372,28 @@ private fun OrdersList(
             error = vm.actionError,
             onConfirm = { vm.cancel(id) { cancelId = null } },
             onDismiss = { cancelId = null; vm.clearAction() },
+        )
+    }
+    hideId?.let { id ->
+        com.rahalgo.ui.RahalDialog(
+            onDismissRequest = { hideId = null; vm.clearAction() },
+            title = { Text(stringResource(R.string.ord_hide_title)) },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    Text(stringResource(if (id.isEmpty()) R.string.ord_hide_all_ask else R.string.ord_hide_one_ask))
+                    DialogError(vm.actionError)
+                }
+            },
+            confirmButton = {
+                DialogConfirmButton(
+                    onClick = { vm.hide(id) { hideId = null } },
+                    enabled = !vm.acting,
+                    tone = com.rahalgo.ui.Tone.Danger,
+                ) { Text(stringResource(R.string.ord_hide_yes)) }
+            },
+            dismissButton = {
+                DialogDismissButton(onClick = { hideId = null; vm.clearAction() }) { Text(stringResource(R.string.act_back)) }
+            },
         )
     }
     rateId?.let { id ->

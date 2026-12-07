@@ -12802,6 +12802,21 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/api/v1/my/orders/hide-finished",
+      "handler": "handleHideMyFinishedOrders",
+      "auth": true,
+      "response": [
+        {
+          "name": "hidden",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
       "method": "GET",
       "path": "/api/v1/my/orders/{id}",
       "handler": "handleMyOrder",
@@ -12865,6 +12880,21 @@
         {
           "name": "reasons",
           "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/orders/{id}/hide",
+      "handler": "handleHideMyOrder",
+      "auth": true,
+      "response": [
+        {
+          "name": "hidden",
+          "type": "int"
         }
       ],
       "statuses": [

@@ -544,4 +544,11 @@
     <string name="prizes_term_google">غوغل مو راعية لهالمسابقة ولا إلها علاقة فيها.</string>
     <string name="prizes_load_failed">تعذّر تحميل الجوائز</string>
     <string name="ord_prize_discount">من رصيد الجوائز</string>
+    <string name="ord_hide_one">امسح من السجل</string>
+    <string name="ord_hide_all">امسح السجل</string>
+    <string name="ord_hide_title">متأكد؟</string>
+    <string name="ord_hide_one_ask">الطلب رح يختفي من عندك وما منقدر نرجّعه.</string>
+    <string name="ord_hide_all_ask">الطلبات المخلّصة رح تختفي من عندك وما منقدر نرجّعها.</string>
+    <string name="ord_hide_yes">امسح</string>
+    <string name="ord_hide_done">انمسح من سجلك</string>
 </resources>

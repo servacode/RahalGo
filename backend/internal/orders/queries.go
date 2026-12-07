@@ -378,9 +378,12 @@ type ListFilter struct {
 	// والملفُّ يخاطب إنساناً قد يملك أكثرَ من متجر.**
 	OwnerID    string
 	CustomerID string
-	DriverID   string
-	Query      string // رقم طلب أو هاتف زبون
-	OpenOnly   bool   // الطلبات الجارية فقط
+	// CustomerVisibleOnly **قائمةُ الزبون نفسِه** — بلا ما مسحه من سجلّه (٢٠٢٦-١٢-٠٧).
+	// **ولا يطلبه غيرُ بابَي الزبون**: الإدارةُ والمتجرُ والكابتنُ يرون الطلبَ كما هو.
+	CustomerVisibleOnly bool
+	DriverID            string
+	Query               string // رقم طلب أو هاتف زبون
+	OpenOnly            bool   // الطلبات الجارية فقط
 	// SalesOnly **طلباتُ السوق وحدَها — بلا «لدي توصيلة»** (الخطوة ١٨).
 	//
 	// **سجلُّ المتجر جوابُ «ماذا بعتُ اليوم»** — والتوصيلةُ خدمةٌ طلبها لا بيعٌ
@@ -543,6 +546,9 @@ func ListWhere(f ListFilter, lim StuckLimits) (string, []any, error) {
 	}
 	if f.CustomerID != "" {
 		byID(`o.customer_id`, f.CustomerID)
+	}
+	if f.CustomerVisibleOnly {
+		and(`o.customer_hidden_at IS NULL`)
 	}
 	if f.DriverID != "" {
 		byID(`o.driver_id`, f.DriverID)

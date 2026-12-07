@@ -41,7 +41,7 @@ export function orderTitle(order: MyOrder): string {
   return itemsTitleText(itemsTitleParts(order.items, order.items_preview, m.common.listSep.trim()), fmtNum) || O.titleFallback;
 }
 
-export function OrderSummary({ order }: { order: MyOrder }) {
+export function OrderSummary({ order, onHide }: { order: MyOrder; onHide?: (id: string) => void }) {
   const live = !ENDED.has(order.status);
   /* **المنتهي بطاقةٌ مطويّةٌ تُفتح بلمسة** (قرارُ المالك ٢٠٢٦-١١-١١، تدقيق D3) — متجرٌ وحالٌ وإجماليٌّ وتاريخ،
      **بلا شريطِ مراحل** (لا مراحلَ لطلبٍ انتهى)؛ والجاري مفتوحٌ كما كان. */
@@ -77,6 +77,11 @@ export function OrderSummary({ order }: { order: MyOrder }) {
         <span className="text-caption text-ink-muted">{fmtDateTime(order.created_at)}</span>
       </button>
       <ReorderButton order={order} />
+      {!live && onHide && (
+        <button type="button" onClick={() => onHide(order.id)} className="self-start text-xs text-danger underline">
+          {O.hideOne}
+        </button>
+      )}
       </div>
     );
   }
@@ -111,6 +116,11 @@ export function OrderSummary({ order }: { order: MyOrder }) {
         </span>
       </Link>
       <ReorderButton order={order} />
+      {!live && onHide && (
+        <button type="button" onClick={() => onHide(order.id)} className="self-start text-xs text-danger underline">
+          {O.hideOne}
+        </button>
+      )}
       {!live && (
         <button type="button" onClick={() => setExpanded(false)} className="self-start text-xs text-ink-muted underline">
           {O.collapse}

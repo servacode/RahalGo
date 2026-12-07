@@ -817,6 +817,7 @@
     <string name="err_settlement_wallet_removed">ما عاد في استلام عالمحفظة. كل المتاجر صارت نقداً: السائق بيدفعلك عند الاستلام، ورصيد محفظتك القديم بيضل وبتقدر تسحبه.</string>
     <string name="err_settlement_not_found">لا تسوية بهذا المعرّف</string>
     <string name="err_settlement_not_cash">هذه التسوية ليست نقدية</string>
+    <string name="err_order_not_finished">الطلب لسا جاري، ما بتقدر تمسحه من السجل</string>
     <string name="err_settlement_not_payable">لا مستحق نقدي قائم لهذه التسوية</string>
     <string name="err_merchant_location_required">حدد موقع المتجر على الخريطة قبل الحفظ</string>
     <string name="err_owner_required">لا متجر بلا صاحب — اكتب رقم صاحب المتجر</string>

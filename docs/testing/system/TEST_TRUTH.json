@@ -1,7 +1,7 @@
 {
   "baseline": "",
   "derived": {
-    "routes": 791,
+    "routes": 793,
     "transitions": 55,
     "ledger_kinds": [
       "adjustment",
@@ -33,8 +33,8 @@
     "setting_defs": 346,
     "behaviour_settings": 299,
     "order_fields": 158,
-    "test_files": 895,
-    "test_funcs": 3436
+    "test_files": 896,
+    "test_funcs": 3441
   },
   "flows": [
     {
@@ -18260,6 +18260,36 @@
     {
       "name": "TestFAIL_010_NoMoveAfterFailed",
       "file": "internal/qa/custom_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestCHIST01_HideSingleFinishedStaysForAdmin",
+      "file": "internal/qa/customer_hide_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestCHIST02_OpenOrderRefused",
+      "file": "internal/qa/customer_hide_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestCHIST03_HideAllOnlyFinishedAndCount",
+      "file": "internal/qa/customer_hide_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestCHIST04_OtherCustomerCannotHide",
+      "file": "internal/qa/customer_hide_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestCHIST05_HiddenOrderStillCounts",
+      "file": "internal/qa/customer_hide_test.go",
       "package": "qa",
       "orphan": true
     },

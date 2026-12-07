@@ -714,6 +714,7 @@ private val CODES: Map<String, Int> = mapOf(
     "settlement_not_found" to R.string.err_settlement_not_found,
     "settlement_not_cash" to R.string.err_settlement_not_cash,
     "settlement_not_payable" to R.string.err_settlement_not_payable,
+    "order_not_finished" to R.string.err_order_not_finished,
     "merchant_location_required" to R.string.err_merchant_location_required,
     "owner_required" to R.string.err_owner_required,
     "invalid_hours" to R.string.err_invalid_hours,

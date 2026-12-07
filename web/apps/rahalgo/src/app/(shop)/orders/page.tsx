@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getMessages, defaultLocale, errorText, fmtNum } from "@rahalgo/i18n";
-import { Button, ButtonLink, EmptyState, LoadingState, ReloadState, ScreenTitle, IconOrder } from "@rahalgo/ui";
+import { Button, ButtonLink, Confirm, EmptyState, LoadingState, ReloadState, ScreenTitle, IconOrder } from "@rahalgo/ui";
 import { Segmented } from "@/components/customer/kit";
 import { api } from "@/lib/api";
 import { fill } from "@/lib/customer/texts";
@@ -37,6 +37,9 @@ export default function OrdersPage() {
   const [pages, setPages] = useState(1);
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
+  /* **مسحُ السجلّ من عند الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — طلبٌ بعينه أو الكلّ، بعد «متأكد؟». */
+  const [ask, setAsk] = useState<{ id: string } | "all" | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(
     (upTo: number) => {
@@ -67,6 +70,23 @@ export default function OrdersPage() {
     }, EVERY_MS);
     return () => clearInterval(t);
   }, [load, pages]);
+
+  const hide = async () => {
+    if (!ask) return;
+    setBusy(true);
+    try {
+      if (ask === "all") await api("/api/v1/my/orders/hide-finished", { method: "POST" });
+      else await api(`/api/v1/my/orders/${ask.id}/hide`, { method: "POST" });
+      setAsk(null);
+      toast(O.hiddenDone);
+      load(pages);
+    } catch (err) {
+      setAsk(null);
+      toast(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (loading) return <LoadingState variant="list" rows={3} />;
   if (!user) return <NeedLogin />;
@@ -114,10 +134,24 @@ export default function OrdersPage() {
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.map((o) => (
-            <OrderSummary key={o.id} order={o} />
+            <OrderSummary key={o.id} order={o} onHide={(id) => setAsk({ id })} />
           ))}
         </div>
       )}
+      {tab === "history" && history.length > 0 && (
+        <Button variant="secondary" className="mx-auto" onClick={() => setAsk("all")}>
+          {O.clearAll}
+        </Button>
+      )}
+      <Confirm
+        open={ask !== null}
+        title={O.hideTitle}
+        body={ask === "all" ? O.hideAllBody : O.hideOneBody}
+        confirmLabel={O.hideYes}
+        busy={busy}
+        onConfirm={hide}
+        onCancel={() => setAsk(null)}
+      />
       {hasMore && tab === "history" && (
         <Button
           variant="secondary"

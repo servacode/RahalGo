@@ -411,6 +411,24 @@ class OrdersViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** **يمسح من سجلّه** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — طلباً بعينه، أو الكلَّ لمّا يكون المعرّفُ فارغاً. */
+    fun hide(orderId: String, onDone: () -> Unit = {}) {
+        if (acting) return
+        acting = true
+        actionError = ""
+        viewModelScope.launch {
+            try {
+                if (orderId.isEmpty()) api.hideFinishedOrders() else api.hideOrder(orderId)
+                Flash.ok(getApplication<Application>().getString(R.string.ord_hide_done))
+                onDone()
+            } catch (e: Exception) {
+                actionError = apiError(getApplication(), e)
+            }
+            acting = false
+            load()
+        }
+    }
+
     /** **«اطلب مرة تانية»** — يعيد أصناف الطلب المُسلَّم إلى السلّة ويفتحها إن دخل شيء (`Reorder`). */
     var reordering by mutableStateOf(false)
         private set
