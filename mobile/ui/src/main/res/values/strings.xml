@@ -59,6 +59,7 @@
     <string name="err_shift_locked">ما فيك تسكّر دوامك قبل نهاية دوام المنصة — ابعت طلب للإدارة إذا عندك ظرف</string>
     <string name="err_shift_close_reason">اكتب سبب طلب سكّر الدوام</string>
     <string name="err_shift_not_locked">فيك تسكّر دوامك هلق بلا طلب</string>
+    <string name="err_payout_cycle_invalid">طريقة القبض لازم تكون يومي أو أسبوعي أو شهري</string>
     <string name="err_internal">تعذر إتمام العملية — حاول بعد قليل</string>
     <string name="err_server">حدث خطأ في المنصة وليس في اتصالك — حاول بعد قليل، وإن تكرر فأبلغ الإدارة</string>
     <string name="err_invalid_phone">رقم الهاتف غير صحيح</string>

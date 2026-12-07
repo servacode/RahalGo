@@ -27,11 +27,22 @@ func chistListIDs(t *testing.T, h *Harness, tok string) map[string]bool {
 	return out
 }
 
+// chistSetStatus **يكتب الحالَ مباشرةً** — والإخفاءُ ما بيمسّ المال، فما في داعي نمشي الطلبَ لآخره.
+//
+// **وبيرجّع الحالَ القديم بالخاتمة**: طلبٌ «مسلَّم» بلا قيود مال بيضلّ بالقاعدة بعد الفحص
+// فبيقرأه `moneycheck` خرقاً (FI-04.a «مسلَّمٌ بلا مستحقّ متجر») وهو مو من المنتج.
 func chistSetStatus(t *testing.T, h *Harness, oid, st string) {
 	t.Helper()
+	var was string
+	if err := h.Pool.QueryRow(ctxBG(), `SELECT status FROM orders WHERE id = $1::uuid`, oid).Scan(&was); err != nil {
+		t.Fatalf("الحال القديم: %v", err)
+	}
 	if _, err := h.Pool.Exec(ctxBG(), `UPDATE orders SET status = $2 WHERE id = $1::uuid`, oid, st); err != nil {
 		t.Fatalf("الحال: %v", err)
 	}
+	t.Cleanup(func() {
+		_, _ = h.Pool.Exec(ctxBG(), `UPDATE orders SET status = $2 WHERE id = $1::uuid`, oid, was)
+	})
 }
 
 func chistFx(t *testing.T, h *Harness) (cust *User, item *Item) {
