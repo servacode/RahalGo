@@ -42,6 +42,9 @@ var opsOwnerSections = []string{
 	"/dashboard/branch-requests",
 	// طلبات «صاروا طلبين» من الكباتن — قرارُ المالك ٢٠٢٦-١٢-٠٧ («اي»)، بقدرة «تعديل الأجرة».
 	"/dashboard/split-requests",
+	// طلبات تسجيل الكباتن وطلبات سكّر الدوام — قرارُ المالك ٢٠٢٦-١٢-٠٩ («اي»)، بقدرة قراءة الكباتن.
+	"/dashboard/captain-applications",
+	"/dashboard/shift-requests",
 }
 
 // navEntry بندٌ من القائمة الجانبيّة: بابُه والقدراتُ التي تُظهره (أيُّها كفى).

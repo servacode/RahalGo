@@ -392,7 +392,7 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
             {openFor != null && <Alert tone="warning">{fill(W.openForPhone, { n: openFor })}</Alert>}
           </div>
           {lookup?.found && (
-            <div className="space-y-2 rounded-lg border border-line p-3">
+            <div className="space-y-2 rounded-tile border border-line p-3">
               <p className="font-bold">{lookup.name ? fill(W.lookupFound, { name: lookup.name }) : W.lookupNoName}</p>
               <p className="text-sm text-ink-muted">
                 {fill(W.lookupOrders, { n: fmtNum(lookup.delivered_orders ?? 0) })} ·{" "}

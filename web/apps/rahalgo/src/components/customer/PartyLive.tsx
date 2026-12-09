@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { getMessages, defaultLocale, withPlatform, fmtMoney } from "@rahalgo/i18n";
-import { Alert, Button, IconLocation, usePlatform } from "@rahalgo/ui";
+import { Alert, Button, Checkbox, IconLocation, usePlatform } from "@rahalgo/ui";
 import { canPayFee, canPayFeeLate, usePartyOrders, type PartyView } from "@/lib/customer/party";
 import { statusLabel } from "@/lib/customer/texts";
 
@@ -73,19 +73,18 @@ export function PartyAsk() {
         </h2>
         <Details o={o} />
         {canPayFee(o) && (
-          <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1 size-4 shrink-0"
-              checked={payFee}
-              disabled={busy}
-              onChange={(e) => setPayFee(e.target.checked)}
-            />
-            <span>
-              <span className="font-bold">{P.payFee.replace("{balance}", fmtMoney(o.wallet_balance ?? 0))}</span>
-              <span className="block text-xs text-ink-muted">{P.payFeeNote.replace("{fee}", fmtMoney(o.fee ?? 0))}</span>
-            </span>
-          </label>
+          <Checkbox
+            className="mt-3 items-start"
+            checked={payFee}
+            disabled={busy}
+            onChange={(e) => setPayFee(e.target.checked)}
+            label={
+              <span>
+                <span className="font-bold">{P.payFee.replace("{balance}", fmtMoney(o.wallet_balance ?? 0))}</span>
+                <span className="block text-xs text-ink-muted">{P.payFeeNote.replace("{fee}", fmtMoney(o.fee ?? 0))}</span>
+              </span>
+            }
+          />
         )}
         {err && <Alert>{err}</Alert>}
         <div className="mt-4 flex flex-col gap-2">
