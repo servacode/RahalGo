@@ -573,8 +573,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     // ══════════════════════════════════════════════════════════════════
 
     private val shiftLockJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
-    // **كسولٌ** — `init` أعلاه يقرؤه قبل أن يبلغه التهيئةُ بالترتيب.
-    private val lockPrefs by lazy { app.getSharedPreferences("shift_lock", android.content.Context.MODE_PRIVATE) }
+    // **قارئٌ لا حقل** — `init` أعلاه يقرؤه قبل أن تبلغ التهيئةُ هذا السطر، وحقلُ `by lazy` نفسُه
+    // يُهيَّأ بالترتيب فكان `null` هناك فينهار التطبيقُ عند فتحه (بلاغ المالك ٢٠٢٦-١٢-٠٩، نسخة 0.20.0).
+    private val lockPrefs: android.content.SharedPreferences
+        get() = getApplication<Application>().getSharedPreferences("shift_lock", android.content.Context.MODE_PRIVATE)
 
     /** **آخرُ قرارِ رفضٍ رآه** — يُعرض الرفضُ مرّةً واحدة. */
     private fun loadSeenRejected(): String = lockPrefs.getString("seen_rejected", "").orEmpty()

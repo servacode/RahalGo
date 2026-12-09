@@ -21,40 +21,42 @@ func publicStoreFlag(t *testing.T, h *Harness, id string) bool {
 	return v == true
 }
 
-// **المتجرُ يحمل العلَم افتراضاً مطفأً، والأدمن يشغّله فيصل إلى رأس المتجر وإلى أصنافه (للسلّة).**
+// **المتجرُ يحمل العلَم افتراضاً مشغَّلاً** (قرار المالك ٢٠٢٦-١٢-٠٩: «شغّل لكل المتاجر التنبيه
+// بشكل افتراضي القديم والجديد»)، **والأدمن يطفئه ويشغّله**، فيصل إلى رأس المتجر وإلى أصنافه (للسلّة).
 func TestPriceMayChange_FlagReachesCustomerPayloads(t *testing.T) {
 	h := New(t)
 	m := h.Factory().Merchant()
 	item := h.NewItemFor(m, 1000)
 	admin := h.NewUser("admin")
 
-	if publicStoreFlag(t, h, m.ID) {
-		t.Fatal("الافتراضي يجب أن يكون مطفأً")
-	}
-	if r := h.PATCH("/api/v1/admin/merchants/"+m.ID, admin.Token, map[string]any{"price_may_change": true}); r.Code >= 400 {
-		t.Fatalf("الأدمن لم يستطع ضبط العلَم: %s", r)
-	}
 	if !publicStoreFlag(t, h, m.ID) {
-		t.Fatal("رأس المتجر لم يحمل العلَم بعد تشغيله")
+		t.Fatal("الافتراضي يجب أن يكون مشغَّلاً لكل متجر جديد")
 	}
 	r := h.GET("/api/v1/public/items/"+item.ID, "")
 	it, _ := r.JSON()["item"].(map[string]any)
 	if r.Code != 200 || it["price_may_change"] != true {
 		t.Fatalf("الصنف لا يحمل علَم متجره (تحتاجه السلّة): %s", r)
 	}
-	var n int
-	if err := h.Pool.QueryRow(context.Background(), `
-		SELECT count(*) FROM audit_log WHERE entity_id = $1::text AND action = 'admin.merchant_price_notice'`, m.ID).Scan(&n); err != nil || n != 1 {
-		t.Fatalf("حدث التدقيق: n=%d err=%v", n, err)
-	}
 	// ولا يمسّ سعراً.
 	if it["price"] != float64(1000) {
 		t.Fatalf("السعر تغيّر: %v", it["price"])
 	}
-	// وإطفاؤه يعيده.
-	h.PATCH("/api/v1/admin/merchants/"+m.ID, admin.Token, map[string]any{"price_may_change": false})
+	// والأدمن يطفئه.
+	if r := h.PATCH("/api/v1/admin/merchants/"+m.ID, admin.Token, map[string]any{"price_may_change": false}); r.Code >= 400 {
+		t.Fatalf("الأدمن لم يستطع إطفاء العلَم: %s", r)
+	}
 	if publicStoreFlag(t, h, m.ID) {
 		t.Fatal("لم ينطفئ")
+	}
+	// ويشغّله من جديد.
+	h.PATCH("/api/v1/admin/merchants/"+m.ID, admin.Token, map[string]any{"price_may_change": true})
+	if !publicStoreFlag(t, h, m.ID) {
+		t.Fatal("رأس المتجر لم يحمل العلَم بعد تشغيله")
+	}
+	var n int
+	if err := h.Pool.QueryRow(context.Background(), `
+		SELECT count(*) FROM audit_log WHERE entity_id = $1::text AND action = 'admin.merchant_price_notice'`, m.ID).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("حدث التدقيق: n=%d err=%v", n, err)
 	}
 }
 
