@@ -366,12 +366,37 @@ const PlatformSharePercentMax = 90
 // ShareKinds **الأنواعُ الخمسة** — لكلٍّ حصّتُه وطريقتُها (وحدُّ التسعين في بابِ الإعدادات لها كلِّها).
 var ShareKinds = []string{ShareStandard, ShareMerchant, SharePurchase, ShareAmanah, ShareWhatsApp}
 
+// ShareValueKinds **كلُّ ما له قيمةُ حصّةٍ وطريقة** — الخمسةُ والموحّدة (وحدُّ التسعين لها كلِّها).
+var ShareValueKinds = append(append([]string{}, ShareKinds...), ShareAll)
+
+// ShareAll **الحصّةُ الموحّدة** (قرارُ المالك ٢٠٢٦-١٢-١٠): «نسبة وحدة لكل أنواع التوصيل».
+// مفتاحُها `delivery.share_all` وطريقتُها `delivery.share_all_mode`، **ولا تنفذ إلّا والمفتاحُ
+// `delivery.share_unified` شغّال** — وهو مطفأٌ افتراضاً، فيومَ النشر يبقى كلُّ نوعٍ بحصّته.
+const ShareAll = "all"
+
+// SettingShareUnified **مفتاحُ «نسبة وحدة لكل أنواع التوصيل»**.
+const SettingShareUnified = "delivery.share_unified"
+
+// ShareKeyFor **النوعُ الذي تُقرأ منه الحصّةُ الآن** — `all` والمفتاحُ الموحّدُ شغّال، وإلّا النوعُ نفسُه.
+func ShareKeyFor(ctx context.Context, st interface {
+	GetBool(context.Context, string) bool
+}, t string) string {
+	if st.GetBool(ctx, SettingShareUnified) {
+		return ShareAll
+	}
+	return t
+}
+
 // platformShare **حصّةُ المنصّة النافذةُ الآن لنوع** — نسبةٌ أو مبلغ (والآخرُ صفر).
+//
+// **والمفتاحُ الموحّدُ شغّالٌ ⇒ الحصّةُ الواحدةُ لكلّ الأنواع** (٢٠٢٦-١٢-١٠). والمالُ يمشي كما هو:
+// تتبدّل القيمةُ المقروءةُ وحدَها، وتُلقَط على الطلب كما كانت.
 func (s *Service) platformShare(ctx context.Context, q dbtx.Querier, t string) (pct, fixed int64) {
 	if s.settings == nil {
 		return 0, 0
 	}
 	st := s.settings.On(q)
+	t = ShareKeyFor(ctx, st, t)
 	v := st.GetInt(ctx, SettingShare(t))
 	if v <= 0 {
 		return 0, 0

@@ -32,7 +32,7 @@ var errPlatformShareOverMax = httpx.NewError(http.StatusBadRequest,
 // checkPlatformShare **النسبةُ لا تتجاوز ٩٠** — في الحالين: رقمٌ جديدٌ والطريقةُ «نسبة»،
 // أو طريقةٌ تصير «نسبة» والرقمُ المحفوظُ فوق التسعين. **و`norm` القيمةُ بعد `Validate`.**
 func (s *Server) checkPlatformShare(ctx context.Context, key string, norm any) error {
-	for _, kind := range orders.ShareKinds {
+	for _, kind := range orders.ShareValueKinds {
 		valueKey := orders.SettingShare(kind)
 		modeKey := valueKey + "_mode"
 		switch key {

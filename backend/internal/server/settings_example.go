@@ -66,8 +66,9 @@ func (s *Server) handleSettingsMoneyExample(w http.ResponseWriter, r *http.Reque
 		}
 		amount = n
 	}
-	// **مثالُ الطلب العاديّ — بحصّته هو** (٢٠٢٦-١٠-١٣: لكلّ نوعٍ حصّتُه).
-	key := orders.SettingShare(orders.ShareStandard)
+	// **مثالُ الطلب العاديّ — بحصّته هو** (٢٠٢٦-١٠-١٣: لكلّ نوعٍ حصّتُه)، **أو بالحصّة الموحّدة
+	// والمفتاحُ شغّال** (٢٠٢٦-١٢-١٠).
+	key := orders.SettingShare(orders.ShareKeyFor(r.Context(), s.settings, orders.ShareStandard))
 	v := s.settings.GetInt(r.Context(), key)
 	var pct, fixed int64
 	switch {

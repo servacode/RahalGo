@@ -1333,6 +1333,9 @@ kosom` |
 | `delivery.whatsapp_max_fee` | السائقون | money | `0` |
 | `delivery.merchant_debt_open` | السائقون | bool | `true` |
 | `delivery.by_distance` | السائقون | bool | `false` |
+| `delivery.share_unified` | السائقون | bool | `false` |
+| `delivery.share_all_mode` | السائقون | choice | `percent` |
+| `delivery.share_all` | السائقون | money | `0` |
 | `delivery.share_standard_mode` | السائقون | choice | `percent` |
 | `delivery.share_standard` | السائقون | money | `0` |
 | `delivery.share_merchant_mode` | السائقون | choice | `percent` |

@@ -244,7 +244,8 @@ const MEDIA_KIND: Record<string, "platform_logo" | "auth_background" | "site_bac
  * **حصّةُ المنصّة من الأجرة: طريقتُها ورقمُها في بطاقةٍ واحدة** (تدقيقُ ٢٠٢٦-١٠-٢٧).
  * المفتاحُ `delivery.share_X` وطريقتُه `delivery.share_X_mode`.
  */
-const SHARE_VALUE = /^delivery\.share_[a-z]+$/;
+// **و`delivery.share_unified` مفتاحُ تبديلٍ لا رقمَ حصّة** (٢٠٢٦-١٢-١٠) — فلا طريقةَ له.
+const SHARE_VALUE = /^delivery\.share_(?!unified$)[a-z]+$/;
 const modeKeyOf = (k: string) => (SHARE_VALUE.test(k) ? `${k}_mode` : "");
 /** **النسبةُ من صفر لتسعين** — المحرّكُ يقف عند تسعين، فما فوقها لا يُكتب. */
 const SHARE_PERCENT_MAX = 90;

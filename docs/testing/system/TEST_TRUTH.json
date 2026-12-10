@@ -30,11 +30,11 @@
       "ops",
       "user"
     ],
-    "setting_defs": 346,
-    "behaviour_settings": 299,
+    "setting_defs": 349,
+    "behaviour_settings": 302,
     "order_fields": 158,
-    "test_files": 899,
-    "test_funcs": 3455
+    "test_files": 901,
+    "test_funcs": 3463
   },
   "flows": [
     {
@@ -4255,6 +4255,48 @@
       "status": "NO_REGRESSION_TEST_YET"
     },
     {
+      "key": "delivery.share_all",
+      "group": "drivers",
+      "kind": "money",
+      "sensitive": true,
+      "money": true,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
+      "key": "delivery.share_all_mode",
+      "group": "drivers",
+      "kind": "choice",
+      "sensitive": true,
+      "money": false,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
       "key": "delivery.share_amanah",
       "group": "drivers",
       "kind": "money",
@@ -4405,6 +4447,27 @@
       "key": "delivery.share_standard_mode",
       "group": "drivers",
       "kind": "choice",
+      "sensitive": true,
+      "money": false,
+      "flows": [
+        "F-07",
+        "F-08",
+        "F-13",
+        "F-27"
+      ],
+      "apps": [
+        "admin",
+        "customer",
+        "driver",
+        "merchant"
+      ],
+      "tests": null,
+      "status": "NO_REGRESSION_TEST_YET"
+    },
+    {
+      "key": "delivery.share_unified",
+      "group": "drivers",
+      "kind": "bool",
       "sensitive": true,
       "money": false,
       "flows": [
@@ -14248,6 +14311,18 @@
     {
       "name": "TestWalletOrder_TwoStagesSameTotal",
       "file": "internal/orders/two_stage_test.go",
+      "package": "orders_test",
+      "orphan": true
+    },
+    {
+      "name": "TestUSHR07_PurchaseAndAmanahUseUnifiedShare",
+      "file": "internal/orders/unified_share_test.go",
+      "package": "orders_test",
+      "orphan": true
+    },
+    {
+      "name": "TestUSHR08_AmanahUnifiedDeliveredBalances",
+      "file": "internal/orders/unified_share_test.go",
       "package": "orders_test",
       "orphan": true
     },
@@ -30717,6 +30792,42 @@
     {
       "name": "TestUNDELIVER_WalletPaidRefundsCustomer",
       "file": "internal/qa/undeliver_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUSHR01_StandardOrderUsesUnifiedShare",
+      "file": "internal/qa/unified_share_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUSHR02_MerchantDeliveryUsesUnifiedShare",
+      "file": "internal/qa/unified_share_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUSHR03_WhatsAppOrderUsesUnifiedShare",
+      "file": "internal/qa/unified_share_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUSHR04_FlipDoesNotTouchExistingOrder",
+      "file": "internal/qa/unified_share_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUSHR05_UnifiedShareCappedAt90",
+      "file": "internal/qa/unified_share_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUSHR06_MoneyExampleFollowsUnified",
+      "file": "internal/qa/unified_share_test.go",
       "package": "qa",
       "orphan": true
     },

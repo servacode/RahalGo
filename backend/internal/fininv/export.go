@@ -124,6 +124,7 @@ var FinancialSettings = []string{
 	"delivery.share_purchase", "delivery.share_purchase_mode",
 	"delivery.share_amanah", "delivery.share_amanah_mode",
 	"delivery.share_whatsapp", "delivery.share_whatsapp_mode", // «طلب واتساب» (٢٠٢٦-١١-٠٥)
+	"delivery.share_unified", "delivery.share_all", "delivery.share_all_mode", // حصّةٌ وحدةٌ للكلّ (٢٠٢٦-١٢-١٠)
 	"delivery.custom_fee_amanah", // أجرةُ الأمانة حين تحدّدها المنصّة (٢٠٢٦-١٠-١٣)
 	"delivery.custom_fee_min",    // orders/custom.go — أدنى أجرةِ الخاصّ
 	"delivery.custom_fee_max",    // orders/custom.go — أعلاها

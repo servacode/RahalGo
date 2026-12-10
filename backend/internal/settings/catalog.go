@@ -1517,28 +1517,49 @@ var Catalog = []Def{
 	// إذا ٠ معناها كلها للسائق». **العاديُّ تربح فيه المنصّةُ من عمولة المتجر**، والأمانةُ
 	// والمشترياتُ و«لدي توصيلة» لا عمولةَ فيها — **فحصّتُها من الأجرة.** (هجرة 0436 تنقل
 	// قيمةَ `delivery.platform_percent` القديمة إلى الأربعة نسبةً كما كانت.)
+	//
+	// **ونسبةٌ وحدةٌ لكلّ أنواع التوصيل** (قرارُ المالك ٢٠٢٦-١٢-١٠) — مفتاحٌ مطفأٌ افتراضاً،
+	// وشغّالاً تُقرأ حصّةُ `delivery.share_all` لكلّ نوعٍ بدل حصّته (`orders.platformShare`)،
+	// وتختفي الحصصُ الخمسُ من الشاشة. الإكراميّةُ وأجرةُ المتجر التاني لا تتبدّلان.
+	{Key: "delivery.share_unified", Group: GroupDrivers, Kind: KindBool, Default: false, Sensitive: true},
+	{Key: "delivery.share_all_mode", Group: GroupDrivers, Kind: KindChoice,
+		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"true"}}},
+	{Key: "delivery.share_all", Group: GroupDrivers, Kind: KindMoney,
+		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"true"}}},
 	{Key: "delivery.share_standard_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true},
+		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	{Key: "delivery.share_standard", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
+		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	{Key: "delivery.share_merchant_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true},
+		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	{Key: "delivery.share_merchant", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
+		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	{Key: "delivery.share_purchase_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true},
+		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	{Key: "delivery.share_purchase", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
+		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	{Key: "delivery.share_amanah_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true},
+		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	{Key: "delivery.share_amanah", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
+		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	// **وحصّتُها من أجرة «طلب واتساب»** (قرارُ المالك ٢٠٢٦-١١-٠٥) — كانت حصّةَ «لدي توصيلة»؛
 	// وافتراضُها قيمتُها يومَ النشر (هجرة `0507` تنسخها).
 	{Key: "delivery.share_whatsapp_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true},
+		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 	{Key: "delivery.share_whatsapp", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
+		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
+		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
 
 	// **وأجرةُ الكيلومتر تُضاف فوق `delivery.fee` لا بدلاً منه** —
 	// **ورقمان لمعنًى واحدٍ يفترقان**: من أطفأ المفتاحَ رجع إلى الأساس
