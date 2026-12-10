@@ -273,12 +273,12 @@ const PANELS: { key: string; topic: string; label: string; gate?: PanelGate }[] 
   { key: "zones", topic: "coverage", label: m.terms.zones, gate: "general" },
   { key: "whatsapp", topic: "whatsapp", label: m.admin.nav.whatsapp, gate: "security" },
   { key: "broadcast", topic: "whatsapp", label: m.admin.broadcast.title, gate: "content" },
-];
   { key: "storeMessage", topic: "whatsapp", label: m.admin.nav.storeMessage, gate: "content" },
   // **طلباتٌ انتقلت من القائمة الجانبيّة** (قرارُ المالك ٢٠٢٦-١٢-١٠) — شارتُها على بند الإعدادات.
   { key: "branchRequests", topic: "merchants", label: m.admin.nav.branchRequests, gate: "merchants" },
   { key: "captainApplications", topic: "drivers", label: m.admin.nav.captainApplications, gate: "drivers" },
   { key: "shiftRequests", topic: "drivers", label: m.admin.nav.shiftRequests, gate: "drivers" },
+];
 
 function visibleIn(s: Setting, all: Setting[]): boolean {
   if (!s.show_when) return true;
@@ -340,9 +340,9 @@ export default function SettingsPage() {
   // كان الموضوعُ يُفتح لكلّ من يملك العامّةَ فيُردّ ٤٠٣.
   const canWa = can("settings.security.manage");
   const canContent = can("content.manage");
-  const gateOk = (g?: PanelGate) =>
   const canMerchants = can("merchants.verify");
   const canDrivers = can("drivers.read");
+  const gateOk = (g?: PanelGate) =>
     !g ||
     (g === "general"
       ? isAdmin
@@ -426,10 +426,10 @@ export default function SettingsPage() {
   const allTopics = useMemo(
     () => [
       ...topics,
-      ...(isAdmin ? ["coverage"] : []),
       // **وموضوعا التجّار والكباتن لمن يملك طلباتِهما** حتى لو لم يرجعهما الخادمُ له.
       ...(canMerchants && !topics.includes("merchants") ? ["merchants"] : []),
       ...(canDrivers && !topics.includes("drivers") ? ["drivers"] : []),
+      ...(isAdmin ? ["coverage"] : []),
       ...(canWa || canContent ? ["whatsapp"] : []),
       ...(canRoles ? ["roles"] : []),
     ],
@@ -701,8 +701,8 @@ function TopicBody({
   onSaved: () => void;
 }) {
   // **طريقةُ حصّة المنصّة تُعرض داخل بطاقة رقمها** — فلا بطاقتان لشيءٍ واحد.
-  const companions = new Set(
   const { can } = useAuth();
+  const companions = new Set(
     list.filter((s) => SHARE_VALUE.test(s.key)).map((s) => modeKeyOf(s.key)),
   );
   const items = list.filter(
@@ -737,7 +737,6 @@ function TopicBody({
             <CampaignsPanel />
           </section>
         )}
-        {!canWa && !canContent && (
         {canContent && (
           <section className="surface space-y-3 p-4">
             <div>
@@ -747,6 +746,7 @@ function TopicBody({
             <StoreMessagePanel />
           </section>
         )}
+        {!canWa && !canContent && (
           <EmptyBlock icon={IconLock} title={topicLabel(topic)} text={U.noAccessTopic} />
         )}
       </>
@@ -771,7 +771,6 @@ function TopicBody({
       row(s)
     );
   };
-  return (
   const queue = (title: string, panel: ReactNode) => (
     <section className="surface space-y-3 p-4">
       <h2 className="heading-card">{title}</h2>
@@ -780,8 +779,8 @@ function TopicBody({
   );
   const hasQueues =
     (topic === "merchants" && can("merchants.verify")) || (topic === "drivers" && can("drivers.read"));
+  return (
     <>
-      {topic === "money" && <MoneyExample version={list} />}
       {topic === "merchants" &&
         can("merchants.verify") &&
         queue(m.admin.nav.branchRequests, <BranchRequestsPanel />)}
@@ -792,6 +791,7 @@ function TopicBody({
             {queue(m.admin.nav.shiftRequests, <ShiftRequestsPanel />)}
           </>
         )}
+      {topic === "money" && <MoneyExample version={list} />}
 
       {/* **الدوامُ والإيقافُ أوّلُ الإطلاق** (تدقيقُ ٢٠٢٦-١٠-٢٧) — كان زرُّ «أوقف المنصّة» بعد ٢٣ بطاقة،
           **وساعةُ بداية اليوم جنبه** لأنّها لازم تمشي مع ساعة فتح الدوام. */}
