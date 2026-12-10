@@ -149,9 +149,13 @@ func (s *Server) handleApproveWABotOrder(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s.touch("orders", "ops")
-	// **والزبونُ يُقال له رقمُ طلبه وأجرتُه** (قرارُ المالك ٢٠٢٦-١١-٢٧) — وهو راسلنا للتوّ.
+	// **والزبونُ يُقال له رقمُ طلبه وأجرتُه** (قرارُ المالك ٢٠٢٦-١١-٢٧) — وهو راسلنا للتوّ. **وطلبٌ ينتظر
+	// موقعَ المستلِم لا أجرةَ تُقال له بعد** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — تصله حين يصل الموقع.
 	if phone := s.waBotChatPhone(r.Context(), o); phone != "" {
 		text := waBotApprovedMsg(o)
+		if s.waLocationHeld(r.Context(), o.ID) {
+			text = fmt.Sprintf(waBotApprovedWaitText, o.Number)
+		}
 		go func() {
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 20*time.Second)
 			defer cancel()
@@ -192,11 +196,28 @@ func waBotApprovedMsg(o *orders.Order) string {
 	return fmt.Sprintf(waBotApprovedText, o.Number, o.DeliveryFee)
 }
 
+// waBotApprovedWaitText **الموافقةُ والطلبُ ينتظر موقعَ المستلِم** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — بلا أجرة:
+// تُقال حين يصل الموقع (`zoneFeeNotice`).
+const waBotApprovedWaitText = "تمت الموافقة على طلبك رقم #%d ✅ أجرة التوصيل بتتحدد لما يوصلنا موقع المستلم، ومنبعتلك ياها برسالة."
+
+// waLocationHeld **أينتظر الطلبُ موقعَ زبونه؟** (`wa_location_hold`) — وعطبُ القراءة «لا».
+func (s *Server) waLocationHeld(ctx context.Context, orderID string) bool {
+	var held bool
+	if err := s.pg.QueryRow(ctx, `SELECT wa_location_hold FROM orders WHERE id = $1`, orderID).Scan(&held); err != nil {
+		return false
+	}
+	return held
+}
+
 // waOrderFeeText **رسالةُ الزبون حين يُدخل الموظّفُ طلبَه من اللوحة** — رقمُه وأجرةُ التوصيل.
 const waOrderFeeText = "تم تسجيل طلبك رقم #%d. أجرة التوصيل: %d ل.س."
 
 // waOrderRegisteredText **طلبٌ بلا أجرة مكتوبة** — التسجيلُ وحدَه (قرارُ المالك ٢٠٢٦-١٢-٠١).
 const waOrderRegisteredText = "تم تسجيل طلبك رقم #%d ✅ لما يكون الكابتن بالطريق لعندك منبعتلك رسالة."
+
+// waOrderWaitLocationText **طلبٌ ينتظر موقعَ الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — التسجيلُ بلا أجرة، والأجرةُ
+// تصله حين يصل موقعُه (`zoneFeeNotice`). وتتبعها رسالةُ طلب الموقع إن لم يُطلب قبلها.
+const waOrderWaitLocationText = "تم تسجيل طلبك رقم #%d ✅ أجرة التوصيل بتتحدد من موقعك، ومنبعتلك ياها لما يوصلنا موقعك."
 
 // waFrom **«من متجر فلان»** (قرارُ المالك ٢٠٢٦-١٢-٠١: «لازم يعرف مين الي بدو الموقع وليش») — سطرٌ
 // بآخر الرسالة باسم المتجر، وبلا اسم الرسالة كما هي.

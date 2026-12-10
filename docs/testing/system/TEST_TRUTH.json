@@ -21,7 +21,7 @@
       "reward",
       "topup"
     ],
-    "notify_sites": 163,
+    "notify_sites": 164,
     "notify_targeted": 87,
     "publish_rooms": [
       "customer",
@@ -33,8 +33,8 @@
     "setting_defs": 346,
     "behaviour_settings": 299,
     "order_fields": 158,
-    "test_files": 896,
-    "test_funcs": 3441
+    "test_files": 897,
+    "test_funcs": 3449
   },
   "flows": [
     {
@@ -30903,6 +30903,54 @@
     {
       "name": "TestWAORD032_LocationArrivesAfterPickup",
       "file": "internal/qa/wa_location_after_pickup_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAZF01_StaffPinHeldUntilCustomerLocation",
+      "file": "internal/qa/wa_location_hold_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAZF02_ManualFeeFinalAndDispatched",
+      "file": "internal/qa/wa_location_hold_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAZF03_OutsideCoverageStaysHeldStaffForces",
+      "file": "internal/qa/wa_location_hold_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAZF04_CustomerLocationBeforeCreate",
+      "file": "internal/qa/wa_location_hold_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAZF05_BotOrderApproveWithoutFee",
+      "file": "internal/qa/wa_location_hold_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAZF06_BotAmanahSendWaitsRecipient",
+      "file": "internal/qa/wa_location_hold_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAZF07_AmanahReceiveAndDashboardAmanah",
+      "file": "internal/qa/wa_location_hold_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestWAZF08_SwitchOffAsToday",
+      "file": "internal/qa/wa_location_hold_test.go",
       "package": "qa",
       "orphan": true
     },

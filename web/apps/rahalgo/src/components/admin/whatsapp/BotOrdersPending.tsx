@@ -69,6 +69,8 @@ interface WaQuote {
   fee: number;
   fee_min: number;
   fee_max: number;
+  /** **مفتاحُ أجرة المنطقة مشتعل** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — الأجرةُ اختياريّة: فارغةً من موقع الزبون. */
+  zone_fee_mode?: boolean;
 }
 
 export function BotOrdersPending({ refresh, onChanged }: { refresh: number; onChanged: () => void }) {
@@ -121,8 +123,9 @@ export function BotOrdersPending({ refresh, onChanged }: { refresh: number; onCh
   async function approve(o: BotRow) {
     if (busyId) return;
     const raw = (fees[o.id] ?? "").replace(/\D/g, "");
-    const fee = raw === "" ? NaN : Number(raw);
-    if (!Number.isFinite(fee) || fee <= 0) {
+    const zoneMode = quote?.zone_fee_mode === true;
+    const fee = raw === "" ? (zoneMode ? 0 : NaN) : Number(raw);
+    if (!Number.isFinite(fee) || fee < 0 || (fee === 0 && !zoneMode)) {
       setMsg({ tone: "error", text: B.feeBad });
       return;
     }
@@ -132,8 +135,13 @@ export function BotOrdersPending({ refresh, onChanged }: { refresh: number; onCh
     setBusyId(o.id);
     setMsg(null);
     try {
-      await api(`/api/v1/admin/whatsapp-orders/${o.id}/approve`, { method: "POST", body: JSON.stringify(body) });
-      setMsg({ tone: "success", text: fill(B.approved, { n: o.number }) });
+      const r = await api<{ order?: { status?: string } }>(`/api/v1/admin/whatsapp-orders/${o.id}/approve`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      // **وطلبٌ بقي «مقبولاً» ينتظر موقعاً ناقصاً** — لم يُرسَل للكباتن بعد.
+      const held = r?.order?.status === "accepted";
+      setMsg({ tone: "success", text: fill(held ? B.approvedHold : B.approved, { n: o.number }) });
       onChanged();
     } catch (e) {
       setMsg({ tone: "error", text: errorText(e) });
@@ -279,9 +287,10 @@ export function BotOrdersPending({ refresh, onChanged }: { refresh: number; onCh
                 value={fees[o.id] ?? ""}
                 dir="ltr"
                 inputMode="numeric"
-                placeholder={quote ? String(quote.fee) : undefined}
+                placeholder={quote && !quote.zone_fee_mode ? String(quote.fee) : undefined}
                 onChange={(e) => setFees((s) => ({ ...s, [o.id]: e.target.value }))}
               />
+              {quote?.zone_fee_mode && <p className="text-xs text-ink-muted">{B.feeZoneHint}</p>}
               {quote && (
                 <p className="text-xs text-ink-muted">
                   {fill(B.feeRange, { min: fmtNum(quote.fee_min), max: fmtNum(quote.fee_max) })}

@@ -36,13 +36,18 @@ export default function WhatsAppOrdersPage() {
         sent && (
           <Alert tone="success">
             <span className="flex flex-wrap items-center gap-2">
-              {fill(sent.pickupPending ? W.sentAmanahTitle : W.sent, { n: sent.number })}
+              {fill(sent.pickupPending ? W.sentAmanahTitle : sent.locationHold ? W.sentHoldTitle : W.sent, {
+                n: sent.number,
+              })}
               <OpenOrderLink id={sent.id} />
             </span>
             {/* **بلا موقع: العنوانُ المكتوب، والموقعُ يصل السائقَ حين يبعته المستلِم** (ملحق ٢٠٢٦-١١-٠٥). */}
             {/* **وأمانةٌ تنتظر موقعَ صاحبها لم تنزل بعد** (قرارُ المالك ٢٠٢٦-١١-١١). */}
+            {/* **وطلبٌ ينتظر موقعَ الزبون لم ينزل بعد** (قرارُ المالك ٢٠٢٦-١٢-٠٩). */}
             {sent.pickupPending ? (
               <span className="mt-1 block">{W.sentAmanahPending}</span>
+            ) : sent.locationHold ? (
+              <span className="mt-1 block">{W.sentHold}</span>
             ) : (
               sent.noPoint && <span className="mt-1 block">{W.sentNoPoint}</span>
             )}

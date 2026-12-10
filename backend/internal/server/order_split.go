@@ -342,12 +342,27 @@ func (s *Server) handleZoneFee(w http.ResponseWriter, r *http.Request) {
 }
 
 // zoneFeeNotice **وصل موقعُ زبون الواتساب فصارت أجرتُه أجرةَ منطقته** — «صارت الأجرة N ليرة».
-func (s *Server) zoneFeeNotice(ctx context.Context, orderID string, fee int64) {
+//
+// **و`held`: الطلبُ كان ينتظر الموقع** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — لم يسمع الزبونُ بأجرةٍ قبلها، فالرسالةُ
+// تقولها أوّلَ مرّة (`waZoneFeeFirstText`). **وتصل من راسلنا**: في «أبعت أمانة» من البوت هو المرسِل
+// (`pickup_phone`) لا المستلِم.
+func (s *Server) zoneFeeNotice(ctx context.Context, orderID string, fee int64, held bool) {
 	var phone string
-	if err := s.pg.QueryRow(ctx, `SELECT COALESCE(recipient_phone, '') FROM orders WHERE id = $1 AND origin = 'whatsapp'`,
-		orderID).Scan(&phone); err != nil || strings.TrimSpace(phone) == "" {
+	var number int64
+	if err := s.pg.QueryRow(ctx, `
+		SELECT COALESCE(CASE WHEN wa_bot AND wa_amanah AND amanah_direction = 'send' THEN pickup_phone
+		                     ELSE recipient_phone END, ''), number
+		  FROM orders WHERE id = $1 AND origin = 'whatsapp'`,
+		orderID).Scan(&phone, &number); err != nil || strings.TrimSpace(phone) == "" {
 		return
 	}
 	s.touch("order", "ops")
-	s.sendText(context.WithoutCancel(ctx), phone, fmt.Sprintf(splitFeeText, fee))
+	text := fmt.Sprintf(splitFeeText, fee)
+	if held {
+		text = fmt.Sprintf(waZoneFeeFirstText, number, fee)
+	}
+	s.sendText(context.WithoutCancel(ctx), phone, text)
 }
+
+// waZoneFeeFirstText **أجرةُ التوصيل أوّلَ مرّة** — وصل الموقعُ والطلبُ كان ينتظره (قرارُ المالك ٢٠٢٦-١٢-٠٩).
+const waZoneFeeFirstText = "وصل الموقع ✅ أجرة التوصيل لطلبك رقم #%d: %d ل.س."

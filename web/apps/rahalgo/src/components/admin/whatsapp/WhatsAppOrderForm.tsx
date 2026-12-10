@@ -41,6 +41,8 @@ interface WaQuote {
   fee_min: number;
   fee_max: number;
   fee_required: boolean;
+  /** **مفتاحُ أجرة المنطقة مشتعل** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — الأجرةُ فارغةٌ افتراضاً وتُحسب من موقع الزبون. */
+  zone_fee_mode?: boolean;
 }
 
 /** **ما يقوله الإنشاءُ للصفحة** — و`pickupPending` أمانةٌ تنتظر موقعَ صاحبها. */
@@ -49,6 +51,8 @@ export interface WaSent {
   number: number;
   noPoint: boolean;
   pickupPending: boolean;
+  /** **ينتظر موقعَ الزبون** — لم ينزل للكباتن، والأجرةُ من موقعه (٢٠٢٦-١٢-٠٩). */
+  locationHold: boolean;
 }
 
 /** **نقطةُ صاحب الأمانة من رابطٍ ملصق** — `resolve-location`. */
@@ -187,7 +191,9 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
   /** **رقمٌ بلا مفتاحٍ ولا صفر** — لمقارنة رقمي الطرفين (والمحرّكُ يحرسها أيضاً: `wa_same_phone`). */
   const digits = (v: string) => v.replace(/\D/g, "").replace(/^(00963|963|0)/, "");
   const feeValue = feeText.trim() === "" ? null : Number(feeText.replace(/\D/g, ""));
-  const feeOk = feeValue != null && feeValue > 0;
+  // **ومفتاحُ أجرة المنطقة مشتعلاً الأجرةُ اختياريّة** — فارغةً من موقع الزبون، ومكتوبةً يدويّةٌ نهائيّة.
+  const zoneMode = quote?.zone_fee_mode === true;
+  const feeOk = (zoneMode && feeValue == null) || (feeValue != null && feeValue > 0);
   const hasStore = storeKind === "ours" ? !!store : !!storeName.trim();
   const samePhone = amanah && !!senderPhone.trim() && digits(senderPhone) === digits(phone);
   // **فواصلُ الآلاف تُهمَل والفاصلةُ العشريّةُ العربيّة (U+066B) نقطة** — والأرقامُ تُكتب لاتينيّة.
@@ -253,7 +259,13 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
         }
       } else if (storeKind === "ours" && store) body.store_id = store.id;
       else body.store_name = storeName.trim();
-      const r = await api<{ id: string; number: number; has_point?: boolean; pickup_pending?: boolean }>(
+      const r = await api<{
+        id: string;
+        number: number;
+        has_point?: boolean;
+        pickup_pending?: boolean;
+        location_hold?: boolean;
+      }>(
         "/api/v1/admin/whatsapp-orders",
         {
           method: "POST",
@@ -263,7 +275,13 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
       );
       clearAttempt(SLOT);
       reset();
-      onSent({ id: r.id, number: r.number, noPoint: r.has_point !== true, pickupPending: r.pickup_pending === true });
+      onSent({
+        id: r.id,
+        number: r.number,
+        noPoint: r.has_point !== true,
+        pickupPending: r.pickup_pending === true,
+        locationHold: r.location_hold === true,
+      });
     } catch (e) {
       if (isDecided(e)) clearAttempt(SLOT);
       setError(errorText(e));
@@ -457,12 +475,18 @@ export function WhatsAppOrderForm({ onSent }: { onSent: (o: WaSent) => void }) {
               error={tried && !feeOk ? W.required : undefined}
               onChange={(e) => setFeeText(e.target.value)}
             />
-            {quote && (
+            {quote && !zoneMode && (
               <span className="pb-2 text-sm text-ink-muted">
                 {fill(W.feeBase, { fee: fmtMoney(quote.fee) })} · {fill(W.feeRange, { min: fmtNum(quote.fee_min), max: fmtNum(quote.fee_max) })}
               </span>
             )}
+            {quote && zoneMode && (
+              <span className="pb-2 text-sm text-ink-muted">
+                {W.feeZoneHint} · {fill(W.feeRange, { min: fmtNum(quote.fee_min), max: fmtNum(quote.fee_max) })}
+              </span>
+            )}
           </div>
+          {zoneMode && <p className="text-sm text-ink-muted">{W.feeZoneManual}</p>}
           {amanah ? (
             <div className="space-y-2">
               <div className="flex flex-wrap items-end gap-2">

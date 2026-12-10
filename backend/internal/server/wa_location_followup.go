@@ -80,7 +80,7 @@ func (s *Server) repairWALocations(ctx context.Context) int {
 		   AND l.received_at <  now() - make_interval(secs => $1)
 		   AND l.received_at >  now() - interval '1 day'
 		   AND o.origin = 'whatsapp'
-		   AND ((l.target = 'dropoff' AND NOT o.dropoff_known AND o.delivered_at IS NULL)
+		   AND ((l.target = 'dropoff' AND (NOT o.dropoff_known OR o.wa_location_hold) AND o.delivered_at IS NULL)
 		     OR (l.target = 'pickup' AND o.wa_amanah AND o.pickup_override IS NULL
 		         AND o.picked_up_at IS NULL))
 		   AND o.closed_at IS NULL
@@ -160,8 +160,9 @@ func (s *Server) SweepWALocationFollowUp(ctx context.Context) int {
 		        SELECT 1 FROM orders o
 		         WHERE o.id = l.order_id AND o.delivered_at IS NULL AND o.closed_at IS NULL
 		           -- **وصاحبُ الأمانة يُذكَّر ما دامت نقطةُ الاستلام مجهولة** (٢٠٢٦-١١-١١).
+		           -- **وطلبٌ ينتظر موقعَ زبونه ولو فيه دبّوسُ الموظّف** (٢٠٢٦-١٢-٠٩).
 		           AND CASE WHEN l.target = 'pickup' THEN o.pickup_override IS NULL
-		                    ELSE NOT o.dropoff_known END))
+		                    ELSE NOT o.dropoff_known OR o.wa_location_hold END))
 		 ORDER BY l.created_at
 		 LIMIT $3`, minutes, int(waLocFollowUpWindow.Seconds()), waLocFollowUpBatch)
 	if err != nil {

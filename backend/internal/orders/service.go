@@ -61,7 +61,8 @@ type Service struct {
 	notify    Notifier
 	logger    *slog.Logger
 	// zoneFeeNotice **رسالةُ الزبون حين تصير أجرتُه أجرةَ منطقته** (٢٠٢٦-١٢-٠٦) — `SetZoneFeeNotice`.
-	zoneFeeNotice func(ctx context.Context, orderID string, fee int64)
+	// `held`: **الطلبُ كان ينتظر الموقع** — أوّلُ مرّةٍ يسمع الزبونُ بالأجرة (٢٠٢٦-١٢-٠٩).
+	zoneFeeNotice func(ctx context.Context, orderID string, fee int64, held bool)
 	// offers الخصومُ السارية — **تُقرأ لحظةَ بناء الطلب.**
 	//
 	// **وواجهةٌ ضيّقةٌ لا حزمةٌ كاملة**: هذا المحرّكُ يسأل سؤالاً واحداً —

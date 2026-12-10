@@ -99,9 +99,13 @@ const WAAmanahSenderName = "صاحب الأمانة"
 // أوّلاً وتُحبس حتّى يصل؛ الآن يُقال له «لديك أمانة» عند الموافقة، **ويُطلب موقعُه المباشرُ حين يتوجّه
 // الكابتنُ إليه** (`SweepWAPartyLiveNudge`).
 //
+// **وطلبُ واتسابٍ ينتظر موقعَ زبونه** (`wa_location_hold`، قرارُ المالك ٢٠٢٦-١٢-٠٩: «بيستنى لحتى يوصل
+// الموقع») — مفتاحُ أجرة المنطقة مشتعل، والأجرةُ من الموقع الذي يبعثه الزبونُ بنفسه وحدَه: لا ينزل
+// للكباتن قبله، **وينزل وحدَه حين يصل داخلَ التغطية** (`releaseWhatsAppHold`).
+//
 // و`p` بادئةُ الجدول (`o.` أو فارغ).
 func WAHeldSQL(p string) string {
-	return "(" + p + "wa_amanah AND " + p + "pickup_override IS NULL)"
+	return "((" + p + "wa_amanah AND " + p + "pickup_override IS NULL) OR " + p + "wa_location_hold)"
 }
 
 // WAFeeRangeError **أجرةٌ معدَّلةٌ خارجَ حدَّيها** — `delivery.custom_fee_min/max`، والحدّان
@@ -132,9 +136,15 @@ type WhatsAppOrderInput struct {
 	// ما بيوقف على الموقع»): يُنشأ بالعنوان المكتوب، **والتغطيةُ والدوامُ من نقطة المتجر ومنطقته،
 	// والأجرةُ يكتبها الموظّف** (`Fee` إلزاميّة). والموقعُ إن وصل بعدها كُتب في الطلب
 	// (`ApplyWhatsAppShared`).
-	Lat, Lng   *float64
-	DriverNote string
-	// Fee **أجرةٌ عدّلها الموظّف** — وnil: المحسوبة. **وبلا موقعٍ للمستلِم إلزاميّة.**
+	Lat, Lng *float64
+	// CustomerPoint **`Lat/Lng` موقعٌ بعثه الزبونُ بنفسه على الواتساب** (ردُّه على طلب الموقع قبل الإنشاء)
+	// — لا دبّوسُ الموظّف ولا عنوانٌ محفوظ. **ومفتاحُ أجرة المنطقة مشتعلاً لا تُحسب الأجرةُ إلّا منه**
+	// (قرارُ المالك ٢٠٢٦-١٢-٠٩)، وبلاه ينتظر الطلبُ موقعَه (`LocationHold`).
+	CustomerPoint bool
+	DriverNote    string
+	// Fee **أجرةٌ عدّلها الموظّف** — وnil: المحسوبة. **وبلا موقعٍ للمستلِم إلزاميّة** (والمفتاحُ مطفأ).
+	// **ومفتاحُ أجرة المنطقة مشتعلاً: المكتوبةُ يدويّةٌ نهائيّة** (`fee_manual`) والطلبُ ينزل بها فوراً،
+	// **وnil: الأجرةُ من موقع الزبون حين يصل** والطلبُ ينتظره (قرارُ المالك ٢٠٢٦-١٢-٠٩).
 	Fee *int64
 
 	// Amanah **«أمانة من شخص»** (قرارُ المالك ٢٠٢٦-١١-١١) — الاستلامُ من صاحب الأمانة لا من متجر:
@@ -175,6 +185,9 @@ type WhatsAppQuote struct {
 	// يقول للنموذج أن يكتبها الموظّف** (ملحقُ المالك ٢٠٢٦-١١-٠٥، ب).
 	HasPoint    bool `json:"has_point"`
 	FeeRequired bool `json:"fee_required"`
+	// ZoneFeeMode **مفتاحُ أجرة المنطقة مشتعل** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — خانةُ الأجرة فارغةٌ افتراضاً:
+	// «الأجرة بتتحدد لما يبعت الزبون موقعه»، والمكتوبةُ فيها يدويّةٌ نهائيّة.
+	ZoneFeeMode bool `json:"zone_fee_mode"`
 }
 
 // WhatsAppCreated **ما وقع في الإنشاء** — للردّ وللتدقيق.
@@ -192,6 +205,9 @@ type WhatsAppCreated struct {
 	// Amanah/PickupKnown **أمانةٌ، وأعُرفت نقطةُ صاحبها؟** — وبلاها يولد «مقبولاً» لا في الطابور.
 	Amanah      bool
 	PickupKnown bool
+	// LocationHold **ينتظر موقعَ الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — «مقبولٌ» لا يراه كابتن، **ولا
+	// أجرةَ تُقال للزبون** حتّى يصل موقعُه (`releaseWhatsAppHold`).
+	LocationHold bool
 }
 
 // waStore **المتجرُ كما يُكتب على الطلب.**
@@ -305,9 +321,6 @@ type waPricing struct {
 	// anchorLat/anchorLng **نقطةٌ تُحكم منها التغطيةُ والمنطقة** — المستلِمُ ثمّ المتجرُ ثمّ مركزُ أوّل
 	// منطقةٍ فعّالة (`waCityAnchor`). وهي نقطةُ التسليم «غيرُ المعروفة» حتّى يصل الموقع.
 	anchorLat, anchorLng float64
-	// zonePending **أجرةُ المنطقة تنتظر موقعَ الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — المفتاحُ مشتعلٌ والطلبُ
-	// بلا موقع: أجرةُ اليوم الآن، وأجرةُ المنطقة حين يصل الموقع (`applyWhatsAppZoneFee`).
-	zonePending bool
 }
 
 // waCityAnchor **مركزُ أوّل منطقةٍ فعّالة** — لطلبٍ لا نقطةَ فيه أصلاً: متجرٌ غيرُ تابعٍ باسمه
@@ -375,14 +388,13 @@ func (s *Service) whatsAppPricing(ctx context.Context, q dbtx.Querier,
 	}
 	p.zone = zone
 	// **وأجرةُ منطقة الزبون تسبق** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — بموقعه وحدَه، وبلاه أجرةُ اليوم حتّى يصل.
+	// **وبلاه أجرةُ اليوم مؤقّتةً، والطلبُ ينتظر موقعَ الزبون** (٢٠٢٦-١٢-٠٩، `CreateWhatsAppOrderIn`).
 	if hasPoint {
 		if zf, ok := s.zoneFeeOf(ctx, q, zone); ok {
 			p.fee, p.basis, p.computed = zf, FeeBasisZone, true
 			p.pct, p.fixed = s.platformShare(ctx, q, ShareWhatsApp)
 			return p, nil
 		}
-	} else {
-		p.zonePending = s.zoneFeesOn(ctx, q)
 	}
 	if store.known && hasPoint {
 		if p.fee, p.distanceM, err = s.whatsAppFee(ctx, q, store.lat, store.lng, lat, lng); err != nil {
@@ -452,12 +464,13 @@ func (s *Service) QuoteWhatsAppOrder(ctx context.Context, storeID string,
 	}
 	driverFee := DriverFeeWithShare(p.fee, p.pct, p.fixed)
 	lo, hi := s.whatsAppFeeBounds(ctx, s.db)
+	zoneMode := s.zoneFeesOn(ctx, s.db)
 	return &WhatsAppQuote{
 		Fee: p.fee, FeeBasis: p.basis, DistanceM: int64(p.distanceM), ZoneName: p.zone.Name,
 		SharePercent: p.pct, ShareFixed: p.fixed,
 		DriverFee: driverFee, PlatformShare: p.fee - driverFee,
 		FeeMin: lo, FeeMax: hi,
-		HasPoint: hasPoint, FeeRequired: !p.computed,
+		HasPoint: hasPoint, FeeRequired: !p.computed && !zoneMode, ZoneFeeMode: zoneMode,
 	}, nil
 }
 
@@ -538,8 +551,21 @@ func (s *Service) CreateWhatsAppOrderIn(ctx context.Context, tx dbtx.Querier,
 	if err != nil {
 		return nil, err
 	}
+	// ══════════════════════════════════════════════════════════════════
+	// **الأجرةُ من موقع الزبون وحدَه** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — والمفتاحُ مشتعل
+	// ══════════════════════════════════════════════════════════════════
+	//
+	//	أجرةٌ مكتوبة          ⇐ يدويّةٌ نهائيّة (`fee_manual`)، وينزل للكباتن فوراً
+	//	موقعٌ بعثه الزبون     ⇐ أجرةُ منطقته (أو أجرةُ اليوم إن لم تكن لها أجرة)، وينزل فوراً
+	//	غيرُهما (دبّوسُ الموظّف أو لا شيء) ⇐ **ينتظر موقعَه** «مقبولاً»: الأجرةُ الآن مؤقّتةٌ لا تُقال
+	//	                        للزبون، والدبّوسُ للتغطية والمنطقة وحدَهما (`wa_location_hold`)
+	//
+	// **والمفتاحُ مطفأً لا يتبدّل شيء.**
+	zoneOn := s.zoneFeesOn(ctx, tx)
+	hold := zoneOn && in.Fee == nil && !(hasPoint && in.CustomerPoint)
+	manual := zoneOn && in.Fee != nil
 	// **ولا أجرةَ تُحسب بلا النقطتين** — يكتبها الموظّف (ملحقُ المالك ٢٠٢٦-١١-٠٥، ب).
-	if !p.computed && in.Fee == nil {
+	if !p.computed && in.Fee == nil && !hold {
 		return nil, ErrWAFeeRequired
 	}
 	// **ونقطةُ التسليم بلا موقعٍ «غيرُ معروفة»** — نقطةُ المتجر أو مركزُ المدينة (`anchor`)، سابقةُ
@@ -556,10 +582,10 @@ func (s *Service) CreateWhatsAppOrderIn(ctx context.Context, tx dbtx.Querier,
 	// **وبلا موقعٍ لا محسوبةَ أصلاً** — فالمكتوبةُ تمرّ بالحدّين دائماً، **ولا تكون صفراً**: سائقٌ
 	// يُرسَل بلا أجر.
 	fee := p.fee
-	typed := in.Fee != nil && (*in.Fee != p.fee || !p.computed)
+	typed := in.Fee != nil && (manual || *in.Fee != p.fee || !p.computed)
 	if typed {
 		lo, hi := s.whatsAppFeeBounds(ctx, tx)
-		if *in.Fee < lo || (hi > 0 && *in.Fee > hi) || *in.Fee < 0 || (!p.computed && *in.Fee == 0) {
+		if *in.Fee < lo || (hi > 0 && *in.Fee > hi) || *in.Fee < 0 || ((!p.computed || manual) && *in.Fee == 0) {
 			return nil, &WAFeeRangeError{Min: lo, Max: hi}
 		}
 		fee = *in.Fee
@@ -578,7 +604,7 @@ func (s *Service) CreateWhatsAppOrderIn(ctx context.Context, tx dbtx.Querier,
 	// (`ApplyWhatsAppPickup`)، **والآلةُ تحرس النزولَ قبله** (`ErrWAPickupPending`). **وثمنُ الأمانة
 	// موثَّقٌ من الإنشاء** (صفرٌ أو المبلغُ المكتوب، ٢٠٢٦-١١-٢٧) — فلا يُسأل السائقُ عنه بمكان الاستلام.
 	status := StDispatching
-	if in.Amanah && !store.known {
+	if (in.Amanah && !store.known) || hold {
 		status = StAccepted
 	}
 
@@ -596,7 +622,7 @@ func (s *Service) CreateWhatsAppOrderIn(ctx context.Context, tx dbtx.Querier,
 	}
 	out := &WhatsAppCreated{ComputedFee: p.fee, Fee: fee, DriverFee: driverFee,
 		StoreName: store.name, PickupMerchantID: store.merchantID, HasPoint: hasPoint,
-		Amanah: in.Amanah, PickupKnown: store.known}
+		Amanah: in.Amanah, PickupKnown: store.known, LocationHold: hold}
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO orders (kind, origin, created_by, pickup_merchant_id,
 		                    pickup_name, pickup_phone, pickup_address, pickup_override,
@@ -637,9 +663,11 @@ func (s *Service) CreateWhatsAppOrderIn(ctx context.Context, tx dbtx.Querier,
 		status, in.Amanah).Scan(&out.ID, &out.Number); err != nil {
 		return nil, err
 	}
-	// **وأجرةُ المنطقة تنتظر الموقع** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — `zone_fee.go`.
-	if p.zonePending {
-		if _, err := tx.Exec(ctx, `UPDATE orders SET zone_fee_pending = true WHERE id = $1`, out.ID); err != nil {
+	// **وأجرةُ المنطقة تنتظر موقعَ الزبون، والطلبُ معها** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — والمكتوبةُ يدويّة.
+	if hold || manual {
+		if _, err := tx.Exec(ctx, `
+			UPDATE orders SET zone_fee_pending = $2, wa_location_hold = $2, fee_manual = (fee_manual OR $3)
+			 WHERE id = $1`, out.ID, hold, manual); err != nil {
 			return nil, err
 		}
 	}
@@ -658,10 +686,15 @@ func (s *Service) CreateWhatsAppOrderIn(ctx context.Context, tx dbtx.Querier,
 	// **ولحظةُ الميلاد تُقيَّد** — والفاعلُ الموظّفُ الذي كتبه، **والحالُ الأولى الطابور** (أو «مقبول»
 	// لأمانةٍ تنتظر موقعَ صاحبها).
 	birthNote := whatsAppBirthNote
+	if hold {
+		birthNote = whatsAppHoldBirthNote
+	}
 	if in.Amanah {
 		birthNote = whatsAppAmanahBirthNote
 		if !store.known {
 			birthNote = whatsAppAmanahWaitNote
+		} else if hold {
+			birthNote = whatsAppAmanahHoldNote
 		}
 	}
 	if _, err := tx.Exec(ctx, `
@@ -683,6 +716,9 @@ const whatsAppBirthNote = "طلب واتساب"
 const (
 	whatsAppAmanahBirthNote = "أمانة واتساب"
 	whatsAppAmanahWaitNote  = "أمانة واتساب — بانتظار موقع صاحب الأمانة"
+	// whatsAppHoldBirthNote/whatsAppAmanahHoldNote **ينتظر موقعَ الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٩).
+	whatsAppHoldBirthNote  = "طلب واتساب — ناطر موقع الزبون"
+	whatsAppAmanahHoldNote = "أمانة واتساب — ناطرة موقع المستلم"
 )
 
 // AfterWhatsAppOrder **ما لا يقع إلّا بعد التثبيت** — البثُّ والعرضُ الأوّل على السائقين.
@@ -881,29 +917,51 @@ func (s *Service) applyWhatsAppShared(ctx context.Context, orderID string, lat, 
 	var number int64
 	var driverID *string
 	var status string
-	var sendAmanah bool
+	var sendAmanah, held bool
+	// **وطلبٌ ينتظر موقعَ زبونه يُكتب فيه الموقعُ ولو كان فيه دبّوسُ الموظّف** (٢٠٢٦-١٢-٠٩) — الدبّوسُ
+	// للتغطية وحدَها، وموقعُ الزبون نقطةُ التسليم.
 	err := s.db.QueryRow(ctx, `
 		UPDATE orders
 		   SET dropoff = ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography,
 		       dropoff_known = true, zone_id = COALESCE($4::uuid, zone_id), updated_at = now()
 		 WHERE id = $1 AND origin = 'whatsapp'
 		   AND delivered_at IS NULL AND closed_at IS NULL
-		   AND (NOT $5 OR NOT dropoff_known)
+		   AND (NOT $5 OR NOT dropoff_known OR wa_location_hold)
 		RETURNING number, driver_id::text, status,
-		          wa_amanah AND amanah_direction = 'send' AND pickup_override IS NOT NULL`,
-		orderID, lat, lng, zoneID, onlyUnknown).Scan(&number, &driverID, &status, &sendAmanah)
+		          wa_amanah AND amanah_direction = 'send' AND pickup_override IS NOT NULL,
+		          wa_location_hold`,
+		orderID, lat, lng, zoneID, onlyUnknown).Scan(&number, &driverID, &status, &sendAmanah, &held)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
+	// ══════════════════════════════════════════════════════════════════
+	// **الطلبُ ينتظر هذا الموقع** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — داخلَ التغطية: الأجرةُ منه، ورسالتُها
+	// للزبون، وينزل للكباتن. وخارجَها: يبقى ينتظر ويُخبَر المكتب.
+	// ══════════════════════════════════════════════════════════════════
+	if held {
+		if waPointOutside(covered, cerr) {
+			s.afterWhatsAppRecipientChange(ctx, orderID, driverID, number, waLocationArrivedTitle, "")
+			if s.notify != nil {
+				s.notify.NotifyOps(ctx, notifications.Input{
+					Kind: notifications.KindOrder, Title: waLocationOutsideTitle,
+					Body:   "#" + itoa(number) + " — " + waHoldOutsideBody,
+					Entity: "order", EntityID: orderID, Href: "/dashboard/orders",
+				})
+			}
+			return true, nil
+		}
+		s.releaseWhatsAppHold(ctx, orderID, lat, lng)
+		return true, nil
+	}
 	// **وأجرةُ المنطقة تنتظر هذا الموقع** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — تصير أجرةَ الطلب ما لم تكن يدويّة،
 	// **ويُخبَر الزبونُ برقمها** (`SetZoneFeeNotice`). وعطبُها لا يُسقط كتابةَ الموقع.
 	if res, err := s.applyWhatsAppZoneFee(ctx, orderID, lat, lng); err != nil {
 		s.logger.Warn("طلب واتساب: أجرةُ المنطقة بعد الموقع لم تقع", "order", orderID, "error", err)
 	} else if res != nil && s.zoneFeeNotice != nil {
-		s.zoneFeeNotice(ctx, orderID, res.NewFee-res.Waived)
+		s.zoneFeeNotice(ctx, orderID, res.NewFee-res.Waived, false)
 	}
 	// **«إرسال أمانة» من البوت تنتظر موقعَ المستلِم** (قرارُ المالك ٢٠٢٦-١١-٢٧) — «مقبولةٌ» بعد موافقة الإدارة
 	// لا تراها الكباتن؛ فإن وصل موقعُه داخلَ التغطية نزلت للطابور كما تنزل أمانةُ «الاستلام» بموقع صاحبها.
@@ -927,6 +985,97 @@ func (s *Service) applyWhatsAppShared(ctx context.Context, orderID string, lat, 
 		})
 	}
 	return true, nil
+}
+
+// waHoldOutsideBody **إخبارُ المكتب بموقع زبونٍ خارجَ التغطية والطلبُ ينتظره** (٢٠٢٦-١٢-٠٩).
+const waHoldOutsideBody = "موقع الزبون وصل برّا التغطية — الطلب لسّا ناطر وما نزل للكباتن، شوفوا إذا بنقدر نوصل (عدّلوا الأجرة ونزّلوه بإيدكن، أو ألغوه)"
+
+// waLocationDispatchNote **سطرُ السجلّ لنزول الطلب بعد وصول موقع زبونه** (٢٠٢٦-١٢-٠٩).
+const waLocationDispatchNote = "وصل موقع الزبون — نزل للكباتن"
+
+// releaseWhatsAppHold **وصل موقعُ الزبون داخلَ التغطية والطلبُ ينتظره** (قرارُ المالك ٢٠٢٦-١٢-٠٩):
+//
+//	١ الأجرةُ منه — أجرةُ منطقته، وبلا أجرةٍ للمنطقة أجرةُ اليوم بالمسافة من نقطة الاستلام (إن عُرفت)،
+//	  و«صاروا طلبين» فوقها. **والأجرةُ اليدويّةُ لا تُمسّ** (`fee_manual`).
+//	٢ تُمحى العلامتان — مرّةً واحدة: كاتبان معاً لا يُرسلان الرسالةَ مرّتين.
+//	٣ رسالةُ الأجرة للزبون — **أوّلُ مرّةٍ يسمع بها** (`SetZoneFeeNotice`، `held`).
+//	٤ ينزل للكباتن — ما لم تنتظر أمانةٌ موقعَ صاحبها بعد (`WAHeldSQL`).
+//
+// **وتعثُّرُ الأجرة يُبقيه منتظراً** — لا ينزل بأجرةٍ لم تُحسب من موقعه؛ والمكتبُ يراه «ناطر موقع الزبون».
+func (s *Service) releaseWhatsAppHold(ctx context.Context, orderID string, lat, lng float64) {
+	var manual bool
+	var fee int64
+	var pLat, pLng *float64
+	if err := s.db.QueryRow(ctx, `
+		SELECT fee_manual, delivery_fee + promo_delivery_waived,
+		       ST_Y(pickup_override::geometry), ST_X(pickup_override::geometry)
+		  FROM orders WHERE id = $1`, orderID).Scan(&manual, &fee, &pLat, &pLng); err != nil {
+		s.logger.Warn("طلب واتساب: قراءةُ الطلب بعد موقع الزبون سقطت", "order", orderID, "error", err)
+		return
+	}
+	if !manual {
+		base, ok, err := s.waLocationFee(ctx, lat, lng, pLat, pLng)
+		if err != nil {
+			s.logger.Warn("طلب واتساب: أجرةُ موقع الزبون لم تُحسب — يبقى ناطراً", "order", orderID, "error", err)
+			return
+		}
+		if ok {
+			_, _, err := s.editDeliveryFee(ctx, "", orderID, EditFeeRequest{Reason: zoneFeeReason}, nil,
+				&autoFee{fee: func(ctx context.Context, tx pgx.Tx, row autoFeeRow) (int64, error) {
+					return base + row.SplitFee, nil
+				}})
+			if err != nil && !errors.Is(err, ErrOrderEditNoChange) && !errors.Is(err, ErrFeeManualLocked) {
+				s.logger.Warn("طلب واتساب: كتابةُ أجرة موقع الزبون سقطت — يبقى ناطراً", "order", orderID, "error", err)
+				return
+			}
+		}
+	}
+	tag, err := s.db.Exec(ctx, `
+		UPDATE orders SET wa_location_hold = false, zone_fee_pending = false, updated_at = now()
+		 WHERE id = $1 AND wa_location_hold`, orderID)
+	if err != nil {
+		s.logger.Warn("طلب واتساب: مسحُ الانتظار سقط", "order", orderID, "error", err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		return
+	}
+	var status string
+	var waiting bool
+	if err := s.db.QueryRow(ctx, `SELECT status, delivery_fee, `+WAHeldSQL("")+` FROM orders WHERE id = $1`, orderID).
+		Scan(&status, &fee, &waiting); err != nil {
+		s.logger.Warn("طلب واتساب: قراءةُ الطلب بعد الأجرة سقطت", "order", orderID, "error", err)
+		return
+	}
+	if s.zoneFeeNotice != nil {
+		s.zoneFeeNotice(ctx, orderID, fee, true)
+	}
+	if status == StAccepted && !waiting {
+		if _, err := s.Transition(ctx, "", []string{"ops"}, orderID, StDispatching, waLocationDispatchNote); err != nil {
+			s.logger.Warn("طلب واتساب: النزولُ بعد موقع الزبون تعثّر — ينتظر المكتب", "order", orderID, "error", err)
+		}
+		return
+	}
+	if o, err := s.GetByID(ctx, orderID); err == nil {
+		s.publishOrder(o)
+	}
+}
+
+// waLocationFee **أجرةُ التوصيل من موقع الزبون** — أجرةُ منطقته إن كانت لها، وإلّا أجرةُ «طلب واتساب»
+// بالمسافة من نقطة الاستلام إن عُرفت (`whatsAppFee`). **وبلا الاثنين لا شيء**: تبقى الأجرةُ القائمة.
+func (s *Service) waLocationFee(ctx context.Context, lat, lng float64, pLat, pLng *float64) (int64, bool, error) {
+	zf, ok, err := s.ZoneFeeAt(ctx, s.db, lat, lng)
+	if err != nil || ok {
+		return zf, ok, err
+	}
+	if pLat == nil || pLng == nil || !ValidPoint(*pLat, *pLng) {
+		return 0, false, nil
+	}
+	fee, _, err := s.whatsAppFee(ctx, s.db, *pLat, *pLng, lat, lng)
+	if err != nil {
+		return 0, false, err
+	}
+	return fee, fee > 0, nil
 }
 
 // ══════════════════════════════════════════════════════════════════════

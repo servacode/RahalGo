@@ -18,6 +18,10 @@ package orders
 // تُعفي من غيرها. **ولا قيدَ في الدفتر يتبدّل** — الرقمُ وحدَه.
 //
 // **والطلبُ القائمُ لا يُعاد تسعيرُه** — إلّا طلبَ الواتساب حين يصل موقعُ زبونه (`zone_fee_pending`).
+//
+// **وأجرةُ طلب الواتساب من موقع الزبون وحدَه** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — لا دبّوسُ الموظّف ولا العنوانُ
+// المكتوب: بلا أجرةٍ يكتبها الموظّف ينتظر الطلبُ «مقبولاً» حتّى يصل موقعُه (`wa_location_hold`)، ثمّ
+// تُكتب أجرتُه وتُقال له أوّلَ مرّة وينزل للكباتن (`releaseWhatsAppHold`). وكذا موافقةُ طلب البوت.
 
 import (
 	"context"
@@ -67,6 +71,8 @@ func (s *Service) ZoneFeeAt(ctx context.Context, q dbtx.Querier, lat, lng float6
 
 // SetZoneFeeNotice **يربط رسالةَ الزبون حين تتبدّل أجرتُه بموقعه** — الواتسابُ في الخادم (`main`).
 // `fee` ما يدفعه الزبونُ للتوصيل بعدها.
-func (s *Service) SetZoneFeeNotice(f func(ctx context.Context, orderID string, fee int64)) {
+//
+// و`held` **الطلبُ كان ينتظر موقعَ الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — فالرسالةُ أوّلُ ما يسمعه عن الأجرة.
+func (s *Service) SetZoneFeeNotice(f func(ctx context.Context, orderID string, fee int64, held bool)) {
 	s.zoneFeeNotice = f
 }

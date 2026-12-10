@@ -138,27 +138,31 @@ func (s *Server) markWAAmanah(ctx context.Context, list []orders.Order, views []
 	for i := range list {
 		ids[i] = list[i].ID
 	}
-	pending := map[string]bool{}
+	// **و«ناطر موقع الزبون»** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — `location_hold`: لم ينزل للكباتن بعد.
+	type mark struct{ amanah, pending, hold bool }
+	marks := map[string]mark{}
 	rows, err := s.pg.Query(ctx, `
-		SELECT id::text, pickup_override IS NULL FROM orders WHERE id = ANY($1::uuid[]) AND wa_amanah`, ids)
+		SELECT id::text, wa_amanah, wa_amanah AND pickup_override IS NULL, wa_location_hold
+		  FROM orders WHERE id = ANY($1::uuid[]) AND (wa_amanah OR wa_location_hold)`, ids)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id string
-		var p bool
-		if err := rows.Scan(&id, &p); err != nil {
+		var m mark
+		if err := rows.Scan(&id, &m.amanah, &m.pending, &m.hold); err != nil {
 			return err
 		}
-		pending[id] = p
+		marks[id] = m
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
 	for i := range views {
-		p, amanah := pending[list[i].ID]
-		views[i] = withExtra(views[i], map[string]any{"wa_amanah": amanah, "pickup_pending": amanah && p})
+		m := marks[list[i].ID]
+		views[i] = withExtra(views[i], map[string]any{"wa_amanah": m.amanah, "pickup_pending": m.pending,
+			"location_hold": m.hold})
 	}
 	return nil
 }
@@ -380,7 +384,8 @@ func (s *Server) handleCreateWhatsAppOrder(w http.ResponseWriter, r *http.Reques
 					return IdempotentBody{}, err
 				}
 				if covered {
-					in.Lat, in.Lng = lat, lng
+					// **موقعٌ بعثه الزبونُ بنفسه** — منه وحدَه أجرةُ المنطقة (قرارُ المالك ٢٠٢٦-١٢-٠٩).
+					in.Lat, in.Lng, in.CustomerPoint = lat, lng, true
 				} else {
 					late = &[2]float64{*lat, *lng}
 				}
@@ -398,8 +403,11 @@ func (s *Server) handleCreateWhatsAppOrder(w http.ResponseWriter, r *http.Reques
 		}
 		// **وبلا طلب موقعٍ ولا نقطةٍ يُطلبان من الزبون تلقائيّاً** (قرارُ المالك ٢٠٢٦-١١-٠٦: «الموقع
 		// والعنوان يطلبهم البوت») — صفٌّ مربوطٌ بالطلب في المعاملة نفسِها، **والرسالةُ بعد التثبيت.**
+		//
+		// **وطلبٌ ينتظر موقعَ زبونه يُطلب منه ولو كان فيه دبّوسُ الموظّف** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — الأجرةُ
+		// والنزولُ للكباتن من موقعه وحدَه.
 		var auto *waAutoLocReq
-		if locReqID == "" && !c.HasPoint && late == nil {
+		if locReqID == "" && (!c.HasPoint || c.LocationHold) && late == nil {
 			a, err := newWALocReqTx(ctx, q, actor, phone, c.StoreName, c.ID, locReqModeWhatsApp)
 			if err != nil {
 				return IdempotentBody{}, err
@@ -432,6 +440,7 @@ func (s *Server) handleCreateWhatsAppOrder(w http.ResponseWriter, r *http.Reques
 			"amanah":             c.Amanah,
 			"pickup_known":       c.PickupKnown,
 			"sender_request":     sender != nil,
+			"location_hold":      c.LocationHold,
 		}); err != nil {
 			return IdempotentBody{}, err
 		}
@@ -442,7 +451,9 @@ func (s *Server) handleCreateWhatsAppOrder(w http.ResponseWriter, r *http.Reques
 			// من سؤال النموذج كُتب في الطلب، **فلا تقول الشاشةُ «نزل بالعنوان المكتوب».**
 			// pickup_pending **أمانةٌ تنتظر موقعَ صاحبها** — لم تنزل للسائقين بعد.
 			Payload: map[string]any{"id": id, "number": c.Number, "has_point": c.HasPoint || late != nil,
-				"amanah": c.Amanah, "pickup_pending": c.Amanah && !c.PickupKnown},
+				"amanah": c.Amanah, "pickup_pending": c.Amanah && !c.PickupKnown,
+				// location_hold **ينتظر موقعَ الزبون** — لم ينزل للكباتن، والأجرةُ من موقعه (٢٠٢٦-١٢-٠٩).
+				"location_hold": c.LocationHold},
 			AfterCommit: func() {
 				ctx := context.WithoutCancel(r.Context())
 				// **والموقعُ الواصلُ خارجَ التغطية يُكتب قبل العرض على السائقين** — ويُخبَر المكتب.
@@ -468,8 +479,13 @@ func (s *Server) handleCreateWhatsAppOrder(w http.ResponseWriter, r *http.Reques
 				if c.Amanah {
 					text = "amanah"
 				}
+				//
+				// **وطلبٌ ينتظر موقعَ الزبون لا أجرةَ تُقال فيه** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — التسجيلُ وحدَه ثمّ
+				// طلبُ الموقع، والأجرةُ حين يصل (`zoneFeeNotice`).
 				if strings.TrimSpace(phone) != "" {
 					switch {
+					case !c.Amanah && c.LocationHold:
+						s.sendText(ctx, phone, waFrom(fmt.Sprintf(waOrderWaitLocationText, c.Number), c.StoreName))
 					case !c.Amanah && c.Fee > 0:
 						s.sendText(ctx, phone, waFrom(fmt.Sprintf(waOrderFeeText, c.Number, c.Fee), c.StoreName))
 					case auto != nil:

@@ -313,6 +313,8 @@ func (s *Service) createWABotAmanah(ctx context.Context, in WABotOrderInput) (*W
 
 // ApproveWABotOrder **الموظّفُ يكتب الأجرةَ ويوافق** ⇒ مقبولٌ ثمّ الطابور (فالكباتن).
 //
+// **ومفتاحُ أجرة المنطقة مشتعلاً الأجرةُ اختياريّة** (`fee` صفر) — من موقع الزبون، أو ينتظره (٢٠٢٦-١٢-٠٩).
+//
 // **الأجرةُ بحدّي أجرة الطلب الخاصّ وحصّةِ «طلب واتساب»** كما في نموذج الواتساب، **واسمُ المتجر
 // يُصحَّح إن كُتب.** والتدقيقُ (`audit`) في معاملة الأجرة نفسِها.
 func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string, fee int64, storeName string,
@@ -332,12 +334,61 @@ func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string
 		if err != nil {
 			return err
 		}
+		// ══════════════════════════════════════════════════════════════
+		// **ومفتاحُ أجرة المنطقة مشتعلاً: الأجرةُ من موقع الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٩)
+		// ══════════════════════════════════════════════════════════════
+		//
+		//	أجرةٌ مكتوبة                ⇐ يدويّةٌ نهائيّة، وينزل كما اليوم
+		//	بلا أجرة وموقعُ التسليم معروف ⇐ أجرةُ منطقته — موقعٌ بعثه هو للبوت (الطلب، و«أستقبل»)
+		//	                                أو بعثه المستلِمُ قبل الموافقة («أبعت»)؛ ومنطقةٌ بلا أجرة:
+		//	                                يكتبها الموظّف كما اليوم
+		//	بلا أجرة وموقعُ المستلِم لم يصل («أبعت») ⇐ ينتظره «مقبولاً» بأجرةٍ مؤقّتةٍ لا تُقال للزبون
+		//
+		// **والمفتاحُ مطفأً لا يتبدّل شيء.**
+		zoneOn := s.zoneFeesOn(ctx, tx)
+		typed := fee > 0
+		var hold bool
+		if zoneOn && !typed {
+			var known bool
+			var dLat, dLng, pLat, pLng *float64
+			if err := tx.QueryRow(ctx, `
+				SELECT dropoff_known, ST_Y(dropoff::geometry), ST_X(dropoff::geometry),
+				       ST_Y(pickup_override::geometry), ST_X(pickup_override::geometry)
+				  FROM orders WHERE id = $1`, orderID).Scan(&known, &dLat, &dLng, &pLat, &pLng); err != nil {
+				return err
+			}
+			if known && dLat != nil && dLng != nil {
+				zf, ok, err := s.ZoneFeeAt(ctx, tx, *dLat, *dLng)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return ErrWAFeeRequired
+				}
+				fee = zf
+			} else {
+				// **أجرةٌ مؤقّتةٌ لا تُقال** — منطقةُ نقطة الاستلام أو أساسُ «طلب واتساب»؛ وتُكتب حين يصل.
+				hold = true
+				if pLat != nil && pLng != nil {
+					if zf, ok, err := s.ZoneFeeAt(ctx, tx, *pLat, *pLng); err != nil {
+						return err
+					} else if ok {
+						fee = zf
+					}
+				}
+				if fee <= 0 {
+					fee = s.whatsAppFeeRule(ctx, tx).Base
+				}
+			}
+		}
 		if fee <= 0 {
 			return ErrWAFeeRequired
 		}
-		lo, hi := s.whatsAppFeeBounds(ctx, tx)
-		if fee < lo || (hi > 0 && fee > hi) {
-			return &WAFeeRangeError{Min: lo, Max: hi}
+		if typed {
+			lo, hi := s.whatsAppFeeBounds(ctx, tx)
+			if fee < lo || (hi > 0 && fee > hi) {
+				return &WAFeeRangeError{Min: lo, Max: hi}
+			}
 		}
 		pct, fixed := s.platformShare(ctx, tx, ShareWhatsApp)
 		if fixed > 0 && fixed >= fee {
@@ -350,6 +401,13 @@ func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string
 			       pickup_name = COALESCE(NULLIF($6, ''), pickup_name)
 			 WHERE id = $1`, orderID, fee, driverFee, pct, fixed, storeName); err != nil {
 			return err
+		}
+		if zoneOn {
+			if _, err := tx.Exec(ctx, `
+				UPDATE orders SET zone_fee_pending = $2, wa_location_hold = $2, fee_manual = (fee_manual OR $3)
+				 WHERE id = $1`, orderID, hold, typed); err != nil {
+				return err
+			}
 		}
 		if audit != nil {
 			return audit(ctx, tx)

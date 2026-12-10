@@ -74,6 +74,8 @@ interface WaRow {
   /** **«أمانة من شخص»، وانتظارُها موقعَ صاحبها** (قرارُ المالك ٢٠٢٦-١١-١١) — غلافُ القائمة. */
   wa_amanah?: boolean;
   pickup_pending?: boolean;
+  /** **ناطر موقع الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — «مقبول» ما نزل للكباتن، والأجرةُ من موقعه. */
+  location_hold?: boolean;
   /** **نقطتا الأمانة وطرفاها** (قرارُ المالك ٢٠٢٦-١١-١٢) — صندوقا «الاستلام من» و«التسليم لـ». */
   merchant_phone?: string;
   customer_phone?: string;
@@ -107,6 +109,7 @@ export function RecentWhatsAppOrders({ refresh }: { refresh: number }) {
   const [addrTarget, setAddrTarget] = useState<WaRow | null>(null);
   const [addrText, setAddrText] = useState("");
   const [swapTarget, setSwapTarget] = useState<WaRow | null>(null);
+  const [dispatchFor, setDispatchFor] = useState<WaRow | null>(null);
   const [assignFor, setAssignFor] = useState<WaRow | null>(null);
   // **«بدّل السائق» = اختيارُ السائق الجديد بنفس النافذة** (طلبُ المالك ٢٠٢٦-١١-٠٩) — لا رجوعَ للتوزيع.
   const [swapFor, setSwapFor] = useState<WaRow | null>(null);
@@ -219,6 +222,31 @@ export function RecentWhatsAppOrders({ refresh }: { refresh: number }) {
     }
   }
 
+  /** **«نزّل للكباتن»** — طلبٌ ينتظر موقعَ الزبون ينزّله الموظّفُ بيده بسببٍ يُسجَّل (قرارُ المالك ٢٠٢٦-١٢-٠٩). */
+  async function dispatchNow() {
+    if (!dispatchFor || busy) return;
+    if (!reason.trim()) {
+      setErr(W.dispatchNowReason);
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    try {
+      await api(`/api/v1/admin/orders/${dispatchFor.id}/transition`, {
+        method: "POST",
+        body: JSON.stringify({ to: "dispatching", note: reason.trim() }),
+      });
+      setDone(fill(W.dispatched, { n: dispatchFor.number }));
+      setDispatchFor(null);
+      setReason("");
+      void load();
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** **«بدّل السائق»** — يُعاد للطابور بسببٍ يُسجَّل، ثمّ يُختار سائقٌ أو يُترك للتوزيع. */
   async function releaseDriver() {
     if (!swapTarget || busy) return;
@@ -304,6 +332,7 @@ export function RecentWhatsAppOrders({ refresh }: { refresh: number }) {
                   </Link>
                   <StatusBadge domain="order" status={o.status} />
                   {o.wa_amanah && <Badge variant="info">{W.amanahBadge}</Badge>}
+                  {o.location_hold && <Badge variant="warning">{W.locationHold}</Badge>}
                 </span>
               }
               meta={
@@ -383,6 +412,20 @@ export function RecentWhatsAppOrders({ refresh }: { refresh: number }) {
                       {W.changeDriver}
                     </Button>
                   )}
+                  {o.location_hold && o.status === "accepted" && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setDispatchFor(o);
+                        setReason("");
+                        setErr("");
+                        setDone("");
+                      }}
+                    >
+                      {W.dispatchNow}
+                    </Button>
+                  )}
                   {CANCELLABLE.has(o.status) && (
                     <Button
                       size="sm"
@@ -442,6 +485,24 @@ export function RecentWhatsAppOrders({ refresh }: { refresh: number }) {
             busy={busy}
             tone="danger"
             saveLabel={W.cancelConfirm}
+          />
+        </div>
+      </Modal>
+
+      <Modal
+        open={dispatchFor !== null}
+        onClose={() => setDispatchFor(null)}
+        title={dispatchFor ? fill(W.dispatchNowTitle, { n: dispatchFor.number }) : W.dispatchNow}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-ink-muted">{W.dispatchNowHint}</p>
+          <Textarea label={W.dispatchNowReason} value={reason} maxLength={300} autoGrow onChange={(e) => setReason(e.target.value)} />
+          {err && <Alert tone="error">{err}</Alert>}
+          <FormActions
+            onSave={() => void dispatchNow()}
+            onCancel={() => setDispatchFor(null)}
+            busy={busy}
+            saveLabel={W.dispatchNow}
           />
         </div>
       </Modal>

@@ -245,7 +245,10 @@ func zfSent(bot *wbBot, text string) bool {
 	return false
 }
 
-// zfWA **طلبُ واتسابٍ برقمٍ فريد** — وبلا موقعٍ إن طُلب.
+// zfWA **طلبُ واتسابٍ برقمٍ فريد** — وبلا موقعٍ إن طُلب (بلا أجرة: ينتظر موقعَ الزبون).
+//
+// **و`withPoint`: الزبونُ بعث موقعَه** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — دبّوسُ الموظّف لا يحدّد الأجرة، فيُكتب
+// موقعُ الزبون بعد الإنشاء كما يصل من الواتساب، فتُحسب أجرتُه وينزل.
 func zfWA(t *testing.T, h *Harness, w waFx, phone string, withPoint bool) string {
 	t.Helper()
 	b := w.body()
@@ -253,13 +256,18 @@ func zfWA(t *testing.T, h *Harness, w waFx, phone string, withPoint bool) string
 	if !withPoint {
 		delete(b, "lat")
 		delete(b, "lng")
-		b["fee"] = 500 // بلا موقعٍ يكتبها الموظّف — أجرةُ اليوم
 	}
-	return waCreated(t, waPost(t, h, w.md.admin.Token, b))
+	id := waCreated(t, waPost(t, h, w.md.admin.Token, b))
+	if withPoint {
+		if ok, err := h.Orders.ApplyWhatsAppShared(ctxBG(), id, w.md.dropLat, w.md.dropLng); err != nil || !ok {
+			t.Fatalf("موقعُ الزبون: %v %v", ok, err)
+		}
+	}
+	return id
 }
 
-// TestZFEE06_WhatsAppFeeBeforeAfterLocation **طلبُ الواتساب بأجرة اليوم حتّى يصل الموقع، ثمّ أجرةُ المنطقة
-// ورسالةُ «صارت الأجرة 150 ليرة» — والأجرةُ اليدويّة لا تتبدّل.**
+// TestZFEE06_WhatsAppFeeBeforeAfterLocation **طلبُ الواتساب بأجرةٍ مؤقّتةٍ ينتظر حتّى يصل الموقع، ثمّ أجرةُ
+// المنطقة ورسالتُها أوّلَ مرّة — والأجرةُ اليدويّة لا تتبدّل** (قرارُ المالك ٢٠٢٦-١٢-٠٩؛ تفصيلُه في `WAZF`).
 func TestZFEE06_WhatsAppFeeBeforeAfterLocation(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "ZFEE06-منطقة")
@@ -272,11 +280,13 @@ func TestZFEE06_WhatsAppFeeBeforeAfterLocation(t *testing.T) {
 	if fee, _, _, _ := zfOrder(t, h, zfWA(t, h, w, uniqPhone(), true)); fee != 150 {
 		t.Fatalf("واتساب بالموقع: %d — والمنتظَر 150", fee)
 	}
-	// بلا موقع: أجرةُ اليوم (٥٠٠) حتّى يصل.
+	// بلا موقع: أجرةُ اليوم (٥٠٠) مؤقّتةً حتّى يصل.
 	id := zfWA(t, h, w, uniqPhone(), false)
 	if fee, _, _, _ := zfOrder(t, h, id); fee != 500 {
 		t.Fatalf("واتساب قبل الموقع: %d — والمنتظَر 500", fee)
 	}
+	var number int64
+	_ = h.Pool.QueryRow(ctxBG(), `SELECT number FROM orders WHERE id = $1::uuid`, id).Scan(&number)
 	if ok, err := h.Orders.ApplyWhatsAppShared(ctxBG(), id, w.md.dropLat, w.md.dropLng); err != nil || !ok {
 		t.Fatalf("وصولُ الموقع: %v %v", ok, err)
 	}
@@ -284,15 +294,17 @@ func TestZFEE06_WhatsAppFeeBeforeAfterLocation(t *testing.T) {
 	if fee != 150 || manual {
 		t.Fatalf("بعد الموقع: أجرة %d يدويّة %v — والمنتظَر 150 وغيرُ يدويّة", fee, manual)
 	}
-	if !zfSent(bot, "صارت الأجرة 150 ليرة") {
+	if !zfSent(bot, "وصل الموقع ✅ أجرة التوصيل لطلبك رقم #"+itoa64(number)+": 150 ل.س.") {
 		t.Fatalf("**رسالةُ الزبون لم تُرسَل**: %v", bot.sent)
 	}
 
-	// الأجرةُ اليدويّة لا تتبدّل بالموقع.
-	id2 := zfWA(t, h, w, uniqPhone(), false)
-	if _, err := h.Pool.Exec(ctxBG(), `UPDATE orders SET fee_manual = true WHERE id = $1::uuid`, id2); err != nil {
-		t.Fatal(err)
-	}
+	// الأجرةُ اليدويّة (المكتوبةُ بالنموذج) لا تتبدّل بالموقع.
+	b := w.body()
+	b["recipient_phone"] = uniqPhone()
+	delete(b, "lat")
+	delete(b, "lng")
+	b["fee"] = 500
+	id2 := waCreated(t, waPost(t, h, w.md.admin.Token, b))
 	if _, err := h.Orders.ApplyWhatsAppShared(ctxBG(), id2, w.md.dropLat, w.md.dropLng); err != nil {
 		t.Fatal(err)
 	}
