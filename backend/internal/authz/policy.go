@@ -333,6 +333,7 @@ var adminPolicy = []Rule{
 	{"POST", "/obligation-requests/{id}/approve", FinanceManage},
 	{"POST", "/obligation-requests/{id}/reject", FinanceManage},
 	{"GET", "/profits", FinanceRead},
+	{"GET", "/profits/daily", FinanceRead}, // «اليوميّة» — سطرٌ لكلّ يوم حساب (٢٠٢٦-١٢-٠٩)
 	{"GET", "/expenses", FinanceRead},
 	{"GET", "/expenses/categories", FinanceRead},
 	{"POST", "/expenses", FinanceManage},

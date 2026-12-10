@@ -301,6 +301,7 @@ export const ADMIN_POLICY: ReadonlyArray<readonly [string, string, string]> = [
   ["GET", "/prizes/leaderboard", "offers.manage"],
   ["", "/prizes/store", "offers.manage"],
   ["GET", "/profits", "finance.read"],
+  ["GET", "/profits/daily", "finance.read"],
   ["GET", "/promo-approvals", "finance.read"],
   ["POST", "/promo-approvals/{id}/approve", "finance.manage"],
   ["POST", "/promo-approvals/{id}/reject", "finance.manage"],

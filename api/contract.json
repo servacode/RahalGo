@@ -6025,6 +6025,42 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/admin/profits/daily",
+      "handler": "handleProfitsDaily",
+      "auth": true,
+      "capability": "finance.read",
+      "response": [
+        {
+          "name": "basis",
+          "type": "string"
+        },
+        {
+          "name": "day_start_hour",
+          "type": "unknown"
+        },
+        {
+          "name": "days",
+          "type": "unknown"
+        },
+        {
+          "name": "today",
+          "type": "unknown"
+        },
+        {
+          "name": "total",
+          "type": "unknown"
+        },
+        {
+          "name": "zero_days",
+          "type": "unknown"
+        }
+      ],
+      "statuses": [
+        "StatusOK"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/admin/promo-approvals",
       "handler": "handleListPromoApprovals",
       "auth": true,

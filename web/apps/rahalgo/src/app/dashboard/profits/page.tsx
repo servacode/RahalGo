@@ -17,8 +17,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getMessages, defaultLocale, fmtNum, errorText, damascusDay } from "@rahalgo/i18n";
+import { getMessages, defaultLocale, fmtNum, fmtDate, errorText, damascusDay } from "@rahalgo/i18n";
 import {
+  AdminEmpty,
   Alert,
   Badge,
   Button,
@@ -58,8 +59,8 @@ const DAY = 24 * HOUR;
 /** **ساعةُ فتح الدوام قبل أوّل ردّ** — تقديرٌ يُصحَّح من الخادم (`day_start_hour`) فور وصوله. */
 const GUESS_HOUR = 9;
 
-type Tab = "platform" | "customers" | "reps" | "drivers" | "merchants";
-const TABS: readonly Tab[] = ["platform", "customers", "reps", "drivers", "merchants"];
+type Tab = "platform" | "daily" | "customers" | "reps" | "drivers" | "merchants";
+const TABS: readonly Tab[] = ["platform", "daily", "customers", "reps", "drivers", "merchants"];
 type Preset = "today" | "yesterday" | "week" | "month" | "lastMonth" | "all";
 const PRESETS: readonly Preset[] = ["today", "yesterday", "week", "month", "lastMonth", "all"];
 const PRESET_LABEL: Record<Preset, string> = {
@@ -93,6 +94,20 @@ interface Platform extends DayInfo {
   pending: number;
   outside: number;
   written_off?: number;
+}
+/** **سطرُ يومٍ في «اليوميّة»** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — يومُ حسابٍ من ساعة فتح الدوام. */
+interface DayRow {
+  day: string;
+  orders: number;
+  delivery_share: number;
+  commission: number;
+  total: number;
+}
+interface Daily extends DayInfo {
+  days: DayRow[];
+  total: DayRow;
+  /** **الأيّامُ الصفريّةُ معروضة** — في مدّةٍ محدودةٍ قصيرة؛ وإلّا أيّامُ الحركة وحدَها. */
+  zero_days: boolean;
 }
 interface Row {
   user_id: string;
@@ -212,7 +227,7 @@ const COL_LABEL: Record<string, string> = {
   store_earned: P.colStoreEarnedLedger,
 };
 /** **الرقمُ الأساسيُّ لكلّ تبويب** — إن لم يقله الخادم. */
-const PRIMARY: Record<Exclude<Tab, "platform">, string> = {
+const PRIMARY: Record<Exclude<Tab, "platform" | "daily">, string> = {
   customers: "spent",
   reps: "commission",
   drivers: "delivery",
@@ -353,11 +368,17 @@ export default function ProfitsPage() {
     ctl.current?.abort();
     const c = new AbortController();
     ctl.current = c;
-    const qs = new URLSearchParams({ tab, page: String(page) });
+    // **«اليوميّة» بمسارها** (`/admin/profits/daily`) — بالمدّة نفسِها، بلا صفحات.
+    const qs =
+      tab === "daily"
+        ? new URLSearchParams()
+        : new URLSearchParams({ tab, page: String(page) });
     if (from) qs.set("from", from);
     if (to) qs.set("to", to);
     setLoading(true);
-    api<DayInfo>(`/api/v1/admin/profits?${qs}`, { signal: c.signal })
+    const path =
+      tab === "daily" ? "/api/v1/admin/profits/daily" : "/api/v1/admin/profits";
+    api<DayInfo>(`${path}?${qs}`, { signal: c.signal })
       .then((d) => {
         if (c.signal.aborted) return;
         setFailed("");
@@ -381,6 +402,7 @@ export default function ProfitsPage() {
 
   const tabs: HeroTab<Tab>[] = [
     { key: "platform", label: P.tabPlatform, icon: IconWallet },
+    { key: "daily", label: P.tabDaily, icon: IconDate },
     { key: "customers", label: P.tabCustomers, icon: IconUser },
     { key: "reps", label: P.tabReps, icon: IconStatus },
     { key: "drivers", label: P.tabDrivers, icon: IconDriver },
@@ -400,6 +422,27 @@ export default function ProfitsPage() {
         rows.push([P.lineNet, d.net], [P.pending, d.pending], [P.outside, d.outside]);
         if (typeof d.written_off === "number") rows.push([P.writtenOff, d.written_off]);
         saveCsv(`profits-${span}.csv`, rows);
+      } else if (tab === "daily") {
+        const d = data as Daily;
+        const rows: (string | number)[][] = [
+          [
+            P.dailyDay,
+            P.dailyOrders,
+            `${P.dailyDelivery} (${CUR})`,
+            `${P.dailyCommission} (${CUR})`,
+            `${P.dailyTotal} (${CUR})`,
+          ],
+        ];
+        for (const r of d.days)
+          rows.push([r.day, r.orders, r.delivery_share, r.commission, r.total]);
+        rows.push([
+          P.dailySum,
+          d.total.orders,
+          d.total.delivery_share,
+          d.total.commission,
+          d.total.total,
+        ]);
+        saveCsv(`profits-daily-${span}.csv`, rows);
       } else {
         const withPhone = can("users.contact.read");
         const all: Row[] = [];
@@ -535,6 +578,8 @@ export default function ProfitsPage() {
                   : undefined
               }
             />
+          ) : tab === "daily" ? (
+            <DailyView d={data as Daily} hour={dayHour ?? GUESS_HOUR} />
           ) : (
             <PartyView
               d={data as Party}
@@ -842,7 +887,86 @@ function PlatformView({
   );
 }
 
-const PARTY_ICON: Record<Exclude<Tab, "platform">, typeof IconUser> = {
+/** **مبلغُ خانةٍ في الجدول** — رقمٌ في عزلٍ يساريّ، وصفرٌ رماديّ. */
+function Cell({ v, strong }: { v: number; strong?: boolean }) {
+  return (
+    <td
+      className={`p-2 whitespace-nowrap ${strong ? "font-bold" : ""} ${v === 0 ? "text-ink-muted" : ""}`}
+    >
+      <span dir="ltr" className="tabular-nums">
+        {v < 0 ? "−" : ""}
+        {fmtNum(Math.abs(v))}
+      </span>
+    </td>
+  );
+}
+
+/**
+ * **«اليوميّة»** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — سطرٌ لكلّ يوم حساب، الأحدثُ فوق، وسطرُ «المجموع» تحت.
+ * الأرقامُ من حساب الكشف نفسِه، فمجموعُها يساوي سطرَي العمولة وحصّة التوصيل في تبويب المنصّة.
+ */
+function DailyView({ d, hour }: { d: Daily; hour: number }) {
+  const days = d.days ?? [];
+  if (days.length === 0 || (d.total.orders === 0 && !d.zero_days)) {
+    return <AdminEmpty icon={IconDate} title={P.dailyEmpty} />;
+  }
+  return (
+    <Panel title={P.dailyTitle} note={`${P.dailyHead} ${CUR}`}>
+      <p className="mb-3 text-xs text-ink-muted">
+        {P.dailyNote.replace("{h}", fmtNum(hour))}
+      </p>
+      {!d.zero_days && (
+        <p className="mb-3 text-xs text-ink-muted">{P.dailyOnlyActive}</p>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-ink-muted">
+              <th className="p-2 text-start">{P.dailyDay}</th>
+              <th className="p-2 text-start">{P.dailyDelivery}</th>
+              <th className="p-2 text-start">{P.dailyCommission}</th>
+              <th className="p-2 text-start">{P.dailyTotal}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((r) => (
+              <tr key={r.day} className="border-t border-line-soft">
+                <td className="p-2 whitespace-nowrap">
+                  <span dir="ltr" className="tabular-nums">
+                    {fmtDate(`${r.day}T12:00:00Z`)}
+                  </span>
+                  {r.orders > 0 && (
+                    <span className="block text-xs text-ink-muted">
+                      {fmtNum(r.orders)} {P.dailyOrders}
+                    </span>
+                  )}
+                </td>
+                <Cell v={r.delivery_share} />
+                <Cell v={r.commission} />
+                <Cell v={r.total} strong />
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-line-soft bg-field font-bold">
+              <td className="p-2">
+                {P.dailySum}
+                <span className="block text-xs font-normal text-ink-muted">
+                  {fmtNum(d.total.orders)} {P.dailyOrders}
+                </span>
+              </td>
+              <Cell v={d.total.delivery_share} strong />
+              <Cell v={d.total.commission} strong />
+              <Cell v={d.total.total} strong />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
+const PARTY_ICON: Record<Exclude<Tab, "platform" | "daily">, typeof IconUser> = {
   customers: IconUser,
   reps: IconStatus,
   drivers: IconDriver,
@@ -863,7 +987,7 @@ function PartyView({
   canOpenStore,
 }: {
   d: Party;
-  tab: Exclude<Tab, "platform">;
+  tab: Exclude<Tab, "platform" | "daily">;
   page: number;
   onPage: (p: number) => void;
   showPhone: boolean;
