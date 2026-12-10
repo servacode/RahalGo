@@ -87,6 +87,10 @@ import WhatsAppPanel from "@/components/admin/settings/whatsapp";
 import AppStatusPanel from "@/components/admin/settings/app-status";
 import ReleasePanel from "@/components/admin/settings/release";
 import BroadcastPanel from "@/components/admin/BroadcastPanel";
+import StoreMessagePanel from "@/components/admin/StoreMessagePanel";
+import BranchRequestsPanel from "@/components/admin/BranchRequestsPanel";
+import CaptainApplicationsPanel from "@/components/admin/CaptainApplicationsPanel";
+import ShiftRequestsPanel from "@/components/admin/ShiftRequestsPanel";
 import CampaignsPanel from "@/components/admin/CampaignsPanel";
 import BannersPanel from "@/components/admin/settings/banners";
 import RolesScreen from "@/components/admin/roles/RolesScreen";
@@ -258,7 +262,7 @@ function effective(s: Setting, all: Setting[]): { unit?: string; max?: number; p
 }
 
 /** **الألواحُ المخصَّصةُ في المواضيع** — والبحثُ يجدها بأسمائها. */
-type PanelGate = "general" | "security" | "content";
+type PanelGate = "general" | "security" | "content" | "merchants" | "drivers";
 const PANELS: { key: string; topic: string; label: string; gate?: PanelGate }[] = [
   { key: "appStatus", topic: "launch", label: m.admin.appStatus.title },
   { key: "hours", topic: "launch", label: m.admin.platformHours.switch.title, gate: "general" },
@@ -270,6 +274,11 @@ const PANELS: { key: string; topic: string; label: string; gate?: PanelGate }[] 
   { key: "whatsapp", topic: "whatsapp", label: m.admin.nav.whatsapp, gate: "security" },
   { key: "broadcast", topic: "whatsapp", label: m.admin.broadcast.title, gate: "content" },
 ];
+  { key: "storeMessage", topic: "whatsapp", label: m.admin.nav.storeMessage, gate: "content" },
+  // **طلباتٌ انتقلت من القائمة الجانبيّة** (قرارُ المالك ٢٠٢٦-١٢-١٠) — شارتُها على بند الإعدادات.
+  { key: "branchRequests", topic: "merchants", label: m.admin.nav.branchRequests, gate: "merchants" },
+  { key: "captainApplications", topic: "drivers", label: m.admin.nav.captainApplications, gate: "drivers" },
+  { key: "shiftRequests", topic: "drivers", label: m.admin.nav.shiftRequests, gate: "drivers" },
 
 function visibleIn(s: Setting, all: Setting[]): boolean {
   if (!s.show_when) return true;
@@ -332,7 +341,18 @@ export default function SettingsPage() {
   const canWa = can("settings.security.manage");
   const canContent = can("content.manage");
   const gateOk = (g?: PanelGate) =>
-    !g || (g === "general" ? isAdmin : g === "security" ? canWa : canContent);
+  const canMerchants = can("merchants.verify");
+  const canDrivers = can("drivers.read");
+    !g ||
+    (g === "general"
+      ? isAdmin
+      : g === "security"
+        ? canWa
+        : g === "merchants"
+          ? canMerchants
+          : g === "drivers"
+            ? canDrivers
+            : canContent);
 
   const [list, setList] = useState<Setting[] | null>(null);
   const [topics, setTopics] = useState<string[]>([]);
@@ -407,10 +427,13 @@ export default function SettingsPage() {
     () => [
       ...topics,
       ...(isAdmin ? ["coverage"] : []),
+      // **وموضوعا التجّار والكباتن لمن يملك طلباتِهما** حتى لو لم يرجعهما الخادمُ له.
+      ...(canMerchants && !topics.includes("merchants") ? ["merchants"] : []),
+      ...(canDrivers && !topics.includes("drivers") ? ["drivers"] : []),
       ...(canWa || canContent ? ["whatsapp"] : []),
       ...(canRoles ? ["roles"] : []),
     ],
-    [topics, isAdmin, canWa, canContent, canRoles],
+    [topics, isAdmin, canWa, canContent, canRoles, canMerchants, canDrivers],
   );
 
   /** **عددُ بطاقات كلّ موضوع** — يُكتب على حبّته. */
@@ -437,7 +460,7 @@ export default function SettingsPage() {
     const panels = PANELS.filter((p) => gateOk(p.gate) && norm(p.label).includes(needle));
     return { keys, panels };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, list, isAdmin, canWa, canContent]);
+  }, [q, list, isAdmin, canWa, canContent, canMerchants, canDrivers]);
 
   if (!list && error) {
     return (
@@ -679,6 +702,7 @@ function TopicBody({
 }) {
   // **طريقةُ حصّة المنصّة تُعرض داخل بطاقة رقمها** — فلا بطاقتان لشيءٍ واحد.
   const companions = new Set(
+  const { can } = useAuth();
     list.filter((s) => SHARE_VALUE.test(s.key)).map((s) => modeKeyOf(s.key)),
   );
   const items = list.filter(
@@ -714,6 +738,15 @@ function TopicBody({
           </section>
         )}
         {!canWa && !canContent && (
+        {canContent && (
+          <section className="surface space-y-3 p-4">
+            <div>
+              <h2 className="heading-card">{m.admin.storeMessage.title}</h2>
+              <p className="text-sm text-ink-muted">{m.admin.storeMessage.hint}</p>
+            </div>
+            <StoreMessagePanel />
+          </section>
+        )}
           <EmptyBlock icon={IconLock} title={topicLabel(topic)} text={U.noAccessTopic} />
         )}
       </>
@@ -739,8 +772,26 @@ function TopicBody({
     );
   };
   return (
+  const queue = (title: string, panel: ReactNode) => (
+    <section className="surface space-y-3 p-4">
+      <h2 className="heading-card">{title}</h2>
+      {panel}
+    </section>
+  );
+  const hasQueues =
+    (topic === "merchants" && can("merchants.verify")) || (topic === "drivers" && can("drivers.read"));
     <>
       {topic === "money" && <MoneyExample version={list} />}
+      {topic === "merchants" &&
+        can("merchants.verify") &&
+        queue(m.admin.nav.branchRequests, <BranchRequestsPanel />)}
+      {topic === "drivers" &&
+        can("drivers.read") && (
+          <>
+            {queue(m.admin.nav.captainApplications, <CaptainApplicationsPanel />)}
+            {queue(m.admin.nav.shiftRequests, <ShiftRequestsPanel />)}
+          </>
+        )}
 
       {/* **الدوامُ والإيقافُ أوّلُ الإطلاق** (تدقيقُ ٢٠٢٦-١٠-٢٧) — كان زرُّ «أوقف المنصّة» بعد ٢٣ بطاقة،
           **وساعةُ بداية اليوم جنبه** لأنّها لازم تمشي مع ساعة فتح الدوام. */}
@@ -816,7 +867,7 @@ function TopicBody({
         );
       })}
 
-      {sections.length === 0 && topic !== "launch" && topic !== "apps" && (
+      {sections.length === 0 && topic !== "launch" && topic !== "apps" && !hasQueues && (
         <EmptyBlock icon={IconSettings} title={S.emptyGroup} text={U.emptyGroupHint} />
       )}
     </>

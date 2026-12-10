@@ -85,9 +85,8 @@ const ALL_NAV: NavItem[] = [
   // للسائقين مباشرةً. **للأدمن والموظفين بقدرته** — ويمنحها الأدمنُ لأيّ دورٍ من «الأدوار».
   { href: "/dashboard/whatsapp", label: m.admin.nav.whatsappOrders, icon: IconWhatsApp,
     caps: ["orders.whatsapp"] },
-  // **«رسالة للمتاجر»** (قرارُ المالك ٢٠٢٦-١١-١٨) — واتساب وإشعارُ التطبيق لكلّ المتاجر، بقدرة الإعلان نفسِها.
-  { href: "/dashboard/store-message", label: m.admin.nav.storeMessage, icon: IconWhatsApp,
-    caps: ["content.manage"] },
+  // **«رسالة للمتاجر» و«طلبات الفروع» و«طلبات الكباتن» و«طلبات سكّر الدوام» صارت ألواحاً في الإعدادات**
+  // (قرارُ المالك ٢٠٢٦-١٢-١٠) — وشاراتُها مجموعةٌ على بند الإعدادات؛ والروابطُ القديمةُ تحوّل إليها.
   // ══════════════════════════════════════════════════════════════════
   // **والحساباتُ ثالثاً — أهمُّ ما بعد الطلبات اليوم**
   // ══════════════════════════════════════════════════════════════════
@@ -129,15 +128,6 @@ const ALL_NAV: NavItem[] = [
     caps: ["emergencies.manage"] },
   { href: "/dashboard/leads", label: m.terms.leads, icon: IconSignup,
     caps: ["merchants.verify"] },
-  // **طلباتُ الفروع** — «أضف فرع» من صاحب المتجر أو المندوب، بقدرة طلبات الانضمام نفسِها، وشارتُها عددُ المنتظر.
-  { href: "/dashboard/branch-requests", label: m.admin.nav.branchRequests, icon: IconStore,
-    caps: ["merchants.verify"] },
-  // **طلباتُ تسجيل الكباتن** — من قائمة بوت الواتساب، وشارتُها عددُ الجديد.
-  { href: "/dashboard/captain-applications", label: m.admin.nav.captainApplications, icon: IconSignup,
-    caps: ["drivers.read"] },
-  // **طلباتُ سكّر الدوام** — الكابتن لا يسكّر قبل نهاية ساعات المنصّة، فيطلب والإدارةُ تقرّر (قرارُ المالك ٢٠٢٦-١٢-٠١).
-  { href: "/dashboard/shift-requests", label: m.admin.nav.shiftRequests, icon: IconHourglass,
-    caps: ["drivers.read"] },
   // **طلباتُ «صاروا طلبين»** — الأجرةُ لا تزيد حتّى تقبل الإدارة (قرارُ المالك ٢٠٢٦-١٢-٠٦).
   { href: "/dashboard/split-requests", label: m.admin.nav.splitRequests, icon: IconHourglass,
     caps: ["orders.intervene"] },
@@ -241,7 +231,9 @@ const ALL_NAV: NavItem[] = [
   },
   // **الإعداداتُ لمن يملك تعديلَ قسمٍ منها** — والأدوارُ موضوعٌ فيها (٢٠٢٦-١٠-٢٥) فتلوّنها.
   { href: "/dashboard/settings", label: m.terms.settings, icon: IconSettings,
-    caps: ["settings.general.manage", "settings.financial.manage", "settings.security.manage"],
+    // **ومعها قدراتُ الطلبات التي انتقلت إليها** — فمن يملك طابورَه يرى البابَ.
+    caps: ["settings.general.manage", "settings.financial.manage", "settings.security.manage",
+      "merchants.verify", "drivers.read", "content.manage"],
     activeAlso: ["/dashboard/roles"] },
 ];
 
@@ -368,14 +360,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     ["captain_application"],
     [canCaptainApps],
   );
+  // **طلباتُ سكّر الدوام المنتظرة** — الكابتنُ ينتظر القرارَ، فشارتُها لا تضيع (لا مسارَ عدٍّ لها، فيُقرأ الطابور).
+  const { data: shiftCount } = useLiveData<{ pending: number }>(
+    async () => {
+      if (!canCaptainApps) return { pending: 0 };
+      const r = await api<{ requests?: unknown[] }>("/api/v1/admin/shift-close-requests?status=pending");
+      return { pending: r.requests?.length ?? 0 };
+    },
+    ["drivers"],
+    [canCaptainApps],
+  );
   const navShown = useMemo(
     () =>
       nav.map((i) => {
         if (i.href === "/dashboard/sections")
           return { ...i, badge: inMarket ? 0 : (marketNew?.count ?? 0) };
         if (i.href === "/dashboard/map-learning") return { ...i, badge: landmarkCount?.pending ?? 0 };
-        if (i.href === "/dashboard/branch-requests") return { ...i, badge: branchCount?.pending ?? 0 };
-        if (i.href === "/dashboard/captain-applications") return { ...i, badge: captainAppCount?.new ?? 0 };
+        if (i.href === "/dashboard/settings")
+          return {
+            ...i,
+            badge:
+              (branchCount?.pending ?? 0) + (captainAppCount?.new ?? 0) + (shiftCount?.pending ?? 0),
+          };
         if (i.href === "/dashboard/emergencies")
           return {
             ...i,
@@ -384,7 +390,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           };
         return i;
       }),
-    [nav, marketNew, inMarket, emergencyCount, landmarkCount, branchCount, captainAppCount],
+    [nav, marketNew, inMarket, emergencyCount, landmarkCount, branchCount, captainAppCount, shiftCount],
   );
 
   useEffect(() => {
