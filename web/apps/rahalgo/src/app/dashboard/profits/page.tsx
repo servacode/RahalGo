@@ -225,7 +225,11 @@ const COL_LABEL: Record<string, string> = {
   our_commission: P.colOurCommission,
   gross: P.colSalesItems,
   store_earned: P.colStoreEarnedLedger,
+  platform_share: P.colPlatformShare,
+  orders: P.colOrders,
 };
+/** **أعمدةٌ عدديّةٌ لا مبالغ** — تُعرض بلا عملة (عددُ طلبات الكابتن، قرارُ المالك ٢٠٢٦-١٢-١٠). */
+const COUNT_COLS = new Set(["orders"]);
 /** **الرقمُ الأساسيُّ لكلّ تبويب** — إن لم يقله الخادم. */
 const PRIMARY: Record<Exclude<Tab, "platform" | "daily">, string> = {
   customers: "spent",
@@ -457,7 +461,7 @@ export default function ProfitsPage() {
           if (all.length >= d.total || d.rows.length === 0) break;
         }
         const head = [P.exportName, ...(withPhone ? [P.exportPhone] : [])];
-        head.push(...cols.map((c) => `${COL_LABEL[c] ?? c} (${CUR})`));
+        head.push(...cols.map((c) => (COUNT_COLS.has(c) ? (COL_LABEL[c] ?? c) : `${COL_LABEL[c] ?? c} (${CUR})`)));
         const rows: (string | number)[][] = [head];
         for (const r of all) {
           rows.push([r.name || r.phone || "", ...(withPhone ? [r.phone ?? ""] : []), ...r.values]);
@@ -1055,7 +1059,13 @@ function PartyView({
                     <div key={o.c} className="rounded-control border border-line-soft px-3 py-2">
                       <dt className="line-clamp-2 text-2xs text-ink-muted">{COL_LABEL[o.c] ?? o.c}</dt>
                       <dd>
-                        <Money value={o.v} small />
+                        {COUNT_COLS.has(o.c) ? (
+                          <span dir="ltr" className="text-sm font-bold tabular-nums">
+                            {fmtNum(o.v)}
+                          </span>
+                        ) : (
+                          <Money value={o.v} small />
+                        )}
                       </dd>
                     </div>
                   ))}

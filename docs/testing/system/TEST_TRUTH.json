@@ -33,8 +33,8 @@
     "setting_defs": 346,
     "behaviour_settings": 299,
     "order_fields": 158,
-    "test_files": 898,
-    "test_funcs": 3452
+    "test_files": 899,
+    "test_funcs": 3455
   },
   "flows": [
     {
@@ -26489,6 +26489,24 @@
     {
       "name": "TestPRZ_StorePicker",
       "file": "internal/qa/prizes_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPCAP01_PerCaptainShareAndCount",
+      "file": "internal/qa/profits_captains_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPCAP02_ColumnSumEqualsStatement",
+      "file": "internal/qa/profits_captains_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestPCAP03_OtherTabsUntouched",
+      "file": "internal/qa/profits_captains_test.go",
       "package": "qa",
       "orphan": true
     },

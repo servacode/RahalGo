@@ -1713,6 +1713,8 @@
       "colCompensation": "تعويضات",
       "colCommission": "عمولات",
       "colDelivery": "أجور التوصيل",
+      "colPlatformShare": "حصة المنصة",
+      "colOrders": "عدد الطلبات",
       "colStoreEarnedLedger": "مستحقه في الدفتر",
       "colSalesItems": "مبيعات أصنافه",
       "refreshing": "يتم التحديث…",

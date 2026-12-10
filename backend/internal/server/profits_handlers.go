@@ -554,8 +554,27 @@ func (s *Server) profitsParties(w http.ResponseWriter, r *http.Request, from, to
 		order = spentSel + ` DESC, COALESCE(e.c0, 0) DESC`
 	}
 
-	ctes := `
-		WITH e AS (
+	// **وللكابتن حصّةُ المنصّة من توصيلاته وعددُها** (قرارُ المالك ٢٠٢٦-١٢-١٠): من حساب الكشف
+	// نفسِه (`platformProfit`، سطر `delivery_share`) — الطلبُ المسلّمُ في مدّة آخرِ قيد ربحٍ له
+	// في الخزينة، والحصّةُ `delivery_fee + promo_delivery_waived − driver_fee`. فمجموعُ العمود
+	// على الكباتن = سطرُ «حصّة التوصيل» في كشف المدّة نفسِها (`PCAP02`). قراءةٌ فقط.
+	driver := role == "driver"
+	pre := `
+		WITH `
+	if driver {
+		pre = treasuryEntriesCTE + `,
+		dso AS (SELECT DISTINCT order_id FROM inr WHERE bucket = 'order'),
+		ds AS (
+			SELECT o.driver_id AS uid, count(*) AS n,
+			       COALESCE(sum(o.delivery_fee + o.promo_delivery_waived - o.driver_fee), 0) AS share
+			FROM dso JOIN orders o ON o.id = dso.order_id
+			WHERE o.driver_id IS NOT NULL
+			GROUP BY o.driver_id
+		), `
+		keys = append(keys, "platform_share", "orders")
+		nonZero = append(nonZero, `COALESCE(ds.n, 0) <> 0`)
+	}
+	ctes := pre + `e AS (
 			SELECT t.user_id, ` + strings.Join(sel, ", ") + `
 			FROM wallet_transactions t
 			WHERE ` + profitRange("t.created_at") + `
@@ -571,11 +590,16 @@ func (s *Server) profitsParties(w http.ResponseWriter, r *http.Request, from, to
 		exclude = ` AND NOT EXISTS (SELECT 1 FROM user_roles x
 			WHERE x.user_id = u.id AND x.role_code IN (` + notRoles + `))`
 	}
+	dsJoin := ``
+	if driver {
+		dsJoin = `
+		LEFT JOIN ds ON ds.uid = u.id`
+	}
 	body := `
 		FROM users u
 		JOIN user_roles ur ON ur.user_id = u.id AND ur.role_code = '` + role + `'
 		LEFT JOIN e ON e.user_id = u.id
-		LEFT JOIN sp ON sp.uid = u.id
+		LEFT JOIN sp ON sp.uid = u.id` + dsJoin + `
 		WHERE u.deleted_at IS NULL` + exclude + `
 		  AND (` + strings.Join(nonZero, " OR ") + `)`
 
@@ -587,6 +611,9 @@ func (s *Server) profitsParties(w http.ResponseWriter, r *http.Request, from, to
 	vals := make([]string, 0, len(cols)+1)
 	for i := range cols {
 		vals = append(vals, `COALESCE(e.c`+itoa(i)+`, 0)`)
+	}
+	if driver {
+		vals = append(vals, `COALESCE(ds.share, 0)`, `COALESCE(ds.n, 0)`)
 	}
 	vals = append(vals, spentSel)
 	rows, err := s.pg.Query(r.Context(), ctes+`
