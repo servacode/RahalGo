@@ -417,6 +417,7 @@ func TestPAYC07_CustomOrder(t *testing.T) {
 	// ── الشراءُ الخاصّ نقداً ────────────────────────────────────────────
 	dd := paycDriver(t, h, "daily")
 	cc := h.Customer()
+	h.Setting("delivery.fee", "700") // **أجرةُ الطلب الخاصّ الافتراضيّة = ما يوثّقه الكابتن** (الكابتنُ لا يغيّرها منذ ٢٠٢٦-١٢-١١)
 	cx := h.POSTKey("/api/v1/orders/custom", cc.Token, uniq("payc"), customBody("أغراض من السوق — PAYC"))
 	if cx.Code >= 400 {
 		t.Fatalf("إنشاءُ الخاصّ: %s", cx)

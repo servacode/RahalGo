@@ -45,6 +45,4 @@ func pinOldScaleMoney(t *testing.T, pool *pgxpool.Pool, srv *Server) {
 		"compensations.cap_complaint"} {
 		pinUnset(t, pool, srv, k, "1000000")
 	}
-	pinUnset(t, pool, srv, "delivery.custom_fee_min", "1000")
-	pinUnset(t, pool, srv, "delivery.custom_fee_max", "1000000")
 }

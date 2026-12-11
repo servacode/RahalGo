@@ -20,6 +20,7 @@ package orders_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/servacode/rahalgo/backend/internal/fininv"
@@ -60,12 +61,19 @@ func mcsGuard(t *testing.T) func() {
 func mcsSetting(t *testing.T, key, jsonValue string) {
 	t.Helper()
 	pool := testdb.Pool(t)
+	// **تُستعاد القيمةُ السابقة لا يُحذف الصفّ** — فمفاتيحُ خطّ الأساس (`testdb`) لا ترجع لافتراضها.
+	var prev *string
+	_ = pool.QueryRow(context.Background(), `SELECT value::text FROM app_settings WHERE key = $1`, key).Scan(&prev)
 	if _, err := pool.Exec(context.Background(), `
 		INSERT INTO app_settings (key, value) VALUES ($1, $2::jsonb)
 		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, key, jsonValue); err != nil {
 		t.Fatalf("الإعداد %s: %v", key, err)
 	}
 	t.Cleanup(func() {
+		if prev != nil {
+			_, _ = pool.Exec(context.Background(), `UPDATE app_settings SET value = $2::jsonb WHERE key = $1`, key, *prev)
+			return
+		}
 		_, _ = pool.Exec(context.Background(), `DELETE FROM app_settings WHERE key = $1`, key)
 	})
 }
@@ -110,7 +118,7 @@ func TestMoneyCustom_AmanahWallet_AmanahShare(t *testing.T) {
 	svc, w, customer, driver, exec := cqSetup(t)
 	ctx := context.Background()
 	ptFeeBounds(t, exec)
-	mcsSetting(t, "delivery.share_amanah", "20")
+	mcsSetting(t, "delivery.share_all", "20")
 	cqArmTreasury(t)
 	mcsFund(t, w, customer, 2_000)
 	orderID := cqSeedOrder(t, w, customer, driver, "driver_defined", nil, true)
@@ -153,22 +161,24 @@ func TestMoneyCustom_AmanahWallet_AmanahShare(t *testing.T) {
 	check()
 }
 
-// ── ب · أمانةٌ نقداً بأجرةٍ مفروضةٍ من المنصّة وحصّةٍ ثابتة ────────────────
+// ── ب · أمانةٌ نقداً بأجرةٍ مفروضةٍ من المنصّة ──────────────────────────────
 //
-//	المنصّةُ تفرض ٣٠٠ (والسائقُ أرسل ٩٩٩ فأُهمل) · حصّةٌ ثابتةٌ ٥٠
-//	⇒ الصندوقُ +٣٠٠ · محفظةُ السائق ٢٥٠ · الخزينةُ ٥٠ · مجموعُ الدفتر = النقد ٣٠٠
+//	المنصّةُ تفرض ٣٠٠ (والسائقُ أرسل ٩٩٩ فرُفض — ٢٠٢٦-١٢-١١) · حصّةٌ ٢٠٪ = ٦٠
+//	⇒ الصندوقُ +٣٠٠ · محفظةُ السائق ٢٤٠ · الخزينةُ ٦٠ · مجموعُ الدفتر = النقد ٣٠٠
 func TestMoneyCustom_AmanahCash_AdminFeeFixedShare(t *testing.T) {
 	svc, w, customer, driver, _ := cqSetup(t)
 	ctx := context.Background()
-	mcsSetting(t, "delivery.share_amanah", "50")
-	mcsSetting(t, "delivery.share_amanah_mode", `"fixed"`)
+	mcsSetting(t, "delivery.share_all", "20")
 	cqArmTreasury(t)
 	snap := int64(300)
 	orderID := cqSeedOrder(t, w, customer, driver, "admin_defined", &snap, false)
 	mcsAmanah(t, orderID)
 	check := mcsGuard(t)
 
-	if err := svc.AgreeCustom(ctx, orderID, driver, 0, 999); err != nil {
+	if err := svc.AgreeCustom(ctx, orderID, driver, 0, 999); !errors.Is(err, orders.ErrCustomFeeFixed) {
+		t.Fatalf("**السائقُ غيّر أجرةً تفرضها المنصّة**: %v — والمنتظَر ErrCustomFeeFixed", err)
+	}
+	if err := svc.AgreeCustom(ctx, orderID, driver, 0, 300); err != nil {
 		t.Fatalf("الاتّفاق: %v", err)
 	}
 	var fee int64
@@ -187,14 +197,14 @@ func TestMoneyCustom_AmanahCash_AdminFeeFixedShare(t *testing.T) {
 	if got := cqHeld(t, driver) - heldBefore; got != 300 {
 		t.Fatalf("صندوقُ السائق=%d — المنتظَر 300", got)
 	}
-	if b, _ := w.Balance(ctx, driver); b != 250 {
-		t.Fatalf("محفظةُ السائق=%d — المنتظَر 250 (٣٠٠ ناقصَ حصّةٍ ثابتةٍ ٥٠)", b)
+	if b, _ := w.Balance(ctx, driver); b != 240 {
+		t.Fatalf("محفظةُ السائق=%d — المنتظَر 240 (٣٠٠ ناقصَ ٢٠٪)", b)
 	}
 	if b, _ := w.Balance(ctx, customer); b != 0 {
 		t.Fatalf("محفظةُ الزبون=%d — ودفع نقداً", b)
 	}
-	if got := cqTreasury(t); got != 50 {
-		t.Fatalf("الخزينة=%d — المنتظَر 50", got)
+	if got := cqTreasury(t); got != 60 {
+		t.Fatalf("الخزينة=%d — المنتظَر 60", got)
 	}
 	if sum := cqLedgerSum(t, orderID); sum != 300 {
 		t.Fatalf("مجموعُ دفتر الطلب=%d — المنتظَر 300 (= نقدُ الصندوق)", sum)
@@ -202,17 +212,16 @@ func TestMoneyCustom_AmanahCash_AdminFeeFixedShare(t *testing.T) {
 	check()
 }
 
-// ── ج · مشترياتٌ بالمحفظة بحصّةٍ ثابتة: الدرجُ يردّ ثمنَ البضاعة ─────────────
+// ── ج · مشترياتٌ بالمحفظة: الدرجُ يردّ ثمنَ البضاعة ─────────────────────────
 //
-//	بضاعةٌ ١٠٠٠ · أجرةٌ ٥٠٠ · حصّةٌ ثابتةٌ ١٠٠ ⇒ الزبونُ −١٥٠٠ · السائقُ ٤٠٠ · الخزينةُ ١٠٠
+//	بضاعةٌ ١٠٠٠ · أجرةٌ ٥٠٠ · حصّةٌ ٢٠٪ = ١٠٠ ⇒ الزبونُ −١٥٠٠ · السائقُ ٤٠٠ · الخزينةُ ١٠٠
 //	السائقُ دفع ١٠٠٠ للمتجر من سلفة المكتب ولم يقبض نقداً ⇒ الدرجُ يُخرج ١٠٠٠ «سلفة رجعت»
 //	مجموعُ الدفتر −١٠٠٠ (ثمنُ البضاعة خرج من المحفظة ليعوّض المكتب)
 func TestMoneyCustom_PurchaseWallet_FixedShare_AdvanceReturn(t *testing.T) {
 	svc, w, customer, driver, exec := cqSetup(t)
 	ctx := context.Background()
 	ptFeeBounds(t, exec)
-	exec(ctx, `UPDATE app_settings SET value = '100'::jsonb WHERE key = 'delivery.share_purchase'`)
-	mcsSetting(t, "delivery.share_purchase_mode", `"fixed"`)
+	mcsSetting(t, "delivery.share_all", "20")
 	cqArmTreasury(t)
 	mcsFund(t, w, customer, 5_000)
 	orderID := cqSeedOrder(t, w, customer, driver, "driver_defined", nil, true)
@@ -391,7 +400,7 @@ func TestMoneyCustom_FeeOffsetsDriverDebt(t *testing.T) {
 	ctx := context.Background()
 	pool := testdb.Pool(t)
 	ptFeeBounds(t, exec)
-	mcsSetting(t, "delivery.share_amanah", "20")
+	mcsSetting(t, "delivery.share_all", "20")
 	cqArmTreasury(t)
 	mcsFund(t, w, customer, 1_000)
 	orderID := cqSeedOrder(t, w, customer, driver, "driver_defined", nil, true)

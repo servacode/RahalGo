@@ -84,7 +84,6 @@ func (s *msShop) far(t *testing.T) {
 	s.h.Setting("orders.source_mid_percent", "50")
 	s.h.Setting("orders.source_far_percent", "100")
 	s.h.Setting("delivery.fee", "400")
-	s.h.Setting("delivery.by_distance", "false")
 	if _, err := s.h.Pool.Exec(ctxBG(), `UPDATE merchants
 		SET location = ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography WHERE id = $1::uuid`,
 		s.mB.ID, raqqaLng, raqqaLat+0.03); err != nil {

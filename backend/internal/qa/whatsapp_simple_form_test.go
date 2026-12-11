@@ -21,8 +21,6 @@ import (
 func waSimpleFx(t *testing.T, h *Harness, name string) waFx {
 	t.Helper()
 	w := newWAFx(t, h, name)
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "5000")
 	if _, err := h.Pool.Exec(ctxBG(), `
 		UPDATE delivery_zones SET sort_order = (SELECT COALESCE(min(sort_order), 0) - 1 FROM delivery_zones)
 		 WHERE id = $1`, w.md.z.ID); err != nil {
@@ -49,13 +47,14 @@ func TestWAORD040_StoreNameAndPhoneOnly(t *testing.T) {
 
 	// **بلا أجرةٍ تُردّ** — لا مسافةَ تُحسب، والموظّفُ يكتبها.
 	phone := uniqPhone()
-	b := waSimpleBody(phone, 600)
+	b := waSimpleBody(uniqPhone(), 600) // **رقمٌ آخر** — كي لا تُعدّ رسائلُه على الطلب أدناه.
 	delete(b, "fee")
-	if r := waPost(t, h, ops.Token, b); r.Err() != "wa_fee_required" {
-		t.Fatalf("**بلا أجرة**: %d / %s", r.Code, r.Err())
+	// (منذ ٢٠٢٦-١٢-١١ انتظارُ موقع الزبون دائم: بلا أجرةٍ مكتوبةٍ ولا موقعٍ منه يُنشأ محجوزاً لا يُردّ.)
+	if r := waPost(t, h, ops.Token, b); r.Code >= 400 || r.JSON()["location_hold"] != true {
+		t.Fatalf("**بلا أجرة**: %d / %s — والمنتظَر محجوز", r.Code, r.Body)
 	}
-	// **وعرضُ السعر بلا متجرٍ معروفِ النقطة**: الأساسُ اقتراحاً والأجرةُ مطلوبة.
-	if q := h.GET(waURL+"/quote", ops.Token); q.Code != http.StatusOK || q.JSON()["fee_required"] != true {
+	// **وعرضُ السعر بلا متجرٍ معروفِ النقطة**: الافتراضيّةُ اقتراحاً، والأجرةُ لا تُطلب.
+	if q := h.GET(waURL+"/quote", ops.Token); q.Code != http.StatusOK || q.JSON()["fee_required"] != false {
 		t.Fatalf("**عرضُ السعر بلا نقطة**: %d / %s", q.Code, q.Body)
 	}
 

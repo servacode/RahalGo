@@ -16,7 +16,7 @@ import (
 // extStoreSetup **إعداداتٌ معلومةٌ** — أجرةٌ ٥٠٠ وعمولةٌ ١٠٪ ولا هامشَ ولا عرضَ توصيلٍ مجانيّ.
 func extStoreSetup(h *Harness) {
 	waiverSettings(h)
-	h.Setting("delivery.share_purchase", "0")
+	h.Setting("delivery.share_all", "0")
 }
 
 // extStoreOrder **طلبٌ عاديٌّ نقديٌّ من متجرٍ بصنفٍ واحد** — في الحال المطلوبة.

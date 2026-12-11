@@ -335,7 +335,6 @@ func TestModel2_DriverCashLimitIgnoresGoods(t *testing.T) {
 	h := New(t)
 	fx := newCapFixture(t, h, 10)
 	h.Setting("delivery.fee", "300")
-	h.Setting("delivery.by_distance", "false")
 	// **طلبٌ من النموذج ١** (المفتاحُ مطفأ): كلفةُ ١٠٠٠٠ وعمولةُ اللقطة ١٠٪ ⇒ مالُ المنصّة الأجرةُ ٣٠٠ +
 	// العمولةُ ١٠٠٠ = ١٣٠٠. والسقفُ ٣٠٠٠: يتّسع لطلبين لا لثلاثة — **وحقُّ المتجر (٩٠٠٠) لا يُعدّ.**
 	h.Setting("drivers.cash_limit", "3000")

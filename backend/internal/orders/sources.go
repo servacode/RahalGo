@@ -20,8 +20,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/servacode/rahalgo/backend/internal/pricing"
-
 	"github.com/servacode/rahalgo/backend/internal/dbtx"
 )
 
@@ -399,8 +397,8 @@ type ZoneCharge struct {
 	DistanceM float64
 
 	// ZoneFee **أرخصُ أجرةِ منطقةٍ بين كلّ المناطق التي تغطّي الدبّوس** (قرارُ المالك ٢٠٢٦-١٢-٠٦) —
-	// `delivery_zones.zone_fee` فوق الصفر وحدَها، وصفرٌ: لا منطقةَ لها أجرة. **ولا يُقرأ إلّا والمفتاحُ
-	// مشتعل** (`zoneFeeOf`). ويُقاس في الاستعلام نفسِه الذي اختار المنطقة.
+	// `delivery_zones.zone_fee` فوق الصفر وحدَها، وصفرٌ: لا منطقةَ لها أجرة ⇐ الافتراضيّة (`zoneFeeOf`).
+	// ويُقاس في الاستعلام نفسِه الذي اختار المنطقة.
 	ZoneFee int64
 }
 
@@ -613,10 +611,9 @@ func (s *Service) HasUsableCoverage(ctx context.Context, q dbtx.Querier) (bool, 
 // DeliveryCharge أجرةُ التوصيل ومنطقتُها — **مصدرُ الحقيقة الواحد.**
 type DeliveryCharge struct {
 	ZoneCharge
-	// Fee الأجرةُ النافذة — **رقمٌ مقطوعٌ من الإعدادات، لا من عمود المنطقة** — إلّا أجرةَ المنطقة
-	// الجديدةَ حين يشتعل مفتاحُها (`ZoneFeeApplied`).
+	// Fee الأجرةُ النافذة — **أجرةُ المنطقة** (`delivery_zones.zone_fee`) أو الافتراضيّةُ لمنطقةٍ بلا أجرة.
 	Fee int64
-	// ZoneFeeApplied **الأجرةُ أجرةُ منطقة التغطية** (`delivery.zone_fees_enabled`، ٢٠٢٦-١٢-٠٦).
+	// ZoneFeeApplied **الأجرةُ أجرةُ منطقة التغطية** — دائماً منذ ٢٠٢٦-١٢-١١ (أجرتُها أو الافتراضيّة).
 	ZoneFeeApplied bool
 }
 
@@ -631,10 +628,10 @@ type DeliveryCharge struct {
 // (ملاحظةُ المالك ٢٠٢٦-٠٨-٠٤: «قيمُ التوصيل يجب أن تأتي من مكانٍ واحدٍ بكلّ
 // المشروع».)
 //
-// # والدوائرُ تقول «إلى أين» لا «بكم»
+// # والمنطقةُ تقول «إلى أين» و«بكم» (قرارُ المالك ٢٠٢٦-١٢-١١)
 //
-// **حدُّ التغطية غيرُ الأجرة.** خارجَ الدوائر يُرفض الطلبُ بـ`out_of_zone`،
-// **وداخلَها الأجرةُ واحدةٌ للجميع** — رقمٌ مقطوعٌ في الإعدادات.
+// خارجَ الدوائر يُرفض الطلبُ بـ`out_of_zone`، **وداخلَها الأجرةُ أجرةُ المنطقة** (`zone_fee`) أو
+// الافتراضيّةُ الواحدة لمنطقةٍ بلا أجرة — ولا أجرةَ بالمسافة.
 //
 // **وعمودُ `delivery_zones.delivery_fee` لم يعد يُقرأ**: بقي في القاعدة ولا
 // يُعرض في الشاشة، **فلا حقلٌ يَعِد بأثرٍ لا يقع.**
@@ -645,12 +642,8 @@ func (s *Service) DeliveryAt(ctx context.Context, q dbtx.Querier, lat, lng float
 		return out, err
 	}
 	out.ZoneCharge = z
-	// **وأجرةُ المنطقة تسبق** حين يشتعل المفتاح ولها أجرة (قرارُ المالك ٢٠٢٦-١٢-٠٦) — `zone_fee.go`.
-	if fee, ok := s.zoneFeeOf(ctx, q, z); ok {
-		out.Fee, out.ZoneFeeApplied = fee, true
-		return out, nil
-	}
-	out.Fee = pricing.DeliveryFeeAt(ctx, s.settings.On(q), z.DistanceM)
+	// **والأجرةُ أجرةُ المنطقة دائماً** (قرارُ المالك ٢٠٢٦-١٢-١١) — وبلا أجرةٍ لها الافتراضيّة (`zone_fee.go`).
+	out.Fee, out.ZoneFeeApplied = s.zoneFeeOf(ctx, q, z), true
 	return out, nil
 }
 

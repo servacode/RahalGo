@@ -138,14 +138,13 @@ func TestWAORD024_NoPointThenLocationArrives(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "منطقةُ WA-024")
 	armFeedback(t, h, true)
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "1000")
 	ops := h.NewUser("operations")
 	phone := uniqPhone()
 
 	// **عرضُ السعر بلا نقطة**: الأساسُ اقتراحاً والأجرةُ مطلوبة.
 	q := h.GET(waURL+"/quote?pickup_lat="+ftoa(w.storeLat)+"&pickup_lng="+ftoa(w.storeLng), ops.Token)
-	if q.Code != http.StatusOK || q.JSON()["fee_required"] != true || q.JSON()["has_point"] != false {
+	// (منذ ٢٠٢٦-١٢-١١ الأجرةُ لا تُطلب — الطلبُ ينتظر موقعَ الزبون.)
+	if q.Code != http.StatusOK || q.JSON()["fee_required"] != false || q.JSON()["has_point"] != false {
 		t.Fatalf("**عرضُ السعر بلا موقعٍ للمستلِم**: %d / %s", q.Code, q.Body)
 	}
 
@@ -155,8 +154,13 @@ func TestWAORD024_NoPointThenLocationArrives(t *testing.T) {
 	delete(b, "lng")
 	b["recipient_phone"] = phone
 	b["location_request_id"] = reqID
-	if r := waPost(t, h, ops.Token, b); r.Err() != "wa_fee_required" {
-		t.Fatalf("**بلا موقعٍ ولا أجرة**: %d / %s", r.Code, r.Err())
+	// **بلا موقعٍ ولا أجرةٍ يُنشأ محجوزاً** (٢٠٢٦-١٢-١١) — برقمٍ آخر كي لا يمسّ طلبَ الموقع.
+	hb := w.body()
+	delete(hb, "lat")
+	delete(hb, "lng")
+	hb["recipient_phone"] = uniqPhone()
+	if r := waPost(t, h, ops.Token, hb); r.Code >= 400 || r.JSON()["location_hold"] != true {
+		t.Fatalf("**بلا موقعٍ ولا أجرة**: %d / %s — والمنتظَر محجوز", r.Code, r.Body)
 	}
 	b["fee"] = 0
 	if r := waPost(t, h, ops.Token, b); r.Err() != "wa_fee_out_of_range" {
@@ -300,6 +304,7 @@ func TestWAORD025_FollowUpOnceForOfficeRequests(t *testing.T) {
 	pb := w.body()
 	pb["recipient_phone"] = pinned
 	pb["location_request_id"] = pinID
+	pb["fee"] = 500 // **وأجرتُه مكتوبة** — وإلّا انتظر موقعَ الزبون (٢٠٢٦-١٢-١١) فسُئل عنه.
 	waCreated(t, waPost(t, h, ops.Token, pb))
 	backdate(pinID, 4)
 

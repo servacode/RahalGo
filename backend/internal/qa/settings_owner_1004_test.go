@@ -44,31 +44,26 @@ func TestSETTINGS_UnchangedValueNotSaved(t *testing.T) {
 }
 
 // **المفاتيحُ المرتبطةُ تُفحص في الخادم** (البند ١٦) — بسببٍ يُسمّي الطرفَ الآخر.
+//
+// (وكان أوّلُ مثاله حدَّي أجرة الطلب الخاصّ — `delivery.custom_fee_min/max` — **وحُذفا** مع أجرة الكابتن
+// (قرارُ المالك ٢٠٢٦-١٢-١١)، فبقي مثالُ القبول التلقائيّ.)
 func TestSETTINGS_RelatedKeysRejectedWithReason(t *testing.T) {
 	h := New(t)
 	admin := h.NewUser("admin")
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "1000")
-	res := h.Call("PUT", "/api/v1/admin/settings/delivery.custom_fee_min", admin.Token,
-		map[string]any{"value": 2000}, nil)
-	if res.Code != http.StatusBadRequest || res.Err() != "setting_conflict" {
-		t.Fatalf("الأدنى فوق الأعلى ⇒ %s — والمنتظَرُ setting_conflict", res)
-	}
 	h.Setting("orders.accept_timeout_min", "5")
-	res = h.Call("PUT", "/api/v1/admin/settings/orders.auto_accept_min", admin.Token,
+	res := h.Call("PUT", "/api/v1/admin/settings/orders.auto_accept_min", admin.Token,
 		map[string]any{"value": 3}, nil)
 	if res.Code != http.StatusBadRequest || res.Err() != "setting_conflict" {
 		t.Fatalf("القبولُ التلقائيُّ قبل التنبيه ⇒ %s", res)
 	}
 }
 
-// **حصّةُ المنصّة بالنسبة لا تتجاوز ٩٠٪** (قرارُ المالك ٢٠٢٦-١٠-٢٧) — كانت تُحفظ ثمّ تُقصّ
-// صامتة. والمبلغُ الثابتُ فوق التسعين مقبول، وقلبُ الطريقة إلى «نسبة» فوقها مرفوض.
+// **حصّةُ المنصّة بالنسبة لا تتجاوز ٩٠٪** (قرارُ المالك ٢٠٢٦-١٠-٢٧) — كانت تُحفظ ثمّ تُقصّ صامتة.
+// **ومنذ ٢٠٢٦-١٢-١١ نسبةٌ واحدةٌ بلا طريقة** (`delivery.share_all`) — فلا مبلغَ ثابتاً يُقلب إليه.
 func TestSETTINGS_PlatformSharePercentCappedAt90(t *testing.T) {
 	h := New(t)
 	admin := h.NewUser("admin")
-	key := "delivery.share_purchase"
-	h.Setting(key+"_mode", `"percent"`)
+	key := "delivery.share_all"
 	h.Setting(key, "10")
 
 	res := h.Call("PUT", "/api/v1/admin/settings/"+key, admin.Token, map[string]any{"value": 95}, nil)
@@ -78,18 +73,9 @@ func TestSETTINGS_PlatformSharePercentCappedAt90(t *testing.T) {
 	if res := h.Call("PUT", "/api/v1/admin/settings/"+key, admin.Token, map[string]any{"value": 90}, nil); res.Code != http.StatusOK {
 		t.Fatalf("نسبةُ ٩٠ ⇒ %s — والمنتظَرُ قبولُها", res)
 	}
-
-	// **والمبلغُ الثابتُ لا سقفَ نسبةٍ عليه.**
-	if res := h.Call("PUT", "/api/v1/admin/settings/"+key+"_mode", admin.Token, map[string]any{"value": "fixed"}, nil); res.Code != http.StatusOK {
-		t.Fatalf("قلبُ الطريقة إلى مبلغ ⇒ %s", res)
-	}
-	if res := h.Call("PUT", "/api/v1/admin/settings/"+key, admin.Token, map[string]any{"value": 500}, nil); res.Code != http.StatusOK {
-		t.Fatalf("مبلغٌ ثابتٌ ٥٠٠ ⇒ %s — والمنتظَرُ قبولُه", res)
-	}
-	// **ولا رجوعَ إلى «نسبة» والرقمُ المحفوظُ فوق التسعين.**
-	res = h.Call("PUT", "/api/v1/admin/settings/"+key+"_mode", admin.Token, map[string]any{"value": "percent"}, nil)
-	if res.Code != http.StatusBadRequest || res.Err() != "platform_share_over_max" {
-		t.Fatalf("قلبُ الطريقة إلى نسبة على ٥٠٠ ⇒ %s — والمنتظَرُ platform_share_over_max", res)
+	// **وطريقةُ الحصّة خرجت من الفهرس** — مفتاحٌ مجهولٌ يُردّ.
+	if res := h.Call("PUT", "/api/v1/admin/settings/"+key+"_mode", admin.Token, map[string]any{"value": "fixed"}, nil); res.Code < 400 {
+		t.Fatalf("طريقةُ الحصّة ⇒ %s — والمنتظَرُ ردُّها", res)
 	}
 }
 
@@ -125,7 +111,7 @@ func TestSETTINGS_ListCarriesRiskAndTopic(t *testing.T) {
 		k, _ := m["key"].(string)
 		found[k] = m
 	}
-	p := found["delivery.share_standard"]
+	p := found["delivery.share_all"]
 	if p == nil || p["risk"] != "money" || p["sensitive"] != true || p["topic"] != "money" {
 		t.Fatalf("حصّةُ المنصّة ⇒ %v", p)
 	}
@@ -143,7 +129,7 @@ func TestSETTINGS_PlatformShareAppliesToStandardOrder(t *testing.T) {
 	h := New(t)
 	treasury(t, h)
 	h.Setting("delivery.fee", "10000")
-	h.Setting("delivery.share_standard", "10")
+	h.Setting("delivery.share_all", "10")
 	f := h.Factory()
 	m := f.Merchant()
 	item := h.NewItemFor(m, 5000)
@@ -162,7 +148,7 @@ func TestSETTINGS_PlatformShareAppliesToStandardOrder(t *testing.T) {
 		t.Fatalf("أجرةٌ %d وأجرُ السائق %d واللقطة %d — والمنتظَرُ ١٠٪ للمنصّة", fee, drv, snap)
 	}
 	// **ورفعُها بعد الإنشاء لا يمسّ الطلب.**
-	h.Setting("delivery.share_standard", "30")
+	h.Setting("delivery.share_all", "30")
 	var after int64
 	_ = h.Pool.QueryRow(ctxBG(), `SELECT driver_fee FROM orders WHERE id = $1::uuid`, oid).Scan(&after)
 	if after != drv {
@@ -170,7 +156,8 @@ func TestSETTINGS_PlatformShareAppliesToStandardOrder(t *testing.T) {
 	}
 }
 
-// **أجرةُ «لدي توصيلة» من `delivery.fee` لا من عمود المنطقة** (البند ٢).
+// **أجرةُ «لدي توصيلة» من `delivery.fee` لا من عمود المنطقة القديم** (البند ٢) — ومنذ ٢٠٢٦-١٢-١١ الأجرةُ
+// أجرةُ المنطقة (`zone_fee`)، ومنطقةُ الفحص بلا أجرةٍ فالافتراضيّة.
 func TestSETTINGS_MerchantDeliveryFeeFromGeneralFee(t *testing.T) {
 	h := New(t)
 	m := newMDFx(t, h, "منطقةُ الإعدادات ١٠٠٤")
@@ -198,7 +185,7 @@ func TestSETTINGS_MoneyExampleFromEngine(t *testing.T) {
 	h.Setting("pricing.margin_fixed", "1000")
 	h.Setting("merchants.commission_percent", "10")
 	h.Setting("sales.commission_percent", "10")
-	h.Setting("delivery.share_standard", "10")
+	h.Setting("delivery.share_all", "10")
 	res := h.GET("/api/v1/admin/settings/money-example?amount=50000", admin.Token)
 	if res.Code != http.StatusOK {
 		t.Fatalf("المثال: %s", res)

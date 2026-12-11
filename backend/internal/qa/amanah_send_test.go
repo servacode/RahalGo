@@ -74,6 +74,7 @@ func TestAmanahSend_SharedBeforeSendAndCodeToRecipient(t *testing.T) {
 	b := amanahSendBody("أمانة: مفتاح")
 	b["holder_phone"] = "0955111222"
 	b["location_request_id"] = reqID
+	h.Setting("delivery.fee", "300") // **أجرةُ الطلب الخاصّ الافتراضيّة = ما يوثّقه الكابتن** (الكابتنُ لا يغيّرها منذ ٢٠٢٦-١٢-١١)
 	created := h.POSTKey("/api/v1/orders/custom", cust.Token, uniq("ams-b"), b)
 	if created.Code != http.StatusCreated {
 		t.Fatalf("الإنشاء: %s", created)

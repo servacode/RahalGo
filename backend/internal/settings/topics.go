@@ -86,19 +86,14 @@ var placeRules = []placeRule{
 	{prefix: "merchants.commission_percent", exact: true, topic: TopicMoney, section: "money.profit"},
 	// **وسعرُ الدولار المرجعيّ جنبَ العمولة** (قرارُ المالك ٢٠٢٦-١١-٠٩) — منه تُحسب عمولةُ ثمنٍ بالدولار.
 	{prefix: "merchants.usd_reference_rate", exact: true, topic: TopicMoney, section: "money.profit"},
-	{prefix: "delivery.share_", topic: TopicMoney, section: "money.profit"},
+	// **أجورُ التوصيل في مكانٍ واحد** (قرارُ المالك ٢٠٢٦-١٢-١١) — الأجرةُ الافتراضيّة (منطقةٌ بلا أجرة)،
+	// وحصّةُ المنصّة الواحدة، وزيادةُ المتجر الثاني الثابتة؛ وأجرةُ كلّ منطقةٍ في «مناطق التغطية».
+	{prefix: "delivery.fee", exact: true, topic: TopicMoney, section: "money.delivery_fees"},
+	{prefix: "delivery.share_all", exact: true, topic: TopicMoney, section: "money.delivery_fees"},
+	{prefix: "orders.extra_source_fee", exact: true, topic: TopicMoney, section: "money.delivery_fees"},
 	{prefix: "sales.commission_percent", exact: true, topic: TopicMoney, section: "money.rep"},
-	{prefix: "delivery.fee", exact: true, topic: TopicMoney, section: "money.driver"},
-	// **و«لدي توصيلة» قسمٌ وحدَه** (قرارُ المالك ٢٠٢٦-١٠-١٦) — أجرتُها الثابتةُ وأساسُها ومسافتُها.
 	// **ودينُ «لدي توصيلة» متروك** — ما عاد إله أثر من ٢٠٢٦-١٠-١٥، فلا يُعرض مربّعاً يُربك.
 	{prefix: "delivery.merchant_debt_open", exact: true, topic: TopicMoney, hidden: true},
-	{prefix: "delivery.merchant_", topic: TopicMoney, section: "money.merchant_delivery"},
-	// **و«طلب واتساب» قسمٌ وحدَه** (قرارُ المالك ٢٠٢٦-١١-٠٥) — أساسُه ومسافتُه وسقفُه؛ وحصّتُه مع
-	// الحصص في «ربح المنصة» (`delivery.share_`).
-	{prefix: "delivery.whatsapp_", topic: TopicMoney, section: "money.whatsapp_orders"},
-	{prefix: "delivery.by_distance", exact: true, topic: TopicMoney, section: "money.driver"},
-	{prefix: "delivery.per_km", exact: true, topic: TopicMoney, section: "money.driver"},
-	{prefix: "delivery.max_fee", exact: true, topic: TopicMoney, section: "money.driver"},
 	{prefix: "drivers.failed_compensation_percent", exact: true, topic: TopicMoney, section: "money.driver"},
 	{prefix: "drivers.cash_limit", exact: true, topic: TopicMoney, section: "money.driver"},
 	{prefix: "customers.signup_bonus", exact: true, topic: TopicMoney, section: "money.customer"},
@@ -213,7 +208,6 @@ var placeRules = []placeRule{
 	// **ونسخةُ الكابتن التي فيها اختيارُ قبض المستحقّات** (قرارُ المالك ٢٠٢٦-١٢-٠٧).
 	{prefix: "drivers.payout_cycle_build", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.max_open_per_customer", exact: true, topic: TopicOrders, section: "orders.limits"},
-	{prefix: "orders.extra_source_fee", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.source_proximity_m", exact: true, topic: TopicOrders, section: "orders.limits"},
 	{prefix: "orders.customer_cancel_window_sec", exact: true, topic: TopicOrders, section: "orders.timeouts"},
 	{prefix: "orders.auto_dispatch", exact: true, topic: TopicOrders, section: "orders.dispatch"},

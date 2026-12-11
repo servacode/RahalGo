@@ -76,7 +76,7 @@ func ptFixture(t *testing.T, payment string) (svc *orders.Service, balance func(
 	svc, w, customer, driver, exec := cqSetup(t)
 	ctx := context.Background()
 	cqArmTreasury(t)
-	exec(ctx, `UPDATE app_settings SET value = '0'::jsonb WHERE key = 'delivery.share_purchase'`)
+	exec(ctx, `UPDATE app_settings SET value = '0'::jsonb WHERE key = 'delivery.share_all'`)
 	ptFeeBounds(t, exec)
 	rep = testdb.NewUser(t, testdb.Pool(t), "sales")
 	orderID = cqSeedOrder(t, w, customer, driver, "driver_defined", nil, true)
@@ -311,14 +311,8 @@ func TestPartnerLink_InactiveRefused(t *testing.T) {
 	}
 }
 
-// ptFeeBounds **حدّا الأجرة يتّسعان لمثال المالك** (أجرةٌ ١٠٠) — ويُعادان بعده.
-func ptFeeBounds(t *testing.T, exec func(ctx context.Context, sql string, args ...any)) {
+// ptFeeBounds **كانت توسّع حدَّي أجرة الكابتن** — حُذف المفتاحان (٢٠٢٦-١٢-١١)، والحدّان ثابتان
+// (١ و`ManualFeeMax`) يتّسعان لمثال المالك. تبقى الدالّةُ لمن يناديها.
+func ptFeeBounds(t *testing.T, _ func(ctx context.Context, sql string, args ...any)) {
 	t.Helper()
-	exec(context.Background(), `INSERT INTO app_settings (key, value) VALUES
-		('delivery.custom_fee_min', '0'::jsonb), ('delivery.custom_fee_max', '1000000'::jsonb)
-		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
-	t.Cleanup(func() {
-		_, _ = testdb.Pool(t).Exec(context.Background(), `DELETE FROM app_settings
-			WHERE key IN ('delivery.custom_fee_min', 'delivery.custom_fee_max')`)
-	})
 }

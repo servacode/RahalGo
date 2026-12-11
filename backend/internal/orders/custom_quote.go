@@ -322,12 +322,8 @@ func (s *Service) applyCustomQuoteTx(ctx context.Context, q wallet.Querier, row 
 	//
 	// **ويُعاد الحسابُ مع كلّ تعديلِ اتّفاق** — فالأجرةُ تتبدّل، **ونصيبٌ
 	// محسوبٌ على أجرةٍ قديمةٍ يكذب.**
-	// **ولكلّ نوعٍ حصّتُه** (٢٠٢٦-١٠-١٣) — الأمانةُ غيرُ المشتريات.
-	shareKind := SharePurchase
-	if mode == CustomModeAmanah {
-		shareKind = ShareAmanah
-	}
-	pct, fixed := s.platformShare(ctx, q, shareKind)
+	// **والحصّةُ نسبةٌ واحدةٌ لكلّ الأنواع** (قرارُ المالك ٢٠٢٦-١٢-١١).
+	pct, fixed := s.platformShare(ctx, q)
 	// **وتدخّلُ المكتب على أجرةٍ اتُّفق عليها لا يُعيد لقطةَ الحصّة** (٢٠٢٦-١١-٢٧) — كما في
 	// «تعديل الأجرة» للعاديّ والتوصيلة (`feeOrderRow.sharePct`): **الاتّفاقُ لُقط يومَ ثُبّت**،
 	// والمكتبُ يبدّل الأجرةَ لا النسبة. **والسائقُ إن أعاد الاتّفاقَ قبل الاستلام لُقطت من جديد.**

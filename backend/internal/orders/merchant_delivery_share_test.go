@@ -49,14 +49,22 @@ func TestMerchantDeliveryShare(t *testing.T) {
 	}
 }
 
-// **ومفاتيحُ الحصّة في الفهرس** — لكلّ نوعٍ قيمتُه وطريقتُه (٢٠٢٦-١٠-١٣).
+// **ومفتاحُ الحصّة الواحدة في الفهرس، والحصصُ لكلّ نوعٍ خرجت منه** (قرارُ المالك ٢٠٢٦-١٢-١١).
 //
 // **`GetInt` تردّ الافتراضَ لمفتاحٍ مجهول** — **فخطأٌ مطبعيٌّ يُقرأ صفراً بصمت.**
 func TestPlatformShareKeysInCatalog(t *testing.T) {
-	for _, k := range []string{ShareStandard, ShareMerchant, SharePurchase, ShareAmanah} {
-		for _, key := range []string{SettingShare(k), SettingShare(k) + "_mode"} {
-			if _, ok := settings.Lookup(key); !ok {
-				t.Errorf("المفتاحُ %q غائبٌ عن الفهرس — **ويُقرأ صفراً بصمت**", key)
+	if _, ok := settings.Lookup(SettingShareAll); !ok {
+		t.Fatalf("المفتاحُ %q غائبٌ عن الفهرس — **ويُقرأ صفراً بصمت**", SettingShareAll)
+	}
+	for _, k := range []string{"standard", "merchant", "purchase", "amanah", "whatsapp", "all"} {
+		for _, key := range []string{"delivery.share_" + k + "_mode", "delivery.share_unified"} {
+			if _, ok := settings.Lookup(key); ok {
+				t.Errorf("المفتاحُ %q باقٍ في الفهرس — والحصّةُ نسبةٌ واحدةٌ بلا مفتاح", key)
+			}
+		}
+		if k != "all" {
+			if _, ok := settings.Lookup("delivery.share_" + k); ok {
+				t.Errorf("حصّةُ النوع %q باقيةٌ في الفهرس", k)
 			}
 		}
 	}

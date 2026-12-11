@@ -43,14 +43,6 @@ func CheckRelated(ctx context.Context, st IntReader, key string, v any) error {
 		return nil
 	}
 	switch key {
-	case "delivery.custom_fee_min":
-		if mx := st.GetInt(ctx, "delivery.custom_fee_max"); n > mx {
-			return ErrConflict{Key: key, With: "delivery.custom_fee_max"}
-		}
-	case "delivery.custom_fee_max":
-		if mn := st.GetInt(ctx, "delivery.custom_fee_min"); n < mn {
-			return ErrConflict{Key: key, With: "delivery.custom_fee_min"}
-		}
 	case "orders.auto_accept_min":
 		if n != 0 && n <= st.GetInt(ctx, "orders.accept_timeout_min") {
 			return ErrConflict{Key: key, With: "orders.accept_timeout_min"}

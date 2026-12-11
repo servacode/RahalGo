@@ -2,8 +2,7 @@ package orders_test
 
 // **حصّةٌ وحدةٌ للمنصّة — المشترياتُ والأمانة** (قرارُ المالك ٢٠٢٦-١٢-١٠).
 //
-// المفتاحُ `delivery.share_unified` شغّالاً ⇒ الطلبُ الخاصّ بنوعيه يأخذ حصّةَ `delivery.share_all`
-// لا حصّةَ نوعه (`delivery.share_purchase` / `delivery.share_amanah`). ومطفأً كما كان.
+// الطلبُ الخاصّ بنوعيه يأخذ حصّةَ `delivery.share_all` — المصدرُ الوحيد منذ ٢٠٢٦-١٢-١١.
 // (العاديّ و«لدي توصيلة» والواتساب في `qa/unified_share_test.go`.)
 
 import (
@@ -14,10 +13,11 @@ import (
 )
 
 // ushrCustom **يتّفق على أجرة ٥٠٠ في طلبٍ خاصٍّ جديد** — ويُرجع أجرَ السائق ولقطةَ الحصّة.
-func ushrCustom(t *testing.T, amanah bool) (driverFee, pct, fixed int64) {
+func ushrCustom(t *testing.T, amanah bool, share string) (driverFee, pct, fixed int64) {
 	t.Helper()
 	svc, w, customer, driver, exec := cqSetup(t)
 	ptFeeBounds(t, exec)
+	mcsSetting(t, "delivery.share_all", share) // **بعد `cqSetup`** — فهي تضبطها ١٠٪.
 	orderID := cqSeedOrder(t, w, customer, driver, "driver_defined", nil, true)
 	if amanah {
 		mcsAmanah(t, orderID)
@@ -34,33 +34,18 @@ func ushrCustom(t *testing.T, amanah bool) (driverFee, pct, fixed int64) {
 	return
 }
 
-// TestUSHR07_PurchaseAndAmanahUseUnifiedShare **المشترياتُ ١٠٪ والأمانةُ ٢٠٪ — والموحّدةُ تسبقهما.**
+// TestUSHR07_PurchaseAndAmanahUseUnifiedShare **المشترياتُ والأمانةُ بحصّة `delivery.share_all` وحدها**
+// (منذ ٢٠٢٦-١٢-١١ لا مفتاحَ ولا حصّةَ لكلّ نوع).
 //
-//	موحّدةٌ ٣٠٪ ⇒ السائقُ ٣٥٠ للاثنين · موحّدةٌ ٩٠ ثابتة ⇒ ٤١٠ · مطفأً ⇒ ٤٥٠ و٤٠٠
+//	حصّةٌ ٣٠٪ ⇒ السائقُ ٣٥٠ للاثنين · وفوق ٩٠ تُقصّ إلى ٩٠ ⇒ ٥٠
 func TestUSHR07_PurchaseAndAmanahUseUnifiedShare(t *testing.T) {
-	mcsSetting(t, "delivery.share_purchase", "10")
-	mcsSetting(t, "delivery.share_amanah", "20")
-	mcsSetting(t, "delivery.share_unified", "true")
-	mcsSetting(t, "delivery.share_all_mode", `"percent"`)
-	mcsSetting(t, "delivery.share_all", "30")
 	for _, amanah := range []bool{false, true} {
-		if df, pct, fixed := ushrCustom(t, amanah); df != 350 || pct != 30 || fixed != 0 {
-			t.Fatalf("**الموحّدةُ ٣٠٪ (أمانة=%v)**: سائق %d لقطة %d/%d — يُنتظر ٣٥٠ و٣٠/٠", amanah, df, pct, fixed)
+		if df, pct, fixed := ushrCustom(t, amanah, "30"); df != 350 || pct != 30 || fixed != 0 {
+			t.Fatalf("**الحصّةُ ٣٠٪ (أمانة=%v)**: سائق %d لقطة %d/%d — يُنتظر ٣٥٠ و٣٠/٠", amanah, df, pct, fixed)
 		}
 	}
-	mcsSetting(t, "delivery.share_all_mode", `"fixed"`)
-	mcsSetting(t, "delivery.share_all", "90")
-	for _, amanah := range []bool{false, true} {
-		if df, pct, fixed := ushrCustom(t, amanah); df != 410 || pct != 0 || fixed != 90 {
-			t.Fatalf("**الموحّدةُ ٩٠ ثابتة (أمانة=%v)**: سائق %d لقطة %d/%d — يُنتظر ٤١٠ و٠/٩٠", amanah, df, pct, fixed)
-		}
-	}
-	mcsSetting(t, "delivery.share_unified", "false")
-	if df, pct, _ := ushrCustom(t, false); df != 450 || pct != 10 {
-		t.Fatalf("**مطفأ ⇒ حصّةُ المشتريات ١٠٪**: سائق %d لقطة %d", df, pct)
-	}
-	if df, pct, _ := ushrCustom(t, true); df != 400 || pct != 20 {
-		t.Fatalf("**مطفأ ⇒ حصّةُ الأمانة ٢٠٪**: سائق %d لقطة %d", df, pct)
+	if df, pct, _ := ushrCustom(t, true, "95"); df != 50 || pct != 90 {
+		t.Fatalf("**فوق السقف ⇒ ٩٠٪**: سائق %d لقطة %d", df, pct)
 	}
 }
 
@@ -71,9 +56,6 @@ func TestUSHR08_AmanahUnifiedDeliveredBalances(t *testing.T) {
 	svc, w, customer, driver, exec := cqSetup(t)
 	ctx := context.Background()
 	ptFeeBounds(t, exec)
-	mcsSetting(t, "delivery.share_amanah", "20")
-	mcsSetting(t, "delivery.share_unified", "true")
-	mcsSetting(t, "delivery.share_all_mode", `"percent"`)
 	mcsSetting(t, "delivery.share_all", "25")
 	cqArmTreasury(t)
 	mcsFund(t, w, customer, 2_000)

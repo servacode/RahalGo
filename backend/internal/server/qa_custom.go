@@ -37,10 +37,6 @@ const (
 	// وحدَه؛ **لا توكنَ يُصدَر له** (جلسةُ QA ترفض الأدمن)، ولا يُسجَّل دخولُه
 	// (بلا كلمة). موجودٌ ليكون `actor_user_id` صادقاً في تدقيق التدخّل.
 	qaStagingAdminPhone = "+963900555009"
-
-	qaFeeSourceKey    = "delivery.custom_fee_source"
-	qaFeeAmountKey    = "delivery.custom_fee"
-	qaFeeMayChangeKey = "delivery.custom_driver_may_change_fee"
 )
 
 // qaFixedUser **يضمن هويّةَ QA ثابتةً بدورها** ويردّ معرّفَها — المسارُ الحقيقيّ.
@@ -91,48 +87,23 @@ func (s *Server) qaCarriesPrivileged(ctx context.Context, uid string) bool {
 	return rows.Err() != nil
 }
 
-// handleQACustomFeePolicy **يضبط سياسةَ أجرة المخصَّص عبر مسار الإعدادات الحقيقيّ**
-// (بتحقّقه)، **ويردّ القيمةَ السابقةَ** لاستعادتها. — POST /qa/custom-fee-policy
+// handleQACustomFeePolicy **سياسةُ أجرة المخصَّص — متروكةٌ منذ ٢٠٢٦-١٢-١١** (قرارُ المالك: أجرةُ كلّ توصيلةٍ
+// من منطقة التسليم، والكابتنُ لا يغيّرها). **يبقى البابُ كي لا تسقط أدواتُ QA القديمة**، ولا يضبط شيئاً:
+// يردّ السياسةَ الوحيدةَ القائمة (`previous`) وما طُلب (`set`) مع `retired`. — POST /qa/custom-fee-policy
 func (s *Server) handleQACustomFeePolicy(w http.ResponseWriter, r *http.Request) {
 	if !s.qaStagingEnabled() {
 		s.respondErr(w, httpx.ErrNotFound)
 		return
 	}
-	req, err := decode[struct {
-		Source          string `json:"source"`
-		Fee             int64  `json:"fee"`
-		DriverMayChange bool   `json:"driver_may_change"`
-	}](r)
+	req, err := decode[map[string]any](r)
 	if err != nil {
 		s.respondErr(w, errValidation)
 		return
 	}
-	if req.Source != "driver_defined" && req.Source != "admin_defined" {
-		s.respondErr(w, errValidation)
-		return
-	}
-	ctx := r.Context()
 	prev := map[string]any{
-		"source":            s.settings.GetString(ctx, qaFeeSourceKey),
-		"fee":               s.settings.GetInt(ctx, qaFeeAmountKey),
-		"driver_may_change": s.settings.GetBool(ctx, qaFeeMayChangeKey),
+		"source": "admin_defined", "fee": s.orders.DefaultFee(r.Context(), s.pg), "driver_may_change": false,
 	}
-	// **المسارُ الحقيقيّ** — `settings.Set` يمرّ بـ`Validate` (المعجم)، لا كتابةَ خام.
-	if err := s.settings.Set(ctx, qaFeeSourceKey, req.Source, nil); err != nil {
-		s.respondErr(w, err)
-		return
-	}
-	if err := s.settings.Set(ctx, qaFeeAmountKey, req.Fee, nil); err != nil {
-		s.respondErr(w, err)
-		return
-	}
-	if err := s.settings.Set(ctx, qaFeeMayChangeKey, req.DriverMayChange, nil); err != nil {
-		s.respondErr(w, err)
-		return
-	}
-	s.logger.Warn("QA custom fee policy set (staging-only)",
-		"source", req.Source, "fee", req.Fee, "may_change", req.DriverMayChange)
-	httpx.JSON(w, http.StatusOK, map[string]any{"previous": prev, "set": req})
+	httpx.JSON(w, http.StatusOK, map[string]any{"previous": prev, "set": req, "retired": true})
 }
 
 // handleQACustomDriverSession **يُصدر جلسةً لسائق QA الثابت وحدَه** — على التجهيز.
@@ -337,10 +308,7 @@ func (s *Server) handleQACustomCleanup(w http.ResponseWriter, r *http.Request) {
 			drained = bal
 		}
 	}
-	// **٣· تُعاد سياسةُ الأجرة إلى الافتراض** (سائقٌ يحدّد، صفر، لا تعديل).
-	_ = s.settings.Set(ctx, qaFeeSourceKey, "driver_defined", nil)
-	_ = s.settings.Set(ctx, qaFeeAmountKey, int64(0), nil)
-	_ = s.settings.Set(ctx, qaFeeMayChangeKey, false, nil)
+	// **٣· (سياسةُ الأجرة متروكةٌ منذ ٢٠٢٦-١٢-١١ — لا شيءَ يُعاد.)**
 	// **٤· ما بقي** — يُتحقَّق منه: حجزٌ صفرٌ ورصيدٌ صفر.
 	var reserved, bal int64
 	_ = s.pg.QueryRow(ctx,

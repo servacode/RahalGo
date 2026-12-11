@@ -42,7 +42,7 @@ func cqSetup(t *testing.T) (*orders.Service, *wallet.Service, string, string, fu
 	// **وحصّةُ المنصّة عشرةٌ صراحةً** — كانت افتراضاً، **وصار الافتراضُ صفراً**
 	// (قرارُ المالك ٢٠٢٦-١٠-٠٤)، وهذه الاختباراتُ تقيس القسمةَ بعشرة.
 	exec(context.Background(), `INSERT INTO app_settings (key, value) VALUES
-	           ('delivery.share_purchase', '10'::jsonb)
+	           ('delivery.share_all', '10'::jsonb)
 	           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
 	// **وحدّا أجرة السائق بالقديمة صراحةً** (ألفٌ ومليون) — افتراضُهما صار بالليرة الجديدة
 	// (١٠ و١٠٠٠، ٢٠٢٦-١٠-١٥)، **وهذه الاختباراتُ تقيس القسمةَ والمسارَ لا الحدّين** بأجورٍ
@@ -53,8 +53,9 @@ func cqSetup(t *testing.T) (*orders.Service, *wallet.Service, string, string, fu
 	           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(),
-			`DELETE FROM app_settings WHERE key IN ('delivery.share_purchase',
-			 'delivery.custom_fee_min', 'delivery.custom_fee_max')`)
+			`UPDATE app_settings SET value = '0'::jsonb WHERE key = 'delivery.share_all'`)
+		_, _ = pool.Exec(context.Background(),
+			`DELETE FROM app_settings WHERE key IN ('delivery.custom_fee_min', 'delivery.custom_fee_max')`)
 	})
 	return svc, w, customer, driver, exec
 }
@@ -202,8 +203,16 @@ func TestCustomQuote_AdminDefinedFeeForced(t *testing.T) {
 	snap := int64(2_000)
 	orderID := cqSeedOrder(t, w, customer, driver, "admin_defined", &snap, false)
 
-	// **السائقُ يرسل 9999 أجرةً — تُهمَل، وتُفرض 2000.**
-	if err := svc.AgreeCustom(ctx, orderID, driver, 6_000, 9_999); err != nil {
+	// **السائقُ يرسل 9999 أجرةً — تُرفض** (قرارُ المالك ٢٠٢٦-١٢-١١: كانت تُهمَل بصمت)
+	// **والطلبُ لا يتحرّك.**
+	if err := svc.AgreeCustom(ctx, orderID, driver, 6_000, 9_999); !errors.Is(err, orders.ErrCustomFeeFixed) {
+		t.Fatalf("أجرةُ السائق: %v — والمنتظَر ErrCustomFeeFixed", err)
+	}
+	if st := cqRead(t, orderID); st.fee != nil && *st.fee != 2_000 {
+		t.Fatalf("**الرفضُ غيّر الأجرة**: %v", *st.fee)
+	}
+	// **والأجرةُ نفسُها أو صفرٌ (لم يكتب) تمرّ.**
+	if err := svc.AgreeCustom(ctx, orderID, driver, 6_000, 0); err != nil {
 		t.Fatalf("الاتّفاق: %v", err)
 	}
 	st := cqRead(t, orderID)

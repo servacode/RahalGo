@@ -353,17 +353,16 @@ func TestMD1015_07_MerchantCancelAtPickupWarns(t *testing.T) {
 	}
 }
 
-// TestMD1015_08_FeeFromStoreToRecipient **الأجرةُ = الأساسُ + كيلومتراتُ المتجر ← المستلِم.**
+// TestMD1015_08_FeeFromStoreToRecipient **الأجرةُ أجرةُ منطقة المستلِم — لا مسافة** (قرارُ المالك ٢٠٢٦-١٢-١١).
 //
-// **وعلى الشيفرة السابقة يسقط**: المسافةُ كانت من الدبّوس إلى مركز المنطقة.
+// كانت «الأساسُ + كيلومتراتُ المتجر ← المستلِم» ومضاعفةً في «إحضار» (٢٠٢٦-١٠-١٥). **وصارت أجرةَ المنطقة**:
+// المتجرُ البعيدُ والقريبُ سواء، و«إحضار» كـ«توصيل»، **ومفاتيحُ المسافة القديمةُ لا أثرَ لها.**
 func TestMD1015_08_FeeFromStoreToRecipient(t *testing.T) {
 	h := New(t)
 	m := newMDFx(t, h, "منطقةُ MD1015-08")
-	// **ومفاتيحُ «لدي توصيلة» هي** (قرارُ المالك ٢٠٢٦-١٠-١٦) — لا مفاتيحُ الطلب العاديّ.
 	h.Setting("delivery.merchant_by_distance", "true")
 	h.Setting("delivery.merchant_per_km", "100")
-	h.Setting("delivery.merchant_max_fee", "0")
-	// **المتجرُ شمالَ المركز والمستلِمُ جنوبَه** — فالمسافتان تختلفان.
+	// **المتجرُ شمالَ المركز والمستلِمُ جنوبَه** — مسافةٌ كانت تزيد الأجرة.
 	storeLat, storeLng := m.z.Lat+0.010, m.z.Lng
 	dropLat, dropLng := m.z.Lat-0.005, m.z.Lng
 	if _, err := h.Pool.Exec(ctxBG(), `UPDATE merchants SET location =
@@ -371,15 +370,6 @@ func TestMD1015_08_FeeFromStoreToRecipient(t *testing.T) {
 		storeLat, storeLng, m.fx.M.ID); err != nil {
 		t.Fatal(err)
 	}
-	var d float64
-	if err := h.Pool.QueryRow(ctxBG(), `
-		SELECT ST_Distance(ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography,
-		                   ST_SetSRID(ST_MakePoint($4, $3), 4326)::geography)`,
-		storeLat, storeLng, dropLat, dropLng).Scan(&d); err != nil {
-		t.Fatal(err)
-	}
-	want := 500 + 100*int64(math.Ceil(d/1000))
-	wantFetch := 500 + 100*int64(math.Ceil(2*d/1000))
 	quote := func(q string) map[string]any {
 		r := h.GET(m.url("/delivery-quote")+q, m.fx.Tok)
 		if r.Code != http.StatusOK {
@@ -388,14 +378,14 @@ func TestMD1015_08_FeeFromStoreToRecipient(t *testing.T) {
 		return r.JSON()
 	}
 	pt := fmt.Sprintf("?lat=%f&lng=%f", dropLat, dropLng)
-	if j := quote(pt); j["fee"] != float64(want) || j["fee_basis"] != "distance" {
-		t.Fatalf("**الأجرةُ %v (%v) والمنتظَر %d بمسافة المتجر ← المستلِم %.0fم**", j["fee"], j["fee_basis"], want, d)
+	if j := quote(pt); j["fee"] != float64(500) || j["fee_basis"] != "zone" {
+		t.Fatalf("**الأجرةُ %v (%v) والمنتظَر 500 أجرةَ المنطقة**", j["fee"], j["fee_basis"])
 	}
 	if j := quote(""); j["fee"] != float64(500) || j["fee_basis"] != "no_point" {
-		t.Fatalf("**بلا نقطةٍ الأجرةُ %v (%v) والمنتظَر الأساسُ 500**", j["fee"], j["fee_basis"])
+		t.Fatalf("**بلا نقطةٍ الأجرةُ %v (%v) والمنتظَر 500**", j["fee"], j["fee_basis"])
 	}
-	if j := quote(pt + "&mode=fetch"); j["fee"] != float64(wantFetch) {
-		t.Fatalf("**الإحضارُ %v والمنتظَر %d — ذهابٌ وإياب**", j["fee"], wantFetch)
+	if j := quote(pt + "&mode=fetch"); j["fee"] != float64(500) {
+		t.Fatalf("**الإحضارُ %v والمنتظَر 500 — لا مسافةَ تُضاعَف**", j["fee"])
 	}
 	body := m.body("recipient")
 	body["lat"], body["lng"], body["delivery_mode"] = dropLat, dropLng, "fetch"
@@ -407,8 +397,8 @@ func TestMD1015_08_FeeFromStoreToRecipient(t *testing.T) {
 	var fee int64
 	var mode string
 	_ = h.Pool.QueryRow(ctxBG(), `SELECT delivery_fee, delivery_mode FROM orders WHERE id = $1::uuid`, id).Scan(&fee, &mode)
-	if fee != wantFetch || mode != "fetch" {
-		t.Fatalf("الإنشاء: أجرةٌ %d · وضعٌ %q — والمنتظَرُ %d و fetch", fee, mode, wantFetch)
+	if fee != 500 || mode != "fetch" {
+		t.Fatalf("الإنشاء: أجرةٌ %d · وضعٌ %q — والمنتظَرُ 500 و fetch", fee, mode)
 	}
 }
 

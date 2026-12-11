@@ -86,11 +86,11 @@ func (s *Service) openCustomChat(ctx context.Context, orderID, customerID, drive
 
 	// **نصُّ الطلب من الصفّ لا من الذاكرة** — قد يكون عُدّل بعد الإنشاء.
 	var request, source, mode string
-	var mayChange bool
+	// **وإذنُ الكابتن بتعديل الأجرة لا يُقرأ** — أُلغي (قرارُ المالك ٢٠٢٦-١٢-١١): أجرةُ المنصّة مفروضة.
 	if err := s.db.QueryRow(ctx,
-		`SELECT COALESCE(custom_request, ''), custom_fee_source, custom_driver_may_change_fee, custom_mode
+		`SELECT COALESCE(custom_request, ''), custom_fee_source, custom_mode
 		 FROM orders WHERE id = $1`,
-		orderID).Scan(&request, &source, &mayChange, &mode); err != nil {
+		orderID).Scan(&request, &source, &mode); err != nil {
 		s.logger.Error("الطلب الخاصّ: تعذّرت قراءةُ نصّ الطلب", "order", orderID, "error", err)
 		return
 	}
@@ -128,7 +128,7 @@ func (s *Service) openCustomChat(ctx context.Context, orderID, customerID, drive
 		SELECT $1, $2, 'driver', $3, $2, true
 		WHERE NOT EXISTS (SELECT 1 FROM order_messages
 		                  WHERE order_id = $1 AND sender_id = $2)`,
-		orderID, driverID, greetingFor(source, mayChange, mode)); err != nil {
+		orderID, driverID, greetingFor(source, false, mode)); err != nil {
 		s.logger.Error("الطلب الخاصّ: تعذّرت كتابةُ جواب السائق",
 			"order", orderID, "error", err)
 	}

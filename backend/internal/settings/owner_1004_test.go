@@ -15,7 +15,8 @@ func TestSETTINGS_CodeDefaultsAreOwnerDecisions(t *testing.T) {
 		"sales.commission_percent":            10,
 		"drivers.failed_compensation_percent": 50,
 		"merchants.commission_percent":        10,
-		"delivery.share_standard":             0,
+		"delivery.share_all":                  35, // **حصّةٌ واحدة** (٢٠٢٦-١٢-١١)
+		"delivery.fee":                        150,
 	}
 	for k, v := range want {
 		if _, ok := Lookup(k); !ok {
@@ -36,6 +37,14 @@ func TestSETTINGS_DeadKeysRemoved(t *testing.T) {
 		"sales.commission_source", "sales.activation_orders",
 		"platform.invite_code", "platform.app_url", "platform.app_file",
 		"merchants.require_menu_review",
+		// **أجرةٌ من المنطقة وحصّةٌ واحدة** (٢٠٢٦-١٢-١١)
+		"delivery.zone_fees_enabled", "delivery.share_unified", "delivery.share_all_mode",
+		"delivery.share_standard", "delivery.share_merchant", "delivery.share_purchase",
+		"delivery.share_amanah", "delivery.share_whatsapp", "delivery.by_distance", "delivery.per_km",
+		"delivery.max_fee", "delivery.merchant_fee", "delivery.merchant_base_fee",
+		"delivery.whatsapp_base_fee", "delivery.custom_fee", "delivery.custom_fee_amanah",
+		"delivery.custom_fee_source", "delivery.custom_driver_may_change_fee",
+		"delivery.custom_fee_min", "delivery.custom_fee_max",
 	} {
 		if _, ok := Lookup(k); ok {
 			t.Errorf("المفتاحُ %q ما زال في الفهرس", k)
@@ -45,9 +54,8 @@ func TestSETTINGS_DeadKeysRemoved(t *testing.T) {
 
 // **حصّةُ المنصّة لا تتجاوز تسعين** — كان الحفظُ يقبل ٩٥ والمحرّكُ يطبّق ٩٠ بصمت.
 func TestSETTINGS_PercentRespectsCatalogMax(t *testing.T) {
-	// **وحصّةُ النوع مبلغٌ أو نسبة** (٢٠٢٦-١٠-١٣) — فحدُّها حدُّ المال، والنسبةُ تُقصَر على
-	// تسعين في المحرّك (`platformShare`).
-	if v, err := Validate("delivery.share_merchant", float64(50)); err != nil || v != int64(50) {
+	// **والحصّةُ نسبةٌ واحدة** (٢٠٢٦-١٢-١١) — تُقصَر على تسعين في الحفظ والمحرّك (`platformShare`).
+	if v, err := Validate("delivery.share_all", float64(50)); err != nil || v != int64(50) {
 		t.Fatalf("رُدّت حصّةٌ ٥٠: %v %v", v, err)
 	}
 	// **ومفتاحٌ بلا حدٍّ مكتوبٍ يبقى على المئة.**
@@ -101,14 +109,11 @@ func (f fakeInts) GetInt(_ context.Context, k string) int64 { return f[k] }
 // **المفاتيحُ المرتبطةُ تُفحص معاً** (البند ١٦).
 func TestSETTINGS_RelatedKeysChecked(t *testing.T) {
 	ctx := context.Background()
-	st := fakeInts{"delivery.custom_fee_min": 1000, "delivery.custom_fee_max": 100000,
-		"orders.accept_timeout_min": 5, "orders.auto_accept_min": 10}
+	st := fakeInts{"orders.accept_timeout_min": 5, "orders.auto_accept_min": 10}
 	bad := []struct {
 		key string
 		v   int64
 	}{
-		{"delivery.custom_fee_min", 200000},
-		{"delivery.custom_fee_max", 500},
 		{"orders.auto_accept_min", 5},
 		{"orders.accept_timeout_min", 10},
 	}
@@ -121,7 +126,6 @@ func TestSETTINGS_RelatedKeysChecked(t *testing.T) {
 		key string
 		v   int64
 	}{
-		{"delivery.custom_fee_min", 100000},
 		{"orders.auto_accept_min", 0},
 		{"orders.auto_accept_min", 6},
 		{"orders.accept_timeout_min", 9},
@@ -147,7 +151,7 @@ func TestSETTINGS_EveryKeyHasATopic(t *testing.T) {
 	}
 	want := map[string]Topic{
 		"pricing.margin_fixed":               TopicMoney,
-		"delivery.share_standard":            TopicMoney,
+		"delivery.share_all":                 TopicMoney,
 		"sales.commission_percent":           TopicMoney,
 		"delivery.fee":                       TopicMoney,
 		"support.late_reply_hours":           TopicSupport,

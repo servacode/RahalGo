@@ -24,7 +24,7 @@ import (
 // moneyExample ما يُعرض تحت مفاتيح المال.
 type moneyExample struct {
 	Amount             int64 `json:"amount"`               // سعرُ الأصناف عند المتجر
-	DeliveryFee        int64 `json:"delivery_fee"`         // أجرةُ التوصيل النافذة
+	DeliveryFee        int64 `json:"delivery_fee"`         // الأجرةُ الافتراضيّة (منطقةٌ بلا أجرة)
 	Margin             int64 `json:"margin"`               // الهامشُ فوق السعر
 	CustomerPays       int64 `json:"customer_pays"`        // السعرُ مع الهامش + الأجرة
 	MerchantCommission int64 `json:"merchant_commission"`  // عمولةُ المنصّة من المتجر
@@ -66,19 +66,15 @@ func (s *Server) handleSettingsMoneyExample(w http.ResponseWriter, r *http.Reque
 		}
 		amount = n
 	}
-	// **مثالُ الطلب العاديّ — بحصّته هو** (٢٠٢٦-١٠-١٣: لكلّ نوعٍ حصّتُه)، **أو بالحصّة الموحّدة
-	// والمفتاحُ شغّال** (٢٠٢٦-١٢-١٠).
-	key := orders.SettingShare(orders.ShareKeyFor(r.Context(), s.settings, orders.ShareStandard))
-	v := s.settings.GetInt(r.Context(), key)
-	var pct, fixed int64
-	switch {
-	case v <= 0:
-	case s.settings.GetString(r.Context(), key+"_mode") == "fixed":
-		fixed = v
-	case v > 90:
-		pct = 90
-	default:
-		pct = v
+	// **أجورُ التوصيل من مكانٍ واحد** (قرارُ المالك ٢٠٢٦-١٢-١١): الأجرةُ الافتراضيّة (منطقةٌ بلا أجرة)،
+	// وحصّةُ المنصّة النسبةُ الواحدةُ لكلّ الأنواع — وأعلاها تسعون كما في الحساب.
+	pct := s.settings.GetInt(r.Context(), orders.SettingShareAll)
+	if pct < 0 {
+		pct = 0
 	}
+	if pct > orders.PlatformSharePercentMax {
+		pct = orders.PlatformSharePercentMax
+	}
+	var fixed int64
 	httpx.JSON(w, http.StatusOK, computeMoneyExample(r, s.settings, amount, pct, fixed))
 }

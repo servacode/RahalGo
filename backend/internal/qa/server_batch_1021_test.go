@@ -13,6 +13,7 @@ import (
 func TestQuoteReject_DriverIsNotified(t *testing.T) {
 	h := New(t)
 	cust := h.Customer()
+	h.Setting("delivery.fee", "100") // **أجرةُ الطلب الخاصّ الافتراضيّة = ما يوثّقه الكابتن** (الكابتنُ لا يغيّرها منذ ٢٠٢٦-١٢-١١)
 	id := newCustomOrder(t, h, cust)
 	drv := h.NewUser("driver")
 	assignDriver(t, h, id, drv.ID)

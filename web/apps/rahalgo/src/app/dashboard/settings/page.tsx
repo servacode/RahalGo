@@ -241,25 +241,16 @@ const MEDIA_KIND: Record<string, "platform_logo" | "auth_background" | "site_bac
 };
 
 /**
- * **حصّةُ المنصّة من الأجرة: طريقتُها ورقمُها في بطاقةٍ واحدة** (تدقيقُ ٢٠٢٦-١٠-٢٧).
- * المفتاحُ `delivery.share_X` وطريقتُه `delivery.share_X_mode`.
+ * **حصّةُ المنصّة من الأجرة: نسبةٌ واحدةٌ لكلّ أنواع التوصيل** (قرارُ المالك ٢٠٢٦-١٢-١١) — بلا طريقةٍ
+ * ولا حصّةٍ لكلّ نوع. **والنسبةُ من صفر لتسعين** — المحرّكُ يردّ ما فوقها.
  */
-// **و`delivery.share_unified` مفتاحُ تبديلٍ لا رقمَ حصّة** (٢٠٢٦-١٢-١٠) — فلا طريقةَ له.
-const SHARE_VALUE = /^delivery\.share_(?!unified$)[a-z]+$/;
-const modeKeyOf = (k: string) => (SHARE_VALUE.test(k) ? `${k}_mode` : "");
-/** **النسبةُ من صفر لتسعين** — المحرّكُ يقف عند تسعين، فما فوقها لا يُكتب. */
+const SHARE_KEY = "delivery.share_all";
 const SHARE_PERCENT_MAX = 90;
 
-/** **الوحدةُ والحدُّ الفعليّان** — حصّةُ المنصّة بالنسبة «٪» وبالمبلغ «ل.س». */
-function effective(s: Setting, all: Setting[]): { unit?: string; max?: number; percentMode: boolean } {
-  const mk = modeKeyOf(s.key);
-  if (mk) {
-    const mode = all.find((x) => x.key === mk);
-    if (String(mode?.value ?? "") === "percent") {
-      return { unit: "percent", max: SHARE_PERCENT_MAX, percentMode: true };
-    }
-  }
-  return { unit: s.unit, max: s.max, percentMode: false };
+/** **الوحدةُ والحدُّ الفعليّان** — حصّةُ المنصّة نسبةٌ أعلاها تسعون. */
+function effective(s: Setting): { unit?: string; max?: number } {
+  if (s.key === SHARE_KEY) return { unit: "percent", max: SHARE_PERCENT_MAX };
+  return { unit: s.unit, max: s.max };
 }
 
 /** **الألواحُ المخصَّصةُ في المواضيع** — والبحثُ يجدها بأسمائها. */
@@ -482,7 +473,7 @@ export default function SettingsPage() {
   };
 
   const row = (s: Setting) => (
-    <SettingRow key={s.key} s={s} all={list} editable={s.editable ?? false} onSaved={load} />
+    <SettingRow key={s.key} s={s} editable={s.editable ?? false} onSaved={load} />
   );
 
   // ── أرقامُ الرأس ──
@@ -701,14 +692,8 @@ function TopicBody({
   row: (s: Setting) => ReactNode;
   onSaved: () => void;
 }) {
-  // **طريقةُ حصّة المنصّة تُعرض داخل بطاقة رقمها** — فلا بطاقتان لشيءٍ واحد.
   const { can } = useAuth();
-  const companions = new Set(
-    list.filter((s) => SHARE_VALUE.test(s.key)).map((s) => modeKeyOf(s.key)),
-  );
-  const items = list.filter(
-    (s) => s.topic === topic && !s.hidden && !s.panel && visibleIn(s, list) && !companions.has(s.key),
-  );
+  const items = list.filter((s) => s.topic === topic && !s.hidden && !s.panel && visibleIn(s, list));
 
   if (topic === "roles") return <RolesScreen />;
 
@@ -756,22 +741,6 @@ function TopicBody({
 
   const dayStart = list.find((s) => s.key === DAY_START);
   const sections = groupBy(items, (s) => s.topic_section ?? "");
-  const shareRow = (s: Setting) => {
-    const mk = modeKeyOf(s.key);
-    const mode = mk ? list.find((x) => x.key === mk) : undefined;
-    return mode ? (
-      <SettingRow
-        key={s.key}
-        s={s}
-        all={list}
-        editable={s.editable ?? false}
-        onSaved={onSaved}
-        companion={mode}
-      />
-    ) : (
-      row(s)
-    );
-  };
   const queue = (title: string, panel: ReactNode) => (
     <section className="surface space-y-3 p-4">
       <h2 className="heading-card">{title}</h2>
@@ -810,7 +779,7 @@ function TopicBody({
           renderKey={(k) => {
             const s = list.find((x) => x.key === k);
             return s ? (
-              <SettingRow key={s.key} s={s} all={list} editable={s.editable ?? false} onSaved={onSaved} bare />
+              <SettingRow key={s.key} s={s} editable={s.editable ?? false} onSaved={onSaved} bare />
             ) : null;
           }}
         />
@@ -863,7 +832,9 @@ function TopicBody({
             {sec.name === "launch.gates" && (
               <p className="text-sm text-ink-muted">{m.admin.appStatus.gatesNote}</p>
             )}
-            <div className={GRID}>{sec.items.map(shareRow)}</div>
+            {/* **أجورُ التوصيل من مكانٍ واحد** (قرارُ المالك ٢٠٢٦-١٢-١١) — وأجرةُ كلّ منطقةٍ في التغطية. */}
+            {sec.name === "money.delivery_fees" && <p className="text-sm text-ink-muted">{U.deliveryFeesNote}</p>}
+            <div className={GRID}>{sec.items.map(row)}</div>
           </section>
         );
       })}
@@ -978,22 +949,17 @@ function saveError(s: Setting, err: unknown, max?: number): string {
  * بطاقةُ إعدادٍ واحد — تحرّر نفسها في مكانها.
  *
  * `bare`: بلا إطار البطاقة — داخل بطاقةٍ أكبر (بطاقةُ التطبيق في «التحديث»).
- * `companion`: مفتاحٌ مرافقٌ يُعرض فوق الحقل — طريقةُ حصّة المنصّة.
  */
 function SettingRow({
   s,
-  all,
   editable,
   onSaved,
   bare = false,
-  companion,
 }: {
   s: Setting;
-  all: Setting[];
   editable: boolean;
   onSaved: () => void;
   bare?: boolean;
-  companion?: Setting;
 }) {
   const [draft, setDraft] = useState<string>(() => String(s.value ?? ""));
   const [busy, setBusy] = useState(false);
@@ -1007,7 +973,7 @@ function SettingRow({
     setDraft(String(s.value ?? ""));
   }, [s.value]);
 
-  const eff = effective(s, all);
+  const eff = effective(s);
   const unit = eff.unit;
   const max = eff.max;
   /** **الحدُّ الأدنى صفرٌ إن لم يُرسَل** — الخادمُ يُسقطه حين يكون صفراً. */
@@ -1129,19 +1095,6 @@ function SettingRow({
           <p className="mb-3 text-xs leading-relaxed text-ink-muted">{hint(s.key)}</p>
         )}
         {dayStart && <p className="mb-3 text-xs font-medium text-warning">{U.dayStart.hint}</p>}
-
-        {/* **طريقةُ الحصّة فوق رقمها** — نسبةٌ أو مبلغٌ ثابت، وتأكيدُها من بطاقتها. */}
-        {companion && (
-          <div className="mb-3 rounded-control bg-field p-3">
-            <SettingRow
-              s={companion}
-              all={all}
-              editable={companion.editable ?? false}
-              onSaved={onSaved}
-              bare
-            />
-          </div>
-        )}
 
         <div className="flex flex-wrap items-end gap-2">
           {s.kind === "bool" ? (

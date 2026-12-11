@@ -115,6 +115,11 @@ func ErrCustomFeeRange(lo, hi int64) error {
 	}
 }
 
+// ErrCustomFeeFixed **الكابتنُ يحاول تغيير أجرة التوصيل** (قرارُ المالك ٢٠٢٦-١٢-١١) — الأجرةُ للإدارة
+// والموظّفين وحدَهم. **ورمزُه `forbidden`** فيقول التطبيقُ القديمُ «لا تملك صلاحية هذا الإجراء» بنصّه
+// الموجود — لا خطأً عامّاً — والطلبُ لا يتبدّل فيه شيء.
+var ErrCustomFeeFixed = httpx.NewError(http.StatusForbidden, "forbidden", "errors.custom_fee_fixed")
+
 // ErrCustomGoodsTooHigh **ثمنُ بضاعةٍ فوق `CustomGoodsMax`.**
 func ErrCustomGoodsTooHigh() error {
 	return &httpx.AppError{
@@ -124,14 +129,10 @@ func ErrCustomGoodsTooHigh() error {
 	}
 }
 
-// customFeeBounds **حدّا أجرة الطلب الخاصّ من الإعدادات** — `delivery.custom_fee_min/max`.
-// **وبلا إعداداتٍ لا حدّ** (خدمةٌ في اختبارٍ لا تركّبها).
-func (s *Service) customFeeBounds(ctx context.Context) (lo, hi int64, ok bool) {
-	if s.settings == nil {
-		return 0, 0, false
-	}
-	return s.settings.GetInt(ctx, "delivery.custom_fee_min"),
-		s.settings.GetInt(ctx, "delivery.custom_fee_max"), true
+// customFeeBounds **حدّا أجرةٍ يكتبها الكابتن** — لطلبٍ خاصٍّ قديمٍ وحدَه أجرتُه «يحدّدها السائق» (وُلد قبل
+// ٢٠٢٦-١٢-١١ ولقطتُه عليه). **والجديدُ أجرتُه أجرةُ المنطقة لا يكتبها الكابتن أصلاً.**
+func (s *Service) customFeeBounds(context.Context) (lo, hi int64, ok bool) {
+	return 1, ManualFeeMax, true
 }
 
 // isCustom **أطلبٌ خاصٌّ هو؟** — سؤالٌ يُسأل قبل قرارٍ يخصّه.
@@ -153,85 +154,41 @@ func (s *Service) isCustom(ctx context.Context, orderID string) bool {
 // **وحدٌّ واسعٌ يجعله رسالةً**، والرسالةُ محلُّها المحادثة بعد الإسناد.
 const MaxCustomRequest = 600
 
-// customFeePolicy **لقطةُ سياسة أجرة المخصَّص لحظةَ الإنشاء** — Batch 2a.
+// ══════════════════════════════════════════════════════════════════════
+// **أجرةُ الطلب الخاصّ: أجرةُ منطقة التسليم، والكابتنُ لا يغيّرها** (قرارُ المالك ٢٠٢٦-١٢-١١)
+// ══════════════════════════════════════════════════════════════════════
 //
-// **السياسةُ العامّةُ قد تتبدّل بعد الإنشاء**، فتُلتقط على الطلب فلا تتبعه.
-//
-//   - driver_defined (الافتراض): السائقُ يحدّد الأجرة — لا لقطة، ويجوز له.
-//   - admin_defined: المنصةُ تحدّدها — تُلتقط قيمتُها، وهل يجوز للسائق تغييرُها.
-//
-// **ويُقرأ من منفّذ النداء** (`s.on(q)`) داخلَ المعاملة — لا من المَسبَح.
-func (s *Service) customFeePolicy(ctx context.Context) (source string, snapshot *int64, mayChange bool) {
-	source, mayChange = "driver_defined", true
-	if s.settings == nil {
-		return
-	}
-	if s.settings.GetString(ctx, "delivery.custom_fee_source") == "admin_defined" {
-		source = "admin_defined"
-		fee := s.settings.GetInt(ctx, "delivery.custom_fee")
-		snapshot = &fee
-		mayChange = s.settings.GetBool(ctx, "delivery.custom_driver_may_change_fee")
-	}
-	return
-}
+// كانت سياسةً في الإعدادات (`delivery.custom_fee_source`: السائقُ أو المنصّة، وأجرةٌ للمشتريات وأخرى
+// للأمانة، وإذنٌ للسائق بالتعديل). **وصارت كسائر التوصيلات**: المنصّةُ تحدّدها (`admin_defined`) من
+// منطقة نقطة التسليم (أو الافتراضيّة)، **وتُلقَط على الطلب** (`custom_fee_snapshot`) **ولا إذنَ للكابتن**
+// (`custom_driver_may_change_fee = false`). والمكتبُ يعدّلها على الطلب الواحد كما كان.
+const customFeeSourceAdmin = "admin_defined"
 
-// customMayChange **أيُغيّر الكابتنُ أجرةَ المنصّة؟** — `delivery.custom_driver_may_change_fee`.
-func (s *Service) customMayChange(ctx context.Context) bool {
-	return s.settings != nil && s.settings.GetBool(ctx, "delivery.custom_driver_may_change_fee")
-}
-
-// AmanahSendZoneFeeTx **«أبعت أمانة»: التسليمُ لموقع المستلِم لا لموقع صاحبها** (٢٠٢٦-١٢-٠٦) — فأجرةُ
-// المنطقة من نقطة المستلِم إن عُرفت، **وبلاها أجرةُ اليوم** (سياسةُ المخصَّص وأجرةُ الأمانة) ولو سُعّر
-// الطلبُ بمنطقة صاحبها عند الإنشاء. **ومفتاحُ المنطقة مطفأٌ: لا شيء.**
+// AmanahSendZoneFeeTx **«أبعت أمانة»: التسليمُ لموقع المستلِم لا لموقع صاحبها** (٢٠٢٦-١٢-٠٦) — فالأجرةُ
+// أجرةُ منطقة نقطة المستلِم إن عُرفت، **وبلاها الافتراضيّةُ** (قرارُ المالك ٢٠٢٦-١٢-١١) ولو سُعّر الطلبُ
+// بمنطقة صاحبها عند الإنشاء.
 func (s *Service) AmanahSendZoneFeeTx(ctx context.Context, q dbtx.Querier, o *Order, lat, lng *float64) error {
-	if o == nil || !s.zoneFeesOn(ctx, q) {
+	if o == nil {
 		return nil
 	}
-	u := s.on(q)
-	source, snap, may := u.customFeePolicy(ctx)
-	if source == "admin_defined" {
-		if fee := s.AmanahFeeSnapshot(ctx, q); fee != nil {
-			snap = fee
-		}
-	}
-	applied := false
+	fee := s.DefaultFee(ctx, q)
 	if lat != nil && lng != nil {
 		zf, ok, err := s.ZoneFeeAt(ctx, q, *lat, *lng)
 		if err != nil {
 			return err
 		}
 		if ok {
-			source, snap, may, applied = "admin_defined", &zf, u.customMayChange(ctx), true
+			fee = zf
 		}
 	}
-	if !applied && !o.ZoneFeeApplied {
-		return nil
-	}
 	if _, err := q.Exec(ctx, `
-		UPDATE orders SET custom_fee_source = $2, custom_fee_snapshot = $3, custom_driver_may_change_fee = $4
-		 WHERE id = $1`, o.ID, source, snap, may); err != nil {
+		UPDATE orders SET custom_fee_source = $2, custom_fee_snapshot = $3, custom_driver_may_change_fee = false
+		 WHERE id = $1`, o.ID, customFeeSourceAdmin, fee); err != nil {
 		return err
 	}
-	o.CustomFeeSource, o.CustomFeeSnapshot, o.CustomDriverMayChangeFee = source, snap, may
-	o.ZoneFeeApplied = applied
+	o.CustomFeeSource, o.CustomFeeSnapshot, o.CustomDriverMayChangeFee = customFeeSourceAdmin, &fee, false
+	o.ZoneFeeApplied = true
 	return nil
-}
-
-// AmanahFeeSnapshot **أجرةُ الأمانة حين تحدّدها المنصّة** (قرارُ المالك ٢٠٢٦-١٠-١٣) — منفصلةٌ
-// عن المشتريات، **وصفرُها «مثل أجرة المشتريات»** فتُردّ فارغة.
-func (s *Service) AmanahFeeSnapshot(ctx context.Context, q dbtx.Querier) *int64 {
-	if s.settings == nil {
-		return nil
-	}
-	st := s.settings.On(q)
-	if st.GetString(ctx, "delivery.custom_fee_source") != "admin_defined" {
-		return nil
-	}
-	fee := st.GetInt(ctx, "delivery.custom_fee_amanah")
-	if fee <= 0 {
-		return nil
-	}
-	return &fee
 }
 
 // CreateCustom **يُنشئ طلباً خاصّاً — بلا متجرٍ ولا سعر.**
@@ -295,8 +252,12 @@ func (s *Service) CreateCustom(ctx context.Context, customerID, request,
 	if err != nil {
 		return nil, err
 	}
-	// **ولقطةُ سياسة الأجرة تُثبَّت مع الطلب** — Batch 2a.
-	feeSource, feeSnap, feeMayChange := s.customFeePolicy(ctx)
+	// **وأجرةُ منطقة التسليم تُلقَط مع الطلب** (قرارُ المالك ٢٠٢٦-١٢-١١) — والكابتنُ لا يغيّرها.
+	zf, _, err := s.ZoneFeeAt(ctx, s.db, lat, lng)
+	if err != nil {
+		return nil, err
+	}
+	feeSource, feeSnap, feeMayChange := customFeeSourceAdmin, &zf, false
 	var id string
 	err = s.db.QueryRow(ctx, `
 		INSERT INTO orders (kind, customer_id, address_text, dropoff, custom_request,
@@ -491,14 +452,10 @@ func (s *Service) CreateCustomTx(ctx context.Context, q dbtx.Querier, customerID
 	if err != nil {
 		return nil, nil, err
 	}
-	// **ولقطةُ سياسة الأجرة تُثبَّت مع الطلب في معاملته** — Batch 2a.
-	// **وتُقرأ من المنفّذ المُمرَّر** (`s.on(q)`) — لا من المَسبَح داخلَ معاملة.
-	feeSource, feeSnap, feeMayChange := s.on(q).customFeePolicy(ctx)
-	// **وأجرةُ منطقة التسليم تسبق السياسة** (قرارُ المالك ٢٠٢٦-١٢-٠٦، `zone_fee.go`) — المنصّةُ تحدّدها.
-	zoneFee, zoneApplied := s.zoneFeeOf(ctx, q, z)
-	if zoneApplied {
-		feeSource, feeSnap, feeMayChange = "admin_defined", &zoneFee, s.on(q).customMayChange(ctx)
-	}
+	// **وأجرةُ منطقة التسليم تُلقَط مع الطلب في معاملته** (قرارُ المالك ٢٠٢٦-١٢-١١، `zone_fee.go`) — المنصّةُ
+	// تحدّدها والكابتنُ لا يغيّرها. **وتُقرأ من المنفّذ المُمرَّر** — لا من المَسبَح داخلَ معاملة.
+	zoneFee := s.zoneFeeOf(ctx, q, z)
+	feeSource, feeSnap, feeMayChange := customFeeSourceAdmin, &zoneFee, false
 	var id string
 	err = q.QueryRow(ctx, `
 		INSERT INTO orders (kind, customer_id, address_text, dropoff, custom_request,
@@ -529,7 +486,7 @@ func (s *Service) CreateCustomTx(ctx context.Context, q dbtx.Querier, customerID
 	if err != nil {
 		return nil, nil, err
 	}
-	o.ZoneFeeApplied = zoneApplied
+	o.ZoneFeeApplied = true
 	// **والإشعارُ بعد التثبيت كالبثّ** — لا داخلَ المعاملة: **إشعارٌ خرج ثمّ
 	// ارتدّت المعاملةُ يُخبر عن طلبٍ لا وجودَ له**، وهو حدُّ `R24`/`XG-44`
 	// نفسُه. **وبابا الخاصِّ كلاهما يُشعران الآن** — فلا يفترقان بحسب من دخل.
@@ -689,7 +646,9 @@ func (s *Service) agreeCustomStep(ctx context.Context, orderID, driverID, step s
 	default:
 		return ErrAgreeStep
 	}
-	forced := row.feeSource == "admin_defined" && !row.driverMayChangeFee
+	// **والكابتنُ لا يغيّر أجرةً حدّدتها المنصّة** (قرارُ المالك ٢٠٢٦-١٢-١١) — ولو حمل الطلبُ القديمُ إذناً
+	// له (`custom_driver_may_change_fee`): الإذنُ أُلغي، والأجرةُ للإدارة والموظّفين وحدَهم.
+	forced := row.feeSource == customFeeSourceAdmin
 	if forced {
 		effFee = 0
 		if row.feeSnapshot != nil {
@@ -705,6 +664,11 @@ func (s *Service) agreeCustomStep(ctx context.Context, orderID, driverID, step s
 	if row.feeManual && row.hasFee {
 		effFee = row.fee
 		forced = true
+	}
+	// **ورقمٌ آخرُ يرسله الكابتن يُردّ صراحةً** — «غير مسموح» لا تجاهلٌ صامت. **وصفرٌ أو الأجرةُ نفسُها
+	// تمرّ**: التطبيقُ يرسلهما حين لا يعدّل الأجرة (خطوةُ البضاعة، وتعديلُ الثمن)، والطلبُ يبقى كما هو.
+	if forced && !quiet && step != AgreeStepGoods && fee != 0 && fee != effFee {
+		return ErrCustomFeeFixed
 	}
 	// ══════════════════════════════════════════════════════════════════
 	// **والأجرةُ بين حدَّين والثمنُ تحت سقف** (قرارُ المالك ٢٠٢٦-١٠-٠٣ مساءً)
@@ -822,14 +786,14 @@ func (s *Service) autoConfirmCustomQuote(ctx context.Context, orderID string) bo
 // البضاعة** — لا يعرفه أحدٌ قبل الشراء.
 func (s *Service) autoAgreeFixedFee(ctx context.Context, orderID, customerID, driverID string) {
 	var source, mode, pay, scope string
-	var mayChange bool
 	if err := s.db.QueryRow(ctx, `
-		SELECT custom_fee_source, custom_driver_may_change_fee, custom_mode, payment_method, wallet_scope
-		FROM orders WHERE id = $1`, orderID).Scan(&source, &mayChange, &mode, &pay, &scope); err != nil {
+		SELECT custom_fee_source, custom_mode, payment_method, wallet_scope
+		FROM orders WHERE id = $1`, orderID).Scan(&source, &mode, &pay, &scope); err != nil {
 		s.logger.Error("أجرة المنصّة: تعذّرت قراءةُ الطلب", "order", orderID, "error", err)
 		return
 	}
-	if source != "admin_defined" || mayChange {
+	// **وإذنُ الكابتن القديمُ لا يُعيد البابَ إليه** (قرارُ المالك ٢٠٢٦-١٢-١١) — أجرةُ المنصّة تُثبَّت دائماً.
+	if source != customFeeSourceAdmin {
 		return
 	}
 	if err := s.agreeCustomStep(ctx, orderID, driverID, AgreeStepFee, 0, 0, nil, true); err != nil {

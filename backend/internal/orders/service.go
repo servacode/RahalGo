@@ -709,7 +709,7 @@ func (s *Service) CreateTx(ctx context.Context, tx dbtx.Querier, actorID string,
 	// البند ١): **نسبةٌ واحدةٌ لكلّ الأنواع** — كان العاديُّ لا يقرؤها أبداً.
 	// **وتُلقَط على الطلب** (`snap_platform_delivery_percent`) فلا يمسّ رفعُها
 	// غداً طلبَ اليوم. **وافتراضُها صفر** — فلا يتبدّل شيءٌ حتّى تُضبط.
-	platformPct, platformFixed := unit.platformShare(ctx, tx, ShareStandard)
+	platformPct, platformFixed := unit.platformShare(ctx, tx)
 	driverFee := DriverFeeWithShare(deliveryFee, platformPct, platformFixed)
 
 	// الإنشاء الذرّي

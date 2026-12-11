@@ -146,15 +146,19 @@ func TestMDM03_FetchMerchantCashPaysAtDelivery(t *testing.T) {
 	mdaNoNewViolations(t, h, base)
 }
 
-// TestMDM04_FixedPlatformShare **حصّةٌ ثابتةٌ ١٠٠ ليرة** (قرارُ المالك ٢٠٢٦-١٠-١٣) ⇒ السائقُ ٤٠٠
-// والخزينةُ ١٠٠ — **لا ١٠٪.**
+// TestMDM04_FixedPlatformShare **طلبٌ قديمٌ بحصّةٍ ثابتةٍ ١٠٠ ليرة يُسوّى بلقطته** ⇒ السائقُ ٤٠٠ والخزينةُ ١٠٠.
+//
+// كانت الحصّةُ الثابتةُ إعداداً (قرارُ المالك ٢٠٢٦-١٠-١٣) **وأُلغيت** (٢٠٢٦-١٢-١١: نسبةٌ واحدة) — **والطلبُ الذي
+// وُلد بها قبلها يبقى بلقطته** (`snap_platform_delivery_fixed`): تُكتب على الطلب كما كتبها الإنشاءُ القديم.
 func TestMDM04_FixedPlatformShare(t *testing.T) {
 	h := New(t)
 	m := newMDFx(t, h, "منطقةُ MDM-04")
-	h.Setting("delivery.share_merchant_mode", `"fixed"`)
-	h.Setting(mdPct, "100")
 	base := mdaBaseline(t, h)
 	id, drv := mdmCreate(t, h, m, "recipient", "", "mdm04")
+	if _, err := h.Pool.Exec(ctxBG(), `UPDATE orders SET snap_platform_delivery_percent = 0,
+		snap_platform_delivery_fixed = 100, driver_fee = 400 WHERE id = $1::uuid`, id); err != nil {
+		t.Fatal(err)
+	}
 	var driverFee, fixed int64
 	if err := h.Pool.QueryRow(ctxBG(), `SELECT driver_fee, snap_platform_delivery_fixed
 		FROM orders WHERE id = $1::uuid`, id).Scan(&driverFee, &fixed); err != nil {

@@ -32,7 +32,6 @@ func wsPrep(t *testing.T, h *Harness) {
 	h.Setting("orders.max_open_per_customer", "0")
 	// **أجرةٌ موجبةٌ صريحة** — «التوصيل من المحفظة» بلا أجرةٍ لا يقيس شيئاً.
 	h.Setting("delivery.fee", "300")
-	h.Setting("delivery.by_distance", "false")
 	treasury(t, h)
 }
 

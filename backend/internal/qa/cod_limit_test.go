@@ -309,6 +309,7 @@ func TestCOD10_CustomConfirmOverLimitRejected(t *testing.T) {
 	tAmt := codDue(t, h, boid)
 
 	// طلبٌ خاصٌّ يُنشأ ثمّ يُتّفق على مبلغه.
+	h.Setting("delivery.fee", "1000") // **أجرةُ الطلب الخاصّ الافتراضيّة = ما يوثّقه الكابتن** (الكابتنُ لا يغيّرها منذ ٢٠٢٦-١٢-١١)
 	cx := h.POSTKey("/api/v1/orders/custom", cust.Token, uniq("cod10"),
 		customBody("أدويةٌ من الصيدليّة — خاصّ"))
 	if cx.Code >= 400 {
@@ -354,6 +355,7 @@ func TestCOD11_CustomWalletConfirmUnaffected(t *testing.T) {
 	h.Factory().Credit(cust.ID, 500_000, "topup")
 	h.Setting("customers.cod_limit", "1") // النقدُ مسدودٌ تماماً
 
+	h.Setting("delivery.fee", "1000") // **أجرةُ الطلب الخاصّ الافتراضيّة = ما يوثّقه الكابتن** (الكابتنُ لا يغيّرها منذ ٢٠٢٦-١٢-١١)
 	cx := h.POSTKey("/api/v1/orders/custom", cust.Token, uniq("cod11"),
 		customBody("طلبٌ خاصٌّ يُدفع من المحفظة"))
 	if cx.Code >= 400 {

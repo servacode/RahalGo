@@ -173,11 +173,13 @@ func (s *Server) handlePublicPlatform(w http.ResponseWriter, r *http.Request) {
 		//
 		// **وهذا عرضٌ لا حكم**: **اللقطةُ على الطلب هي التي تُلزم** (تُلتقط
 		// عند الإنشاء)، **وتغييرُ الإعداد بين القراءة والإنشاء يحسمه المحرّك.**
+		//
+		// **ومنذ ٢٠٢٦-١٢-١١ المنصّةُ تحدّدها دائماً من منطقة التسليم** — والرقمُ هنا الافتراضيّةُ الواحدة
+		// (بلا نقطة)، والدقيقُ لنقطةٍ بعينها من `/public/custom-fee`. والشكلُ كما كان للتطبيقات القديمة.
 		"custom_delivery": map[string]any{
-			"source": s.settings.GetString(r.Context(), "delivery.custom_fee_source"),
-			"fee":    s.settings.GetInt(r.Context(), "delivery.custom_fee"),
-			// **وأجرةُ الأمانة** (٢٠٢٦-١٠-١٣) — صفرُها «مثل المشتريات».
-			"fee_amanah": s.settings.GetInt(r.Context(), "delivery.custom_fee_amanah"),
+			"source":     "admin_defined",
+			"fee":        s.orders.DefaultFee(r.Context(), s.pg),
+			"fee_amanah": s.orders.DefaultFee(r.Context(), s.pg),
 		},
 		// **وأيُطلب رمزٌ عند إنشاء الحساب؟** — (قرارُ المالك 2026-08-25).
 		//

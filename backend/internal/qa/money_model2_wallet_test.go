@@ -75,6 +75,7 @@ func TestModel2_WalletPaysDeliveryOnly(t *testing.T) {
 	} {
 		cc := h.Customer()
 		h.Factory().Credit(cc.ID, 50_000, "topup")
+		h.Setting("delivery.fee", "700") // **أجرةُ الطلب الخاصّ الافتراضيّة = ما يوثّقه الكابتن** (الكابتنُ لا يغيّرها منذ ٢٠٢٦-١٢-١١)
 		cx := h.POSTKey("/api/v1/orders/custom", cc.Token, uniq("m2wc"), customBody("أغراضٌ من السوق — نموذج ٢"))
 		if cx.Code >= 400 {
 			t.Fatalf("إنشاءُ الخاصّ: %s", cx)

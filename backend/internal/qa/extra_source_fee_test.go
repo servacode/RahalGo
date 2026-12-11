@@ -17,7 +17,6 @@ func TestExtraSourceFee_DistanceTiers(t *testing.T) {
 	h.Setting("orders.source_far_percent", "100")
 	// **أجرةُ توصيلٍ ثابتة** — فالنسبةُ تُقاس على رقمٍ لا على صفر.
 	h.Setting("delivery.fee", "400")
-	h.Setting("delivery.by_distance", "false")
 
 	place := func(it *Item, lat, lng float64) {
 		if _, err := h.Pool.Exec(ctxBG(), `UPDATE merchants

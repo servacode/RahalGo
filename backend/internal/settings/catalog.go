@@ -1382,19 +1382,6 @@ var Catalog = []Def{
 	// جميعاً، **ثمّ من محرّك المسارات.** ثلاثةُ مصادرَ كلُّها مقيسة،
 	// **ولا واحدَ منها تخمين.** (`driverSpeedKmh`.)
 
-	// **أجرةُ التوصيل — رقمٌ مقطوعٌ واحدٌ لكلّ طلب.**
-	//
-	// **لا نسبةَ ولا مسافةَ ولا أجرةَ منطقة.** (قرارُ المالك ٢٠٢٦-٠٨-٠٤:
-	// «حقلٌ ندخل المبلغ — لا نسبة ولا مسافة ولا شيء، رقمٌ مقطوعٌ فقط».)
-	//
-	// **وتُقال في جملة**: «التوصيل عندنا كذا». يعرفها الزبونُ قبل أن يطلب،
-	// ويعرفها السائقُ قبل أن يأخذ، **ولا تُحسب بحسبةٍ يشكّ فيها أحدُهما.**
-	//
-	// **والمناطقُ تبقى تغطيةً لا تسعيراً**: الدوائرُ تقول «إلى أين نُوصّل»
-	// وهذا الرقمُ يقول «بكم». **ومن خلطهما فتح المدينةَ كلَّها بمجرّد أن
-	// وحّد الأجرة.**
-	//
-	// **وصفرُها توصيلٌ مجّانيّ** — لا خطأٌ يُكتشف، بل رقمٌ يُقرأ في الشاشة.
 	// **الإسنادُ المباشر — الطلبُ يصير مهمّتَه بلا سؤال.**
 	//
 	//	عرضٌ    ←  «هل تأخذه؟» ثمّ انتظار
@@ -1411,213 +1398,35 @@ var Catalog = []Def{
 	{Key: "drivers.direct_assign", Group: GroupDrivers, Kind: KindBool, Default: false,
 		ShowWhen: &Condition{Key: "drivers.assignment_mode", Equals: []string{"rotation"}}},
 
+	// ══════════════════════════════════════════════════════════════════
+	// **أجورُ التوصيل من مكانٍ واحد** (قرارُ المالك ٢٠٢٦-١٢-١١)
+	// ══════════════════════════════════════════════════════════════════
+	//
+	// «كلّ أجور التوصيل من مكان واحد». **أجرةُ كلّ توصيلةٍ من كلّ نوع** (الطلبُ العاديّ و«لدي توصيلة»
+	// وطلبُ الواتساب والمشترياتُ والأمانة) **أجرةُ منطقة التغطية التي فيها نقطةُ التسليم**
+	// (`delivery_zones.zone_fee`، والأرخصُ إن تداخلت المناطق — `orders/zone_fee.go`)، **ومنطقةٌ بلا
+	// أجرةٍ تأخذ هذه الأجرةَ الافتراضيّة الواحدة.** وحصّةُ المنصّة نسبةٌ واحدةٌ لكلّ الأنواع
+	// (`delivery.share_all`). ولا مفتاحَ ولا حقلَ لكلّ نوع، ولا أجرةَ بالمسافة.
+	//
+	// **والأجرةُ اليدويّةُ للإدارة والموظّفين وحدَهم** على الطلب الواحد — والكابتنُ لا يغيّرها.
+	// **والطلبُ القائمُ لا يُعاد تسعيرُه**: أجرتُه وحصّتُه لقطةٌ عليه.
 	{Key: "delivery.fee", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
+		Min: 0, Max: 100_000, Unit: "currency", Default: 150, Sensitive: true},
+	// **حصّةُ المنصّة من أجرة كلّ توصيلة — نسبةٌ واحدة** (قرارُ المالك ٢٠٢٦-١٢-١١: ٣٥٪) — والباقي
+	// للكابتن. **وتُلقَط على الطلب لحظةَ إنشائه** فلا يمسّ تغييرُها طلباً قائماً. **وأعلاها تسعون**:
+	// لا بدّ أن يبقى للكابتن شيء (`orders.PlatformSharePercentMax`) — ويردّ بابُ الحفظ ما فوقها برسالةٍ
+	// تقول السبب (`server.checkPlatformShare`).
+	{Key: "delivery.share_all", Group: GroupDrivers, Kind: KindPercent, Default: 35, Sensitive: true},
 
-	// **أجرةُ «لدي توصيلة»** (قرارُ المالك ٢٠٢٦-١٠-٠٥) — **وصفرٌ يعني «كالعامّة»**
-	// (`delivery.fee` ومعها المسافةُ إن اشتعلت) لا «مجّاناً». **فافتراضُه لا
-	// يبدّل رقماً يومَ يُنشَر.** يقرؤه `orders.merchantDeliveryFee` وحدَه —
-	// الإنشاءُ وعرضُ السعر من دالّةٍ واحدة.
-	{Key: "delivery.merchant_fee", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
-	// ══════════════════════════════════════════════════════════════════
-	// **ولـ«لدي توصيلة» مفاتيحُ أجرتها هي** (قرارُ المالك ٢٠٢٦-١٠-١٦)
-	// ══════════════════════════════════════════════════════════════════
-	//
-	// **كانت تقرأ مفاتيحَ الطلب العاديّ** (`delivery.fee` والمسافةَ والسقف) — فرفعُ أجرة
-	// العاديّ يرفعها. **وصار لها أساسٌ ومسافةٌ وثمنُ كيلومترٍ وسقفٌ وحدَها**، يقرؤها
-	// `orders.merchantDeliveryFee` من `pricing.MerchantDeliveryFeeKeys`. **وافتراضُها قيمُ العاديّ
-	// يومَ النشر** (هجرة `0452` تنسخها) — فلا يتبدّل رقمٌ حتّى يعدّلها المالك.
-	// **و`delivery.merchant_fee` فوق الصفر يسبقها كلَّها** كما كان.
-	{Key: "delivery.merchant_base_fee", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
-	{Key: "delivery.merchant_by_distance", Group: GroupDrivers, Kind: KindBool, Default: false,
-		Sensitive: true},
-	{Key: "delivery.merchant_per_km", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 10_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.merchant_by_distance", Equals: []string{"true"}}},
-	{Key: "delivery.merchant_max_fee", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.merchant_by_distance", Equals: []string{"true"}}},
-	// ══════════════════════════════════════════════════════════════════
-	// **ولـ«طلب واتساب» مفاتيحُ أجرته هي** (قرارُ المالك ٢٠٢٦-١١-٠٥)
-	// ══════════════════════════════════════════════════════════════════
-	//
-	// «اجرة التوصيل للواتس اب ايضا تكون ليها خيارات مثل الاجرة وحصة المنصة». **كان يقرأ مفاتيحَ
-	// «لدي توصيلة»** — فمن عدّل أجرةَ توصيلة المتجر عدّل أجرةَ طلب الواتساب بلا أن يدري. **وصار له
-	// أساسٌ ومسافةٌ وثمنُ كيلومترٍ وسقفٌ وحدَه** (`pricing.WhatsAppFeeKeys`)، **وافتراضُها قيمُ «لدي
-	// توصيلة» يومَ النشر** (هجرة `0507` تنسخها) فلا يتبدّل رقم. **ولا أجرةَ ثابتةً تسبقها** — أساسٌ
-	// بمسافةٍ مطفأةٍ هو الأجرةُ الثابتة. **ويعدّلها الموظّفُ على الطلب الواحد** (البند ٣).
-	{Key: "delivery.whatsapp_base_fee", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true},
-	{Key: "delivery.whatsapp_by_distance", Group: GroupDrivers, Kind: KindBool, Default: false,
-		Sensitive: true},
-	{Key: "delivery.whatsapp_per_km", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 10_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.whatsapp_by_distance", Equals: []string{"true"}}},
-	{Key: "delivery.whatsapp_max_fee", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.whatsapp_by_distance", Equals: []string{"true"}}},
 	// **ودينُ «لدي توصيلة» بلا سقف** (قرارُ المالك ٢٠٢٦-١٠-٠٥) — انظر `orders.SettingMerchantDebtOpen`.
 	// **متروكٌ منذ ٢٠٢٦-١٠-١٥: لا يقرؤه المحرّك** (لا دينَ على أجرة توصيلة). والفهرسُ بلا علامة
 	// «متروك»، فيبقى المفتاحُ هنا كي لا يُردّ حفظٌ قديمٌ له، **ولا أثرَ لقيمته.**
 	{Key: "delivery.merchant_debt_open", Group: GroupDrivers, Kind: KindBool, Default: true, Sensitive: true},
 
-	// **والأجرةُ بالمسافة — مفتاحٌ يُشعَل يومَ يُراد.**
-	//
-	// (طلبُ المالك ٢٠٢٦-٠٨-١٨: «هذا الخيارُ يجب أن يتفعّل أو يُغلق… إذا
-	//  شغّال عن طريق المسافة نحن نحدّد الأجرةَ حسب المسافة، وإذا موقّف
-	//  يأخذ الأجورَ الموجودة بلوحة التحكّم… ربّما لاحقاً نضيف ميزةَ
-	//  الأجرة حسب المسافة، من أجل أن لا نقوم بتعديل الكود مرّةً أخرى».)
-	//
-	// **ومطفأٌ افتراضاً** — والرقّةُ مدينةٌ صغيرةٌ تكفيها الأجرةُ الواحدة.
-	// **والمفتاحُ يُبنى اليوم كي لا يُفتح الكودُ غداً.**
-	//
-	// **والحسبةُ في المحرّك لا في الشاشة** (ملاحظةُ المالك ٢٠٢٦-٠٨-٠٤:
-	// «قيمُ التوصيل يجب أن تأتي من مكانٍ واحدٍ بكلّ المشروع»): الشاشةُ
-	// تعرض ما يردّه، **ولو حسبت لَقالت رقماً ويُحاسَب الزبونُ بغيره.**
-	{Key: "delivery.by_distance", Group: GroupDrivers, Kind: KindBool, Default: false},
-
-	// ══════════════════════════════════════════════════════════════════
-	// **نصيبُ المنصّة من أجرة «لدي توصيلة»** — قرارُ المالك ٢٠٢٦-٠٩-٢٩
-	// ══════════════════════════════════════════════════════════════════
-	//
-	// (نصُّه: «المنصة يجب أن تأخذ حصة من أجرة لدي توصيلة. اجعلها
-	//  CONFIGURABLE من الإدارة وليست hardcoded. الافتراضي: Platform 10%
-	//  · Driver 90%».)
-	//
-	// **ثمّ صارت نسبةً واحدةً لكلّ أنواع الطلبات** (قرارُ المالك ٢٠٢٦-١٠-٠٤،
-	// الإعدادات البند ١): **العاديُّ والخاصُّ و«لدي توصيلة» من مفتاحٍ واحد**،
-	// **وافتراضُه صفر**، وهو ماليٌّ بصلاحيّة الماليّة. **وكان مفتاحاً لـ«لدي
-	// توصيلة» وحدَها افتراضُه ١٠٪ وشرحُه يقول «لا تمسّ الخاصّ» والشيفرةُ
-	// تقتطعه من الخاصّ** — فمن رفعه ظنّاً أنّه للتوصيلة نقص أجرُ السائق في
-	// الخاصّ بلا أن يعرف. (هجرة ٠٤١٠ تمحو القديمَ ولا تنقل قيمتَه: **نقلُ ١٠٪
-	// إلى العاديّ يُنقص أجرَ كلّ سائقٍ فجأة.**)
-	//
-	// # ولا يُقرأ وقتَ التسوية
-	//
-	// **يُلقَط على الطلب لحظةَ إنشائه** (`snap_platform_delivery_percent`)
-	// كسائر لقطات الاقتصاد — **فرفعُه غداً لا يمسّ توصيلةَ اليوم.**
-	// (نصُّ المالك: «تغيير النسبة لاحقاً لا يغير أي طلب قديم».)
-	//
-	// # وكيف يصير مالاً
-	//
-	// **بلا قيدٍ مخترَع**: `delivery_fee` ما يدفعه الدافع، و`driver_fee` ما
-	// يأخذه السائق (هجرة 0164)، **والبقيّةُ تبلغ الخزينةَ من نفسِها** في
-	// `creditTreasury` (مدفوعٌ − مستردٌّ − ما وصل الأطراف). **فخمسةُ آلافٍ
-	// تُدفَع وأربعةُ آلافٍ وخمسُمئةٍ للسائق تُخرج خمسَمئةٍ للمنصّة** — ثنائيّةَ
-	// القيد بنيويّاً.
-	//
-	// **ومئةٌ بالمئة تعني: لا أجرَ للسائق** — فالحدُّ الأعلى تسعون.
-	// ══════════════════════════════════════════════════════════════════
-	// **ثمّ صارت لكلّ نوعٍ حصّتُه — نسبةً أو مبلغاً ثابتاً** (قرارُ المالك ٢٠٢٦-١٠-١٣)
-	// ══════════════════════════════════════════════════════════════════
-	//
-	// «كل وحدة ليها سعر منفصل ونحدد المبلغ نسبة مئوية أو ثابتة من الأجرة لكل طلب بشكل منفصل،
-	// إذا ٠ معناها كلها للسائق». **العاديُّ تربح فيه المنصّةُ من عمولة المتجر**، والأمانةُ
-	// والمشترياتُ و«لدي توصيلة» لا عمولةَ فيها — **فحصّتُها من الأجرة.** (هجرة 0436 تنقل
-	// قيمةَ `delivery.platform_percent` القديمة إلى الأربعة نسبةً كما كانت.)
-	//
-	// **ونسبةٌ وحدةٌ لكلّ أنواع التوصيل** (قرارُ المالك ٢٠٢٦-١٢-١٠) — مفتاحٌ مطفأٌ افتراضاً،
-	// وشغّالاً تُقرأ حصّةُ `delivery.share_all` لكلّ نوعٍ بدل حصّته (`orders.platformShare`)،
-	// وتختفي الحصصُ الخمسُ من الشاشة. الإكراميّةُ وأجرةُ المتجر التاني لا تتبدّلان.
-	{Key: "delivery.share_unified", Group: GroupDrivers, Kind: KindBool, Default: false, Sensitive: true},
-	{Key: "delivery.share_all_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"true"}}},
-	{Key: "delivery.share_all", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"true"}}},
-	{Key: "delivery.share_standard_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	{Key: "delivery.share_standard", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	{Key: "delivery.share_merchant_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	{Key: "delivery.share_merchant", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	{Key: "delivery.share_purchase_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	{Key: "delivery.share_purchase", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	{Key: "delivery.share_amanah_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	{Key: "delivery.share_amanah", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	// **وحصّتُها من أجرة «طلب واتساب»** (قرارُ المالك ٢٠٢٦-١١-٠٥) — كانت حصّةَ «لدي توصيلة»؛
-	// وافتراضُها قيمتُها يومَ النشر (هجرة `0507` تنسخها).
-	{Key: "delivery.share_whatsapp_mode", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"percent", "fixed"}, Default: "percent", Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-	{Key: "delivery.share_whatsapp", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.share_unified", Equals: []string{"false"}}},
-
-	// **وأجرةُ الكيلومتر تُضاف فوق `delivery.fee` لا بدلاً منه** —
-	// **ورقمان لمعنًى واحدٍ يفترقان**: من أطفأ المفتاحَ رجع إلى الأساس
-	// بلا أن يُعيد ضبطَ شيء.
-	{Key: "delivery.per_km", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 10_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.by_distance", Equals: []string{"true"}}},
-
-	// **وسقفٌ لا تتجاوزه** — **والمسافةُ تُقاس بخطٍّ مستقيمٍ من مركز
-	// المنطقة**، وخطٌّ يعبر النهرَ يعطي رقماً لا يقبله زبون. وصفرٌ يعني
-	// «بلا سقف».
-	{Key: "delivery.max_fee", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.by_distance", Equals: []string{"true"}}},
-
-	// ══════════════════════════════════════════════════════════════════
-	// **ومن يحدّد أجرةَ الطلب المخصَّص — السائقُ أم الأدمن** — Batch 2a
-	// ══════════════════════════════════════════════════════════════════
-	//
-	// **الطلبُ المخصَّصُ لا متجرَ له ولا فاتورة**: السائقُ يذهب فيشتري ما
-	// طُلب، ثمّ يتّفق على قيمة البضاعة وأجرة التوصيل. **والسؤالُ: من يملك
-	// رقمَ الأجرة؟**
-	//
-	//   driver_defined = السائقُ يحدّدها عند الاتفاق (الحالُ الأصليّ).
-	//   admin_defined  = المنصةُ تحدّدها، وتُلتقط على الطلب لحظةَ إنشائه.
-	//
-	// **ولا تتبع اللقطةُ الإعدادَ العامّ بعد الإنشاء** — من غيّر الرقمَ
-	// العامَّ لم يُعِد كتابةَ طلبٍ قائم (`custom_fee_snapshot` على الطلب).
-	{Key: "delivery.custom_fee_source", Group: GroupDrivers, Kind: KindChoice,
-		Options: []string{"driver_defined", "admin_defined"}, Default: "driver_defined"},
-
-	// **وأجرةُ الطلب المخصَّص حين تحدّدها المنصة** — تُلتقط على كلّ طلبٍ
-	// جديدٍ لحظةَ إنشائه. وصفرٌ يعني توصيلاً مجّانيّاً للطلب المخصَّص.
-	{Key: "delivery.custom_fee", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.custom_fee_source", Equals: []string{"admin_defined"}}},
-	// **وأجرةُ الأمانة منفصلة** (قرارُ المالك ٢٠٢٦-١٠-١٣) — وصفرُها «مثل أجرة المشتريات».
-	{Key: "delivery.custom_fee_amanah", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 0, Sensitive: true,
-		ShowWhen: &Condition{Key: "delivery.custom_fee_source", Equals: []string{"admin_defined"}}},
-
-	// **وهل يُسمح للسائق أن يغيّر الأجرةَ المحدَّدةَ من المنصة** — مطفأٌ
-	// افتراضاً: فالمنصةُ حين تملك الرقمَ تملكه كاملاً. **وحين يُشعَل يصير
-	// رقمُ المنصة اقتراحاً يبدأ منه السائق.** (يُقرأ فقط حين المصدرُ منصة.)
-	{Key: "delivery.custom_driver_may_change_fee", Group: GroupDrivers, Kind: KindBool, Default: false,
-		ShowWhen: &Condition{Key: "delivery.custom_fee_source", Equals: []string{"admin_defined"}}},
-
 	// **«توثيق السعر وموافقة الزبون»** (قرارُ المالك ٢٠٢٦-١١-٢٧) — مشتعلٌ افتراضاً (حالُ اليوم):
 	// الزبونُ يؤكّد ما وثّقه الكابتن قبل أن يتقدّم الطلب. **ومطفأً يُؤكَّد التوثيقُ تلقائيّاً** ويمضي
 	// الطلبُ ويُخبَر الزبونُ فقط. **وتعديلُ المكتب للأجرة لا ينتظر الزبونَ أصلاً** أيّاً كان المفتاح.
 	{Key: "delivery.custom_quote_customer_confirm", Group: GroupDrivers, Kind: KindBool, Default: true},
-
-	// **وحدّا أجرة الطلب الخاصّ التي يكتبها السائق** (قرارُ المالك ٢٠٢٦-١٠-٠٣ مساءً) — قِيس
-	// صفرٌ وألفُ مليارٍ مقبولَين. **وأجرةُ المنصّة المفروضةُ لا تُحدّ بهما** — قرارُ الإدارة.
-	{Key: "delivery.custom_fee_min", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 10, Sensitive: true},
-	{Key: "delivery.custom_fee_max", Group: GroupDrivers, Kind: KindMoney,
-		Min: 0, Max: 100_000, Unit: "currency", Default: 1000, Sensitive: true},
 
 	// **السائق يطلب تعديل ثمن بضاعة المشتريات بعد الاستلام والزبون يوافق** (قرار المالك
 	// ٢٠٢٦-١١-٠٦، `orders/driver_price_request.go`). **أكبر تغيير بالنسبة** من الثمن المؤكَّد
@@ -2922,10 +2731,6 @@ var Catalog = []Def{
 	{Key: "drivers.commission_ask_build", Group: GroupDrivers, Kind: KindInt, Min: 0, Max: 100000, Default: 32},
 	// **دعوةُ التطبيق بعد التسليم** (قرارُ المالك ٢٠٢٦-١٢-٠٢) — لزبون الواتساب غير المسجّل، مرّة للرقم.
 	{Key: "whatsapp.app_invite_enabled", Group: GroupPlatform, Kind: KindBool, Default: true},
-	// **أجرةُ التوصيل حسب منطقة التغطية** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — مطفأٌ افتراضاً: الأجرةُ كما هي اليوم.
-	// مشتعلاً: أجرةُ الطلب الجديد أجرةُ المنطقة التي فيها نقطةُ التسليم (`delivery_zones.zone_fee`)، والأرخصُ
-	// إن غطّتها أكثرُ من منطقة، ومنطقةٌ بلا أجرة ⇐ أجرةُ اليوم. انظر `orders/zone_fee.go`.
-	{Key: "delivery.zone_fees_enabled", Group: GroupDrivers, Kind: KindBool, Default: false},
 	// **أوّلُ نسخةِ كابتنٍ فيها زرّ «صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — صفرٌ: الزرّ مخفيّ عند الكلّ.
 	{Key: "drivers.split_request_build", Group: GroupDrivers, Kind: KindInt, Min: 0, Max: 100000, Default: 33},
 	// **قبض مستحقات الكابتن** (قرارُ المالك ٢٠٢٦-١٢-٠٧) — يومي/أسبوعي/شهري بيختاره الكابتن من تطبيقه.

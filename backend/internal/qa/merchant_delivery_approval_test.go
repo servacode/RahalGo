@@ -216,8 +216,8 @@ func TestMDA03_WalletChargedAtAcceptanceNotCreation(t *testing.T) {
 	mdaNoNewViolations(t, h, base)
 }
 
-// TestMDA04_MerchantFeeSetting **`delivery.merchant_fee` — وصفرُه يعود إلى أساس التوصيلة**
-// (`delivery.merchant_base_fee`، منذ ٢٠٢٦-١٠-١٦ — وكان الأجرةَ العامّة).
+// TestMDA04_MerchantFeeSetting **أجرةُ «لدي توصيلة» أجرةُ المنطقة، وصفرُها الافتراضيّة** (قرارُ المالك
+// ٢٠٢٦-١٢-١١ — كانت `delivery.merchant_fee` وصفرُها أساسَ التوصيلة).
 func TestMDA04_MerchantFeeSetting(t *testing.T) {
 	h := New(t)
 	m := newMDFx(t, h, "منطقةُ MDA-04")
@@ -229,10 +229,16 @@ func TestMDA04_MerchantFeeSetting(t *testing.T) {
 		fee, _ := q.JSON()["fee"].(float64)
 		return fee
 	}
+	zoneFee := func(v int64) {
+		t.Helper()
+		if _, err := h.Pool.Exec(ctxBG(), `UPDATE delivery_zones SET zone_fee = $2 WHERE id = $1`, m.z.ID, v); err != nil {
+			t.Fatal(err)
+		}
+	}
 
-	h.Setting("delivery.merchant_fee", "700")
+	zoneFee(700)
 	if got := quote(); got != 700 {
-		t.Fatalf("عرضُ السعر %v والمنتظَر 700 (أجرةُ «لدي توصيلة»)", got)
+		t.Fatalf("عرضُ السعر %v والمنتظَر 700 (أجرةُ المنطقة)", got)
 	}
 	id := m.create(t, h, "recipient", uniq("mda04a"))
 	var fee, drv, cash int64
@@ -242,14 +248,14 @@ func TestMDA04_MerchantFeeSetting(t *testing.T) {
 		t.Fatalf("أجرةٌ %d · للسائق %d · نقدٌ %d — والمنتظَرُ 700 و630 و700", fee, drv, cash)
 	}
 
-	h.Setting("delivery.merchant_fee", "0")
+	zoneFee(0)
 	if got := quote(); got != 500 {
-		t.Fatalf("صفرٌ ⇒ الأجرةُ العامّة: عرضُ السعر %v والمنتظَر 500", got)
+		t.Fatalf("منطقةٌ بلا أجرة ⇒ الافتراضيّة: عرضُ السعر %v والمنتظَر 500", got)
 	}
 	id2 := m.create(t, h, "recipient", uniq("mda04b"))
 	_ = h.Pool.QueryRow(ctxBG(), `SELECT delivery_fee FROM orders WHERE id = $1`, id2).Scan(&fee)
 	if fee != 500 {
-		t.Fatalf("صفرٌ ⇒ الأجرةُ العامّة: %d والمنتظَر 500", fee)
+		t.Fatalf("منطقةٌ بلا أجرة ⇒ الافتراضيّة: %d والمنتظَر 500", fee)
 	}
 }
 

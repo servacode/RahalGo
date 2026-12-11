@@ -29,24 +29,14 @@ func settingConflictErr(with string) *httpx.AppError {
 var errPlatformShareOverMax = httpx.NewError(http.StatusBadRequest,
 	"platform_share_over_max", "errors.platform_share_over_max")
 
-// checkPlatformShare **النسبةُ لا تتجاوز ٩٠** — في الحالين: رقمٌ جديدٌ والطريقةُ «نسبة»،
-// أو طريقةٌ تصير «نسبة» والرقمُ المحفوظُ فوق التسعين. **و`norm` القيمةُ بعد `Validate`.**
-func (s *Server) checkPlatformShare(ctx context.Context, key string, norm any) error {
-	for _, kind := range orders.ShareValueKinds {
-		valueKey := orders.SettingShare(kind)
-		modeKey := valueKey + "_mode"
-		switch key {
-		case valueKey:
-			n, ok := norm.(int64)
-			if ok && n > orders.PlatformSharePercentMax && s.settings.GetString(ctx, modeKey) != "fixed" {
-				return errPlatformShareOverMax
-			}
-		case modeKey:
-			mode, _ := norm.(string)
-			if mode != "fixed" && s.settings.GetInt(ctx, valueKey) > orders.PlatformSharePercentMax {
-				return errPlatformShareOverMax
-			}
-		}
+// checkPlatformShare **النسبةُ لا تتجاوز ٩٠** — حصّةُ المنصّة الواحدة (`delivery.share_all`، قرارُ المالك
+// ٢٠٢٦-١٢-١١: نسبةٌ واحدةٌ لكلّ أنواع التوصيل). **و`norm` القيمةُ بعد `Validate`.**
+func (s *Server) checkPlatformShare(_ context.Context, key string, norm any) error {
+	if key != orders.SettingShareAll {
+		return nil
+	}
+	if n, ok := norm.(int64); ok && n > orders.PlatformSharePercentMax {
+		return errPlatformShareOverMax
 	}
 	return nil
 }

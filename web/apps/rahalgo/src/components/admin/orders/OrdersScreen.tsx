@@ -4897,7 +4897,8 @@ function InvoiceList({
   // فيها**، والمشترياتُ يُنتظر ثمنُها بعد الشراء وحدَه.
   if (o.kind === "custom") {
     const amanah = o.custom_mode === "amanah";
-    const fixed = o.custom_fee_source === "admin_defined" && !o.custom_driver_may_change_fee;
+    // **وإذنُ الكابتن بتعديل الأجرة أُلغي** (قرارُ المالك ٢٠٢٦-١٢-١١) — أجرةُ المنصّة مفروضة.
+    const fixed = o.custom_fee_source === "admin_defined";
     const fee = o.custom_fee ?? (fixed ? o.custom_fee_snapshot ?? null : null);
     const goods = o.custom_goods_pending ? null : o.custom_goods_amount ?? null;
     // **بضاعةُ الدولار تُعرض كما كُتبت ولا تدخل مجموعَ الليرة** (قرارُ المالك ٢٠٢٦-١١-٠٩).

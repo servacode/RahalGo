@@ -127,7 +127,6 @@ func singleStoreJourney(t *testing.T, mode string) string {
 	h.Setting("drivers.max_active_orders", "5")
 	h.Setting("drivers.cash_limit", "9000000")
 	h.Setting("delivery.fee", "400")
-	h.Setting("delivery.by_distance", "false")
 	// **وكودُ التسليم عشوائيٌّ** — **ومطفأٌ افتراضاً**، فيُثبَّت مطفأً لا يُترك للافتراض.
 	h.Setting("delivery.code_required", "false")
 

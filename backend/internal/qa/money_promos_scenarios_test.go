@@ -27,9 +27,7 @@ func mpsSettings(h *Harness) {
 	h.Setting("sales.commission_percent", "10")
 	h.Setting("pricing.margin_fixed", "0")
 	h.Setting("delivery.fee", "500")
-	h.Setting("delivery.by_distance", "false")
-	h.Setting("delivery.share_standard", "10")
-	h.Setting("delivery.share_standard_mode", `"percent"`)
+	h.Setting("delivery.share_all", "10")
 }
 
 // mpsNoCampaign **لا حملةَ توصيلٍ مجانيٍّ شغّالةٌ من اختبارٍ آخر** — وإلّا أكلت الأجرة.

@@ -401,8 +401,11 @@ func TestExtractorsAgreeWithSource(t *testing.T) {
 	// ٢٩٦ (٢٠٢٦-١٢-٠٦): + delivery.zone_fees_enabled (أجرةُ المنطقة) و drivers.split_request_build («صاروا طلبين»).
 	// ٣٠٢ (٢٠٢٦-١٢-١٠): + delivery.share_unified و delivery.share_all و delivery.share_all_mode
 	// (حصّةٌ وحدةٌ للمنصّة من كلّ التوصيلات).
-	if d.BehaviourSettings != 302 {
-		t.Errorf("إعداداتُ السلوك = %d لا 302 — راجِعْ قاعدةَ `behaviour` أو المعجم",
+	// ٢٧١ (٢٠٢٦-١٢-١١): − ٣١ مفتاحاً بـ«كلّ أجور التوصيل من مكانٍ واحد» — مفتاحُ أجرة المنطقة، ومفتاحُ
+	// الحصّة الموحّدة وطريقتُها، والحصصُ الخمسُ وطرائقُها، ومفاتيحُ أجرة العاديّ و«لدي توصيلة» والواتساب
+	// بالمسافة، وسياسةُ أجرة الطلب الخاصّ وحدّاها (هجرة ٠٥٨٥).
+	if d.BehaviourSettings != 271 {
+		t.Errorf("إعداداتُ السلوك = %d لا 271 — راجِعْ قاعدةَ `behaviour` أو المعجم",
 			d.BehaviourSettings)
 	}
 	// **والموجَّهُ من الإشعارات ١١ من ٤٩** — حقيقةٌ مقيسةٌ في إغلاق المنظومة.

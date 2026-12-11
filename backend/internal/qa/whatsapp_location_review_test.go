@@ -49,8 +49,6 @@ func TestWAORD027_LocationRequestBoundToRecipientPhone(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "منطقةُ WA-027")
 	armFeedback(t, h, true)
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "1000")
 	ops := h.NewUser("operations")
 	wrong, right := uniqPhone(), uniqPhone()
 
@@ -90,8 +88,6 @@ func TestWAORD028_EarlyPointOutsideCoverage(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "منطقةُ WA-028")
 	armFeedback(t, h, true)
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "1000")
 	ops := h.NewUser("operations")
 	phone := uniqPhone()
 
@@ -102,9 +98,9 @@ func TestWAORD028_EarlyPointOutsideCoverage(t *testing.T) {
 	}); r.Code != 200 {
 		t.Fatalf("إرسالُ موقعٍ خارجَ التغطية: %s", r)
 	}
-	if r := waPost(t, h, ops.Token, waNoPointBody(w, phone, reqID, 0)); r.Err() != "wa_fee_required" {
-		t.Fatalf("**الموقعُ الواصلُ خارجَ التغطية حُشر في الإنشاء** (المنتظَر wa_fee_required): %d / %s",
-			r.Code, r.Body)
+	// (منذ ٢٠٢٦-١٢-١١ انتظارُ موقع الزبون دائم: بلا أجرةٍ مكتوبةٍ ولا موقعٍ منه يُنشأ محجوزاً لا يُردّ.)
+	if r := waPost(t, h, ops.Token, waNoPointBody(w, uniqPhone(), "", 0)); r.Code >= 400 || r.JSON()["location_hold"] != true {
+		t.Fatalf("**بلا أجرةٍ ولا موقع**: %d / %s — والمنتظَر محجوز", r.Code, r.Body)
 	}
 	r := waPost(t, h, ops.Token, waNoPointBody(w, phone, reqID, 600))
 	id := waCreated(t, r)
@@ -136,8 +132,6 @@ func TestWAORD029_ArrivedPointMovesOrderZone(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "منطقةُ WA-029")
 	armFeedback(t, h, true)
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "1000")
 	zb := newZone(t, h, "منطقةُ WA-029 ب", w.md.z.Lat+0.03, w.md.z.Lng)
 	zoneHours(t, h, zb.ID, false)
 	bLat, bLng := zb.Lat+0.002, zb.Lng
@@ -172,8 +166,6 @@ func TestWAORD030_SweepWritesALostLocation(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "منطقةُ WA-030")
 	armFeedback(t, h, true)
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "1000")
 	h.Setting("orders.whatsapp_location_followup_min", "0")
 	ops := h.NewUser("operations")
 	phone := uniqPhone()

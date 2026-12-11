@@ -36,8 +36,6 @@ func waDriverSignalled(c *Capture) bool {
 func TestWAORD032_LocationArrivesAfterPickup(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "منطقةُ WA-031")
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "1000")
 	ops := h.NewUser("operations")
 
 	// **١ · بلا نقطة.**

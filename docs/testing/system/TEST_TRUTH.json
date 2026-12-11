@@ -30,11 +30,11 @@
       "ops",
       "user"
     ],
-    "setting_defs": 349,
-    "behaviour_settings": 302,
+    "setting_defs": 318,
+    "behaviour_settings": 271,
     "order_fields": 158,
-    "test_files": 901,
-    "test_funcs": 3463
+    "test_files": 902,
+    "test_funcs": 3471
   },
   "flows": [
     {
@@ -3788,27 +3788,6 @@
       "status": "NO_REGRESSION_TEST_YET"
     },
     {
-      "key": "delivery.by_distance",
-      "group": "drivers",
-      "kind": "bool",
-      "sensitive": false,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
       "key": "delivery.code_channel",
       "group": "drivers",
       "kind": "choice",
@@ -3835,132 +3814,6 @@
       "kind": "bool",
       "sensitive": false,
       "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.custom_driver_may_change_fee",
-      "group": "drivers",
-      "kind": "bool",
-      "sensitive": false,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.custom_fee",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.custom_fee_amanah",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.custom_fee_max",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.custom_fee_min",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.custom_fee_source",
-      "group": "drivers",
-      "kind": "choice",
-      "sensitive": false,
-      "money": true,
       "flows": [
         "F-07",
         "F-08",
@@ -4087,69 +3940,6 @@
       "status": "REGRESSION_TEST_PRESENT"
     },
     {
-      "key": "delivery.max_fee",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.merchant_base_fee",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.merchant_by_distance",
-      "group": "drivers",
-      "kind": "bool",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
       "key": "delivery.merchant_debt_open",
       "group": "drivers",
       "kind": "bool",
@@ -4171,451 +3961,10 @@
       "status": "NO_REGRESSION_TEST_YET"
     },
     {
-      "key": "delivery.merchant_fee",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.merchant_max_fee",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.merchant_per_km",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.per_km",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
       "key": "delivery.share_all",
       "group": "drivers",
-      "kind": "money",
+      "kind": "percent",
       "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_all_mode",
-      "group": "drivers",
-      "kind": "choice",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_amanah",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_amanah_mode",
-      "group": "drivers",
-      "kind": "choice",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_merchant",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_merchant_mode",
-      "group": "drivers",
-      "kind": "choice",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_purchase",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_purchase_mode",
-      "group": "drivers",
-      "kind": "choice",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_standard",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_standard_mode",
-      "group": "drivers",
-      "kind": "choice",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_unified",
-      "group": "drivers",
-      "kind": "bool",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_whatsapp",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.share_whatsapp_mode",
-      "group": "drivers",
-      "kind": "choice",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.whatsapp_base_fee",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.whatsapp_by_distance",
-      "group": "drivers",
-      "kind": "bool",
-      "sensitive": true,
-      "money": false,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.whatsapp_max_fee",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.whatsapp_per_km",
-      "group": "drivers",
-      "kind": "money",
-      "sensitive": true,
-      "money": true,
-      "flows": [
-        "F-07",
-        "F-08",
-        "F-13",
-        "F-27"
-      ],
-      "apps": [
-        "admin",
-        "customer",
-        "driver",
-        "merchant"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "delivery.zone_fees_enabled",
-      "group": "drivers",
-      "kind": "bool",
-      "sensitive": false,
       "money": true,
       "flows": [
         "F-07",
@@ -14906,7 +14255,7 @@
       "orphan": true
     },
     {
-      "name": "TestDeliveryFeeAt",
+      "name": "TestDeliveryFee",
       "file": "internal/pricing/money_rules_test.go",
       "package": "pricing_test",
       "orphan": true
@@ -30792,6 +30141,54 @@
     {
       "name": "TestUNDELIVER_WalletPaidRefundsCustomer",
       "file": "internal/qa/undeliver_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUFEE01_EveryKindPricedFromZone",
+      "file": "internal/qa/unified_fee_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUFEE01b_StandardOrderFromZone",
+      "file": "internal/qa/unified_fee_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUFEE02_ZoneWithoutFeeTakesDefault",
+      "file": "internal/qa/unified_fee_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUFEE04_CaptainCannotChangeFee",
+      "file": "internal/qa/unified_fee_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUFEE05_AdminOverrideIsFinal",
+      "file": "internal/qa/unified_fee_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUFEE06_ExistingOrderUnaffected",
+      "file": "internal/qa/unified_fee_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUFEE08_DeliveredInvariantsClean",
+      "file": "internal/qa/unified_fee_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestUFEE09_MigrationSetsOneSource",
+      "file": "internal/qa/unified_fee_test.go",
       "package": "qa",
       "orphan": true
     },

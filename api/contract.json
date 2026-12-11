@@ -13821,7 +13821,7 @@
       "response": [
         {
           "name": "admin_defined",
-          "type": "unknown"
+          "type": "bool"
         },
         {
           "name": "fee",
@@ -13829,7 +13829,7 @@
         },
         {
           "name": "source",
-          "type": "unknown"
+          "type": "string"
         },
         {
           "name": "zone",

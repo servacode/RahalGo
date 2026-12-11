@@ -35,7 +35,6 @@ import (
 
 	"github.com/servacode/rahalgo/backend/internal/dbtx"
 	"github.com/servacode/rahalgo/backend/internal/httpx"
-	"github.com/servacode/rahalgo/backend/internal/pricing"
 )
 
 // MaxParcelNote حدُّ وصفِ الغرض — **يقرؤه السائقُ ليعرف ما يحمل.**
@@ -206,7 +205,7 @@ func (s *Service) CreateMerchantDeliveryIn(ctx context.Context, tx dbtx.Querier,
 	if err != nil {
 		return "", err
 	}
-	pct, fixed := s.platformShare(ctx, tx, ShareMerchant)
+	pct, fixed := s.platformShare(ctx, tx)
 	driverFee := DriverFeeWithShare(fee, pct, fixed)
 
 	// **والتوصيلُ المجانيّ بعرضه** (قرارُ المالك ٢٠٢٦-١٠-٢٣) — مرّةً لكلّ متجرٍ بكلّ عرض.
@@ -337,24 +336,16 @@ const (
 )
 
 // ══════════════════════════════════════════════════════════════════════
-// **حصّةُ المنصّة من الأجرة — لكلّ نوعٍ وحدَه، نسبةً أو مبلغاً** (قرارُ المالك ٢٠٢٦-١٠-١٣)
+// **حصّةُ المنصّة من الأجرة — نسبةٌ واحدةٌ لكلّ أنواع التوصيل** (قرارُ المالك ٢٠٢٦-١٢-١١)
 // ══════════════════════════════════════════════════════════════════════
 //
-// «إذا ٠ معناها كلها للسائق». **وتُلقَط على الطلب لحظةَ إنشائه** (`snap_platform_delivery_percent`
-// و`snap_platform_delivery_fixed`) **فلا تمسّ طلباً قائماً.**
+// كانت لكلّ نوعٍ حصّتُه (٢٠٢٦-١٠-١٣) ثمّ مفتاحٌ يوحّدها (٢٠٢٦-١٢-١٠). **وصارت نسبةً واحدةً بلا مفتاح**:
+// `delivery.share_all` (افتراضُها ٣٥) للطلب العاديّ و«لدي توصيلة» والمشتريات والأمانة وطلب الواتساب.
+// **وتُلقَط على الطلب لحظةَ إنشائه** (`snap_platform_delivery_percent`) **فلا تمسّ طلباً قائماً** —
+// وعمودُ الحصّة الثابتة (`snap_platform_delivery_fixed`) يبقى صفراً للجديد ويُقرأ للقديم كما كان.
 
-// أنواعُ الحصّة — بأسماء مفاتيحها.
-const (
-	ShareStandard = "standard"
-	ShareMerchant = "merchant"
-	SharePurchase = "purchase"
-	ShareAmanah   = "amanah"
-	// ShareWhatsApp **«طلب واتساب»** (قرارُ المالك ٢٠٢٦-١١-٠٥) — حصّتُه وحدَه لا حصّةُ «لدي توصيلة».
-	ShareWhatsApp = "whatsapp"
-)
-
-// SettingShare **مفتاحُ قيمة الحصّة لنوع** — و`SettingShare(t)+"_mode"` طريقتُها.
-func SettingShare(t string) string { return "delivery.share_" + t }
+// SettingShareAll **مفتاحُ حصّة المنصّة الواحدة** — نسبةٌ من أجرة كلّ توصيلة.
+const SettingShareAll = "delivery.share_all"
 
 // platformDeliveryPercentMax **لا أجرَ للسائق عند المئة** — فالحدُّ تسعون.
 const platformDeliveryPercentMax = PlatformSharePercentMax
@@ -363,46 +354,15 @@ const platformDeliveryPercentMax = PlatformSharePercentMax
 // برسالةٍ واضحة (قرارُ المالك ٢٠٢٦-١٠-٢٧) بدل أن تُقصّ هنا صامتة.
 const PlatformSharePercentMax = 90
 
-// ShareKinds **الأنواعُ الخمسة** — لكلٍّ حصّتُه وطريقتُها (وحدُّ التسعين في بابِ الإعدادات لها كلِّها).
-var ShareKinds = []string{ShareStandard, ShareMerchant, SharePurchase, ShareAmanah, ShareWhatsApp}
-
-// ShareValueKinds **كلُّ ما له قيمةُ حصّةٍ وطريقة** — الخمسةُ والموحّدة (وحدُّ التسعين لها كلِّها).
-var ShareValueKinds = append(append([]string{}, ShareKinds...), ShareAll)
-
-// ShareAll **الحصّةُ الموحّدة** (قرارُ المالك ٢٠٢٦-١٢-١٠): «نسبة وحدة لكل أنواع التوصيل».
-// مفتاحُها `delivery.share_all` وطريقتُها `delivery.share_all_mode`، **ولا تنفذ إلّا والمفتاحُ
-// `delivery.share_unified` شغّال** — وهو مطفأٌ افتراضاً، فيومَ النشر يبقى كلُّ نوعٍ بحصّته.
-const ShareAll = "all"
-
-// SettingShareUnified **مفتاحُ «نسبة وحدة لكل أنواع التوصيل»**.
-const SettingShareUnified = "delivery.share_unified"
-
-// ShareKeyFor **النوعُ الذي تُقرأ منه الحصّةُ الآن** — `all` والمفتاحُ الموحّدُ شغّال، وإلّا النوعُ نفسُه.
-func ShareKeyFor(ctx context.Context, st interface {
-	GetBool(context.Context, string) bool
-}, t string) string {
-	if st.GetBool(ctx, SettingShareUnified) {
-		return ShareAll
-	}
-	return t
-}
-
-// platformShare **حصّةُ المنصّة النافذةُ الآن لنوع** — نسبةٌ أو مبلغ (والآخرُ صفر).
-//
-// **والمفتاحُ الموحّدُ شغّالٌ ⇒ الحصّةُ الواحدةُ لكلّ الأنواع** (٢٠٢٦-١٢-١٠). والمالُ يمشي كما هو:
-// تتبدّل القيمةُ المقروءةُ وحدَها، وتُلقَط على الطلب كما كانت.
-func (s *Service) platformShare(ctx context.Context, q dbtx.Querier, t string) (pct, fixed int64) {
+// platformShare **حصّةُ المنصّة النافذةُ الآن** — النسبةُ الواحدةُ لكلّ الأنواع (والمبلغُ الثابتُ صفرٌ
+// دائماً للطلب الجديد، ويبقى في الردّ لأنّ الحسبةَ بعده تقرأ لقطتَي الطلب). وبلا إعداداتٍ صفر.
+func (s *Service) platformShare(ctx context.Context, q dbtx.Querier) (pct, fixed int64) {
 	if s.settings == nil {
 		return 0, 0
 	}
-	st := s.settings.On(q)
-	t = ShareKeyFor(ctx, st, t)
-	v := st.GetInt(ctx, SettingShare(t))
+	v := s.settings.On(q).GetInt(ctx, SettingShareAll)
 	if v <= 0 {
 		return 0, 0
-	}
-	if st.GetString(ctx, SettingShare(t)+"_mode") == "fixed" {
-		return 0, v
 	}
 	if v > platformDeliveryPercentMax {
 		v = platformDeliveryPercentMax
@@ -569,73 +529,26 @@ func (s *Service) merchantPoint(ctx context.Context, q dbtx.Querier, merchantID 
 	return *lat, *lng, nil
 }
 
-// SettingMerchantDeliveryFee **أجرةُ «لدي توصيلة»** (قرارُ المالك ٢٠٢٦-١٠-٠٥).
-const SettingMerchantDeliveryFee = "delivery.merchant_fee"
-
-// أساسُ أجرة التوصيلة — يُقال في عرض السعر.
+// أساسُ أجرة التوصيلة — يُقال في عرض السعر. **والنوعان الباقيان منذ ٢٠٢٦-١٢-١١**: أجرةُ منطقة نقطة
+// المستلِم (`zone`)، أو أجرةُ منطقة المتجر بلا نقطةٍ للمستلِم (`no_point`). وكان قبلها `distance` و`flat`.
 const (
-	FeeBasisDistance = "distance"
-	FeeBasisNoPoint  = "no_point"
-	FeeBasisFlat     = "flat"
+	FeeBasisNoPoint = "no_point"
 )
 
 // ══════════════════════════════════════════════════════════════════════
-// **أجرةُ التوصيلة: أساسٌ ثابتٌ + كيلومتراتُ المتجر ← المستلِم** (قرارُ المالك ٢٠٢٦-١٠-١٥)
+// **أجرةُ التوصيلة: أجرةُ المنطقة** (قرارُ المالك ٢٠٢٦-١٢-١١ — يلغي الأساسَ والمسافةَ ٢٠٢٦-١٠-١٥/١٦)
 // ══════════════════════════════════════════════════════════════════════
 //
-// **الإنشاءُ وعرضُ السعر من هنا وحدَه.**
-//
-// **كانت المسافةُ من الدبّوس إلى مركز المنطقة** — فتوصيلةٌ من متجرٍ في طرف المنطقة إلى
-// طرفها الآخر تُسعَّر كأنّها جارتُه. **وصارت بين موقع المتجر ونقطة المستلِم**، خطّاً
-// مستقيماً بـ`ST_Distance` كما يقيس العاديُّ (`ZoneAt`) — **ومفاتيحُها هي منذ ٢٠٢٦-١٠-١٦**:
-// `delivery.merchant_base_fee` أساساً و`delivery.merchant_per_km` لكلّ كيلومترٍ (مقرَّبٍ لأعلى)
-// و`delivery.merchant_max_fee` سقفاً، **ومفتاحُ `delivery.merchant_by_distance` يحكمها** —
-// والحسبةُ حسبةُ العاديّ نفسُها (`pricing.FeeRule.At`). **وكانت تقرأ مفاتيحَ العاديّ**، فمن رفع
-// أجرةَ الطلب العاديّ رفعها معه.
-//
-//   - **والإحضارُ ذهابٌ وإياب**: المتجر ← العنوان ← المتجر، فالمسافةُ مضاعفة.
-//   - **وبلا نقطةٍ الأساسُ وحدَه** — والعرضُ يقوله (`no_point`).
-//   - **و`delivery.merchant_fee` فوق الصفر أجرةٌ ثابتةٌ تسبق كلَّ هذا** (قرارُ المالك
-//     ٢٠٢٦-١٠-٠٥) — **وصفرُه «لا أجرةَ خاصّة» لا «مجّاناً».**
-//   - **وأجرةُ منطقة التسليم تسبق كلَّ هذا** حين يشتعل مفتاحُها وللمنطقة أجرة (قرارُ المالك
-//     ٢٠٢٦-١٢-٠٦، `zone_fee.go`) — **وبنقطة المستلِم وحدَها**: بلاها الحالُ كما هو.
-func (s *Service) merchantDeliveryFee(ctx context.Context, q dbtx.Querier, merchantID string,
-	lat, lng float64, hasPoint bool, mode string, zone ZoneCharge) (fee int64, distanceM float64, basis string, err error) {
-	if hasPoint {
-		if zf, ok := s.zoneFeeOf(ctx, q, zone); ok {
-			return zf, 0, FeeBasisZone, nil
-		}
-	}
-	flat, rule := s.merchantFeeRule(ctx, q)
-	if flat > 0 {
-		return flat, 0, FeeBasisFlat, nil
-	}
+// **الإنشاءُ وعرضُ السعر من هنا وحدَه.** الأجرةُ أجرةُ المنطقة التي فيها نقطةُ التسليم (`zoneFeeOf`)
+// أو الافتراضيّةُ لمنطقةٍ بلا أجرة، **و«إحضار» كـ«توصيل»** (لا مسافةَ تُضاعَف). **وبلا نقطةٍ للمستلِم**
+// المنطقةُ منطقةُ المتجر (`zone` كما حرسها البابُ)، والعرضُ يقول `no_point`.
+func (s *Service) merchantDeliveryFee(ctx context.Context, q dbtx.Querier, _ string,
+	_, _ float64, hasPoint bool, _ string, zone ZoneCharge) (fee int64, distanceM float64, basis string, err error) {
+	basis = FeeBasisZone
 	if !hasPoint {
-		return rule.Base, 0, FeeBasisNoPoint, nil
+		basis = FeeBasisNoPoint
 	}
-	if err := q.QueryRow(ctx, `
-		SELECT COALESCE(ST_Distance(location, ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography), 0)
-		  FROM merchants WHERE id = $1`, merchantID, lat, lng).Scan(&distanceM); err != nil {
-		return 0, 0, "", err
-	}
-	if mode == DeliveryModeFetch {
-		distanceM *= 2
-	}
-	return rule.At(distanceM), distanceM, FeeBasisDistance, nil
-}
-
-// merchantFeeRule **أجرةُ «لدي توصيلة» الخاصّةُ إن ضُبطت، وإلّا قاعدتُها** — موضعٌ واحدٌ
-// يقرؤه الإنشاءُ وعرضُ السعر، **فلا تفترق حسبتان يومَ تُعدَّل إحداهما.** (وطلبُ الواتساب له
-// مفاتيحُه منذ ٢٠٢٦-١١-٠٥ — `whatsAppFeeRule`.)
-//
-// **و`delivery.merchant_fee` فوق الصفر أجرةٌ ثابتةٌ تسبق القاعدة** (`flat`)، **وصفرُه «لا أجرةَ
-// خاصّة»** — ومفاتيحُ القاعدة هي لا مفاتيحُ العاديّ (قرارُ المالك ٢٠٢٦-١٠-١٦).
-func (s *Service) merchantFeeRule(ctx context.Context, q dbtx.Querier) (flat int64, rule pricing.FeeRule) {
-	st := s.settings.On(q)
-	if own := st.GetInt(ctx, SettingMerchantDeliveryFee); own > 0 {
-		return own, pricing.FeeRule{}
-	}
-	return 0, pricing.RuleOf(ctx, st, pricing.MerchantDeliveryFeeKeys)
+	return s.zoneFeeOf(ctx, q, zone), 0, basis, nil
 }
 
 // SettingMerchantDebtOpen **مفتاحٌ متروكٌ لا يُقرأ** (قرارُ المالك ٢٠٢٦-١٠-١٥: لا دينَ على

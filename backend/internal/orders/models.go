@@ -647,7 +647,8 @@ type Order struct {
 
 // fixedCustomFee **أجرةُ المنصّة مفروضةٌ لا يغيّرها السائق** — فلا «توثيقَ» لها.
 func (o *Order) fixedCustomFee() bool {
-	return o.Kind == KindCustom && o.CustomFeeSource == "admin_defined" && !o.CustomDriverMayChangeFee
+	// **وإذنُ الكابتن أُلغي** (قرارُ المالك ٢٠٢٦-١٢-١١) — أجرةُ المنصّة مفروضةٌ ولو حمل الطلبُ إذناً قديماً.
+	return o.Kind == KindCustom && o.CustomFeeSource == customFeeSourceAdmin
 }
 
 // SetStage يملأ مرحلتَه — **يُنادى بعد كلّ قراءةٍ تُعرض لإنسان.**

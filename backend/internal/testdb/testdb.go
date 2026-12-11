@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -73,8 +74,35 @@ func Pool(t *testing.T) *pgxpool.Pool {
 	if _, err := migrate.Up(ctx, pool); err != nil {
 		t.Fatalf("فشل تطبيق الهجرات: %v", err)
 	}
+	moneyBaselineOnce.Do(func() {
+		moneyBaselineErr = moneyBaseline(ctx, pool)
+	})
+	if moneyBaselineErr != nil {
+		t.Fatalf("تعذّر ضبطُ خطّ المال للاختبار: %v", moneyBaselineErr)
+	}
 	t.Cleanup(pool.Close)
 	return pool
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// **خطُّ المال في قاعدة الاختبار: أجرةٌ افتراضيّةٌ صفرٌ وحصّةُ منصّةٍ صفر**
+// ══════════════════════════════════════════════════════════════════════
+//
+// الهجرة `0585` (قرارُ المالك ٢٠٢٦-١٢-١١) تكتب الأجرةَ الافتراضيّة ١٥٠ وحصّةَ المنصّة ٣٥٪ — **وهي أرقامُ
+// الإنتاج.** وآلافُ الاختبارات كُتبت على خطٍّ آخر: لا أجرةَ ولا حصّةَ حتّى يضبطهما الاختبارُ بنفسه (كما
+// كانت القاعدةُ الفارغةُ قبلها). **فيُعاد هذا الخطُّ مرّةً بعد الهجرات في كلّ عمليّة** — وكلُّ اختبارٍ
+// يمسّ الأجرةَ أو الحصّةَ يضبط ما يقيسه، **واختبارُ الهجرة نفسِها** (`UFEE`) يشغّل ملفَّها ويقرأ أرقامَها.
+var (
+	moneyBaselineOnce sync.Once
+	moneyBaselineErr  error
+)
+
+func moneyBaseline(ctx context.Context, pool *pgxpool.Pool) error {
+	_, err := pool.Exec(ctx, `
+		INSERT INTO app_settings (key, value) VALUES
+		    ('delivery.fee', '0'::jsonb), ('delivery.share_all', '0'::jsonb)
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`)
+	return err
 }
 
 // isTestDatabase يتحقق أن اسم القاعدة ينتهي بـ_test.

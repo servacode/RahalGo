@@ -62,25 +62,13 @@ var FinancialSettings = []string{
 	"merchants.usd_reference_rate", // goods_fx.go — سعرُ الدولار المرجعيّ لعمولة ثمنٍ بالدولار (٢٠٢٦-١١-٠٩)
 	"sales.commission_percent",     // pricing.go:164 — عمولةُ المندوب
 	"pricing.margin_fixed",         // pricing.go:69  — هامشُ التسعير
-	"delivery.fee",                 // pricing.go:195 — أجرةُ التوصيل
-	"delivery.merchant_fee",        // orders/merchant_delivery.go — أجرةُ «لدي توصيلة» (٢٠٢٦-١٠-٠٥)
+	"delivery.fee",                 // orders/zone_fee.go — الأجرةُ الافتراضيّة لمنطقةٍ بلا أجرة (٢٠٢٦-١٢-١١)
+	"delivery.share_all",           // orders/merchant_delivery.go — حصّةُ المنصّة الواحدة لكلّ الأنواع (٢٠٢٦-١٢-١١)
 	"delivery.merchant_debt_open",  // متروكٌ منذ ٢٠٢٦-١٠-١٥ لا يُقرأ — ويبقى محميّاً ما بقي في الفهرس
-	// **مفاتيحُ أجرة «لدي توصيلة» وحدَها** (قرارُ المالك ٢٠٢٦-١٠-١٦) — pricing.MerchantDeliveryFeeKeys.
-	"delivery.merchant_base_fee", "delivery.merchant_by_distance",
-	"delivery.merchant_per_km", "delivery.merchant_max_fee",
-	// **ومفاتيحُ أجرة «طلب واتساب» وحدَه** (قرارُ المالك ٢٠٢٦-١١-٠٥) — pricing.WhatsAppFeeKeys.
-	"delivery.whatsapp_base_fee", "delivery.whatsapp_by_distance",
-	"delivery.whatsapp_per_km", "delivery.whatsapp_max_fee",
-	"delivery.per_km",                       // pricing.go:229
-	"delivery.max_fee",                      // pricing.go:236
-	"delivery.by_distance",                  // pricing.go:226
-	"delivery.custom_fee_source",            // orders/custom.go — من يحدّد أجرةَ المخصَّص
-	"delivery.custom_fee",                   // orders/custom.go — أجرةُ المخصَّص حين تحدّدها المنصة
-	"delivery.custom_driver_may_change_fee", // orders/custom.go — هل يغيّرها السائق
-	"drivers.cash_limit",                    // cashbox.go:52  — سقفُ النقد
-	"customers.cod_limit",                   // orders/service.go — سقفُ نقد الزبون غيرِ المسدَّد
-	"payouts.min_amount",                    // payout_handlers.go:120
-	"customers.signup_bonus",                // referrals.go:443
+	"drivers.cash_limit",           // cashbox.go:52  — سقفُ النقد
+	"customers.cod_limit",          // orders/service.go — سقفُ نقد الزبون غيرِ المسدَّد
+	"payouts.min_amount",           // payout_handlers.go:120
+	"customers.signup_bonus",       // referrals.go:443
 	"referral.reward_1",
 	"referral.reward_2",
 	"referral.reward_3",
@@ -119,15 +107,6 @@ var FinancialSettings = []string{
 	// **قائمةُ الخطورة الواحدة** (قرارُ المالك ٢٠٢٦-١٠-٠٤، الإعدادات البند ٧):
 	// كلُّ مفتاحٍ عليه شارةُ «يمسّ المال» هنا — وحارسٌ يُسقط البناءَ إن غاب.
 	// **وحُذف منها مصدرُ عمولة المندوب وعتبةُ التفعيل** — صارا ثابتين.
-	"delivery.share_standard", "delivery.share_standard_mode", // orders — حصّةُ المنصّة لكلّ نوعٍ وحدَه (٢٠٢٦-١٠-١٣)
-	"delivery.share_merchant", "delivery.share_merchant_mode",
-	"delivery.share_purchase", "delivery.share_purchase_mode",
-	"delivery.share_amanah", "delivery.share_amanah_mode",
-	"delivery.share_whatsapp", "delivery.share_whatsapp_mode", // «طلب واتساب» (٢٠٢٦-١١-٠٥)
-	"delivery.share_unified", "delivery.share_all", "delivery.share_all_mode", // حصّةٌ وحدةٌ للكلّ (٢٠٢٦-١٢-١٠)
-	"delivery.custom_fee_amanah", // أجرةُ الأمانة حين تحدّدها المنصّة (٢٠٢٦-١٠-١٣)
-	"delivery.custom_fee_min",    // orders/custom.go — أدنى أجرةِ الخاصّ
-	"delivery.custom_fee_max",    // orders/custom.go — أعلاها
 	// **سقف تعديل السائق لثمن البضاعة بعد الاستلام** (قرار المالك ٢٠٢٦-١١-٠٦) — driver_price_request.go.
 	"delivery.driver_price_edit_max_percent",
 	"finance.manual_wallet_max", // accounts — سقفُ الحركة اليدويّة

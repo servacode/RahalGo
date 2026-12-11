@@ -17,7 +17,6 @@ func TestFreeDelivery_RepKeepsCommission(t *testing.T) {
 	h.Setting("sales.commission_percent", "10")
 	h.Setting("pricing.margin_fixed", "0")
 	h.Setting("delivery.fee", "500")
-	h.Setting("delivery.by_distance", "false")
 	now := time.Now().UTC()
 	if _, err := h.Pool.Exec(ctxBG(), `INSERT INTO free_delivery_campaigns (active, starts_at, ends_at, kinds)
 		VALUES (true, $1, $2, ARRAY['standard'])`, now.Add(-time.Hour), now.Add(24*time.Hour)); err != nil {

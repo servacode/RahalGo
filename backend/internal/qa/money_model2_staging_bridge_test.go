@@ -50,7 +50,6 @@ func m2bSetup(t *testing.T) *m2bFx {
 	h.Setting("customers.require_whatsapp", "false")
 	h.Setting("orders.max_open_per_customer", "0")
 	h.Setting("delivery.fee", "300")
-	h.Setting("delivery.by_distance", "false")
 	fx := &m2bFx{h: h}
 
 	sw := h.POST(m2bAPI+"/qa/setting", "", map[string]any{"key": "finance.goods_outside", "value": true})
@@ -410,13 +409,11 @@ func TestM2Bridge_NotRegisteredOutsideStaging(t *testing.T) {
 	}
 }
 
-// m2bCustom **طلبُ مشترياتٍ لزبون QA حتّى الإسناد** — وسياسةُ الأجرة «يحدّدها الكابتن» تُستعاد بعده.
+// m2bCustom **طلبُ مشترياتٍ لزبون QA حتّى الإسناد** — أجرتُه الافتراضيّةُ ١٥٠ (لا منطقةَ بأجرة)،
+// والكابتنُ يوثّقها كما هي (منذ ٢٠٢٦-١٢-١١ لا يغيّرها).
 func (fx *m2bFx) custom(t *testing.T) string {
 	t.Helper()
-	pol := fx.h.POST(m2bAPI+"/qa/custom-fee-policy", "", map[string]any{"source": "driver_defined", "fee": 0, "driver_may_change": false})
-	if pol.Code != 200 {
-		t.Fatalf("سياسةُ الأجرة: %s", pol)
-	}
+	fx.h.Setting("delivery.fee", "150")
 	r := fx.h.POSTKey(m2bAPI+"/orders/custom", fx.custTok, uniq("m2c"), customBody("QA model2 purchase"))
 	if r.Code >= 400 {
 		t.Fatalf("طلبُ المشتريات: %s", r)

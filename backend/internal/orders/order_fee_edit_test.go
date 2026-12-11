@@ -217,11 +217,11 @@ func (f *cashFixture) customFeeOrder(t *testing.T, goods, fee int64) string {
 	t.Helper()
 	ctx := context.Background()
 	if _, err := f.pool.Exec(ctx, `INSERT INTO app_settings (key, value) VALUES
-		('delivery.share_purchase', '10'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`); err != nil {
+		('delivery.share_all', '10'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = f.pool.Exec(context.Background(), `DELETE FROM app_settings WHERE key = 'delivery.share_purchase'`)
+		_, _ = f.pool.Exec(context.Background(), `UPDATE app_settings SET value = '0'::jsonb WHERE key = 'delivery.share_all'`)
 	})
 	oid := cqSeedOrder(t, f.wallet, f.customer, f.driver, "driver_defined", nil, true)
 	if err := f.svc.AgreeCustom(ctx, oid, f.driver, goods, fee); err != nil {

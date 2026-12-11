@@ -37,9 +37,10 @@ type waFx struct {
 func newWAFx(t *testing.T, h *Harness, name string) waFx {
 	t.Helper()
 	m := newMDFx(t, h, name)
-	h.Setting("delivery.whatsapp_base_fee", "500")
-	h.Setting("delivery.whatsapp_by_distance", "false")
-	h.Setting("delivery.share_whatsapp", "10")
+	// **أجرةُ المنطقة ٥٠٠ وحصّةُ المنصّة الواحدة ١٠٪** (قرارُ المالك ٢٠٢٦-١٢-١١) — كانت أساسَ «طلب واتساب»
+	// وحصّتَه بمفاتيحهما.
+	h.Setting("delivery.fee", "500")
+	h.Setting("delivery.share_all", "10")
 	return waFx{md: m, storeLat: m.z.Lat - 0.003, storeLng: m.z.Lng}
 }
 
@@ -54,7 +55,10 @@ func (w waFx) typed() orders.WhatsAppOrderInput {
 		Details: "2 شاورما دبل بدون ثوم", GoodsAmount: &goods,
 		RecipientName: "أبو أحمد", RecipientPhone: "+963935111222",
 		AddressText: "حي الرميلة جانب الجامع", Lat: &lat, Lng: &lng,
-		DriverNote: "اتصل قبل الوصول",
+		// **موقعٌ بعثه الزبونُ بنفسه** — فينزل فوراً بأجرة منطقته؛ وانتظارُ الموقع دائمٌ منذ ٢٠٢٦-١٢-١١
+		// لدبّوسِ موظّفٍ أو لا شيء (`wa_location_hold_test.go`، `UFEE`).
+		CustomerPoint: true,
+		DriverNote:    "اتصل قبل الوصول",
 	}
 }
 
@@ -113,23 +117,21 @@ func waCashOf(t *testing.T, h *Harness, orderID string) int64 {
 	return n
 }
 
-// TestWhatsAppFeeFromStorePoint **الأجرةُ كالتوصيلات من المتجر إلى المستلِم — بمفاتيح «طلب واتساب»**
-// (قرارُ المالك ٢٠٢٦-١١-٠٥: «ليها خيارات مثل الاجرة وحصة المنصة»)، **وعرضُ السعر والإنشاءُ بدالّةٍ
-// واحدة.** ومفاتيحُ «لدي توصيلة» وأجرتُها الثابتةُ لا تمسّه.
-//
-// **وعلى شيفرة المراحل ١–٥** كان يقرأ مفاتيحَ «لدي توصيلة» وحصّتَها — فيخرج ٦٠٠ لا ١٢٥.
+// TestWhatsAppFeeFromStorePoint **أجرةُ طلب الواتساب أجرةُ منطقة المستلِم** (قرارُ المالك ٢٠٢٦-١٢-١١ —
+// كانت بمفاتيح «طلب واتساب» بالمسافة من المتجر، ٢٠٢٦-١١-٠٥)، **وعرضُ السعر والإنشاءُ بدالّةٍ واحدة.**
+// ومفاتيحُ الأنواع القديمةُ لا أثرَ لها، والحصّةُ النسبةُ الواحدة.
 func TestWhatsAppFeeFromStorePoint(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "منطقةُ WA-FEE")
-	// **«لدي توصيلة» برقمٍ آخر** — لا يُقرأ هنا.
-	h.Setting("delivery.merchant_base_fee", "600")
-	h.Setting("delivery.merchant_by_distance", "false")
-	h.Setting("delivery.share_merchant", "50")
-	// **أساسٌ ١٠٠ ولكلّ كيلومترٍ ٢٥** — والمسافةُ هنا أقلُّ من كيلومتر ⇒ ١٢٥.
+	// **مفاتيحُ الأنواع المحذوفة لو بقيت في القاعدة** — لا يقرؤها شيء.
 	h.Setting("delivery.whatsapp_base_fee", "100")
-	h.Setting("delivery.whatsapp_per_km", "25")
 	h.Setting("delivery.whatsapp_by_distance", "true")
-	h.Setting("delivery.whatsapp_max_fee", "0")
+	h.Setting("delivery.merchant_fee", "300")
+	h.Setting("delivery.share_whatsapp", "50")
+	// **أجرةُ منطقة المستلِم ١٢٥** — والحصّةُ ١٠٪ (`newWAFx`).
+	if _, err := h.Pool.Exec(ctxBG(), `UPDATE delivery_zones SET zone_fee = 125 WHERE id = $1`, w.md.z.ID); err != nil {
+		t.Fatal(err)
+	}
 	quote := func(from string) map[string]any {
 		t.Helper()
 		r := h.GET(waURL+"/quote?"+from+"&lat="+ftoa(w.md.dropLat)+"&lng="+ftoa(w.md.dropLng), w.md.admin.Token)
@@ -140,34 +142,19 @@ func TestWhatsAppFeeFromStorePoint(t *testing.T) {
 	}
 	typed := "pickup_lat=" + ftoa(w.storeLat) + "&pickup_lng=" + ftoa(w.storeLng)
 	q := quote(typed)
-	if q["fee"] != float64(125) || q["fee_basis"] != orders.FeeBasisDistance {
-		t.Fatalf("**عرضُ السعر %v (%v) والمنتظَر 125 بمفاتيح «طلب واتساب»**", q["fee"], q["fee_basis"])
-	}
-	if d, _ := q["distance_m"].(float64); d <= 0 || d >= 1000 {
-		t.Fatalf("المسافة %v — والمنتظَر دون الكيلومتر", q["distance_m"])
+	if q["fee"] != float64(125) || q["fee_basis"] != orders.FeeBasisZone {
+		t.Fatalf("**عرضُ السعر %v (%v) والمنتظَر 125 أجرةَ المنطقة**", q["fee"], q["fee_basis"])
 	}
 	if q["driver_fee"] != float64(113) || q["platform_share"] != float64(12) {
-		t.Fatalf("**الحصّة %v والسائق %v — المنتظَر 12 و113 بحصّة «طلب واتساب»** (الكسرُ للسائق)",
+		t.Fatalf("**الحصّة %v والسائق %v — المنتظَر 12 و113 بالنسبة الواحدة** (الكسرُ للسائق)",
 			q["platform_share"], q["driver_fee"])
 	}
 	c := waEngineCreate(t, h, w.md.admin.ID, w.typed())
 	if c.Fee != 125 || c.ComputedFee != 125 {
 		t.Fatalf("**الإنشاءُ كتب %d وعرضُ السعر قال 125**", c.Fee)
 	}
-
-	// **وأجرةُ «لدي توصيلة» الثابتةُ لا تسبقه بعد اليوم.**
-	h.Setting("delivery.merchant_fee", "300")
-	if q2 := quote(typed); q2["fee"] != float64(125) {
-		t.Fatalf("**أجرةُ «لدي توصيلة» الثابتةُ سبقت طلبَ الواتساب**: %v", q2["fee"])
-	}
-	// **وحصّتُه مبلغاً ثابتاً.**
-	h.Setting("delivery.share_whatsapp_mode", `"fixed"`)
-	h.Setting("delivery.share_whatsapp", "25")
-	if q3 := quote(typed); q3["platform_share"] != float64(25) || q3["driver_fee"] != float64(100) {
-		t.Fatalf("**الحصّةُ الثابتة**: %v / %v", q3["platform_share"], q3["driver_fee"])
-	}
-	// **ومتجرٌ من متاجرنا يُسعَّر من موقعه** — بالدالّة نفسِها.
-	if q4 := quote("store_id=" + w.md.fx.M.ID); q4["fee"] == nil || q4["fee_basis"] != orders.FeeBasisDistance {
+	// **ومتجرٌ من متاجرنا يُسعَّر بالدالّة نفسِها** — أجرةُ منطقة المستلِم لا موقعُ المتجر.
+	if q4 := quote("store_id=" + w.md.fx.M.ID); q4["fee"] != float64(125) || q4["fee_basis"] != orders.FeeBasisZone {
 		t.Fatalf("عرضُ السعر لمتجرٍ من متاجرنا: %v", q4)
 	}
 }
@@ -603,7 +590,10 @@ func TestWAORD001_CreateGoesStraightToDrivers(t *testing.T) {
 	drv := w.md.f.Driver(OnShift(), LocationAt(w.storeLat, w.storeLng, time.Now()))
 	ops := h.NewUser("operations")
 
-	id := waCreated(t, waPost(t, h, ops.Token, w.body()))
+	// **بأجرةٍ يكتبها الموظّف** — فدبّوسُه وحدَه يحجز الطلبَ لموقع الزبون (٢٠٢٦-١٢-١١).
+	b := w.body()
+	b["fee"] = 500
+	id := waCreated(t, waPost(t, h, ops.Token, b))
 	var origin, status, payer, createdBy string
 	var merchant, customer *string
 	var total, cash int64
@@ -761,23 +751,23 @@ func TestWAORD008_FeeOverrideBoundsAndAudit(t *testing.T) {
 		t.Fatalf("**السجلُّ لا يحمل الأجرتين**: %s", details)
 	}
 
-	b["fee"] = 5000
+	// **والحدّان ثابتان منذ ٢٠٢٦-١٢-١١** (صفرٌ مرفوضٌ و`ManualFeeMax`) — كانا حدَّي أجرة الطلب الخاصّ
+	// في الإعدادات، وحُذفا معها.
+	b["fee"] = 100_001
 	r := waPost(t, h, w.md.admin.Token, b)
 	if r.Code != http.StatusUnprocessableEntity || r.Err() != "wa_fee_out_of_range" {
 		t.Fatalf("**أجرةٌ فوق الحدّ**: %d / %s", r.Code, r.Err())
 	}
 	errBody, _ := r.JSON()["error"].(map[string]any)
-	if d, _ := errBody["details"].(map[string]any); d == nil || d["min"] != "10" || d["max"] != "1000" {
+	if d, _ := errBody["details"].(map[string]any); d == nil || d["min"] != "0" || d["max"] != "100000" {
 		t.Fatalf("**الحدّان لا يُقالان**: %s", r.Body)
 	}
-
-	// **وحصّةٌ ثابتةٌ تبلغ الأجرةَ تُرسل سائقاً بلا أجر.**
-	h.Setting("delivery.share_whatsapp", "100")
-	h.Setting("delivery.share_whatsapp_mode", `"fixed"`)
-	b["fee"] = 80
-	if r := waPost(t, h, w.md.admin.Token, b); r.Err() != "wa_fee_below_share" {
-		t.Fatalf("**أجرةٌ دون الحصّة**: %d / %s", r.Code, r.Err())
+	b["fee"] = 0
+	if r := waPost(t, h, w.md.admin.Token, b); r.Err() != "wa_fee_out_of_range" {
+		t.Fatalf("**أجرةٌ صفرٌ كتبها الموظّف**: %d / %s", r.Code, r.Err())
 	}
+	// (وكان هنا «حصّةٌ ثابتةٌ تبلغ الأجرة» — **والحصّةُ نسبةٌ واحدةٌ بلا مبلغٍ ثابتٍ منذ ٢٠٢٦-١٢-١١**،
+	// وأعلاها تسعون، فلا تبلغ الأجرةَ أبداً.)
 }
 
 // TestWAORD009_Permission **بقدرته وحدَها** — بلاها ٤٠٣، ودورٌ مخصَّصٌ يُمنَحها يكتب.
@@ -832,8 +822,7 @@ func TestWAORD010_Validation(t *testing.T) {
 		}), "wa_store_unavailable"},
 		// **والتفاصيلُ واسمُ المستلِم وعنوانُه اختياريّةٌ منذ ٢٠٢٦-١١-٠٦** — `TestWAORD040`؛ ورقمُه وحدَه إلزاميّ.
 		{"بلا رقم المستلم", with(func(b map[string]any) { b["recipient_phone"] = "" }), "invalid_phone"},
-		// **وبلا نقطةٍ يُنشأ بالعنوان — بأجرةٍ يكتبها الموظّف** (ملحقُ المالك ٢٠٢٦-١١-٠٥، ب).
-		{"بلا نقطة المستلم ولا أجرة", with(func(b map[string]any) { delete(b, "lat"); delete(b, "lng") }), "wa_fee_required"},
+		// **وبلا نقطةٍ ولا أجرةٍ يُنشأ محجوزاً ينتظر موقعَ الزبون** (٢٠٢٦-١٢-١١) — لا يُردّ.
 		{"نصفُ نقطة", with(func(b map[string]any) { delete(b, "lng") }), "bad_point"},
 		// **ورمزُ الرقم الفاسد رمزُ «لدي توصيلة» نفسُه** — لا يُخترَع ثانٍ.
 		{"رقمٌ فاسد", with(func(b map[string]any) { b["recipient_phone"] = "12" }), "invalid_phone"},

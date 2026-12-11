@@ -21,7 +21,6 @@ func waiverSettings(h *Harness) {
 	h.Setting("sales.commission_percent", "10")
 	h.Setting("pricing.margin_fixed", "0")
 	h.Setting("delivery.fee", "500")
-	h.Setting("delivery.by_distance", "false")
 	_, _ = h.Pool.Exec(ctxBG(), `UPDATE free_delivery_campaigns SET active = false`)
 }
 

@@ -236,16 +236,17 @@ func errCodeOf(err error) string {
 func TestCustomFee_Bounds(t *testing.T) {
 	svc, w, customer, driver, exec := cqSetup(t)
 	ctx := context.Background()
-	// **والحدّان هنا بافتراضهما** (١٠ و١٠٠٠ بالليرة الجديدة) — `cqSetup` توسّعهما لغيره.
-	exec(ctx, `DELETE FROM app_settings WHERE key IN ('delivery.custom_fee_min', 'delivery.custom_fee_max')`)
+	// **الحدّان ثابتان منذ ٢٠٢٦-١٢-١١** (١ و`ManualFeeMax`) — لا يبقيان إلّا لطلبٍ قديمٍ أجرتُه
+	// «يحدّدها الكابتن»؛ والطلبُ الجديدُ أجرتُه من المنطقة ولا يغيّرها الكابتن.
+	_ = exec
 	orderID := cqSeedOrder(t, w, customer, driver, "driver_defined", nil, true)
 
-	for _, fee := range []int64{0, 9, 1_001, 1_000_000_000_000} {
+	for _, fee := range []int64{0, orders.ManualFeeMax + 1, 1_000_000_000_000} {
 		if err := svc.AgreeCustomStep(ctx, orderID, driver, orders.AgreeStepFee, 0, fee); errCodeOf(err) != "custom_fee_out_of_range" {
 			t.Fatalf("أجرةٌ %d: %v — والمتوقّعُ custom_fee_out_of_range", fee, err)
 		}
 	}
-	if err := svc.AgreeCustomStep(ctx, orderID, driver, orders.AgreeStepFee, 0, 10); err != nil {
+	if err := svc.AgreeCustomStep(ctx, orderID, driver, orders.AgreeStepFee, 0, 1); err != nil {
 		t.Fatalf("الحدُّ الأدنى نفسُه رُفض: %v", err)
 	}
 	if err := svc.AgreeCustomStep(ctx, orderID, driver, orders.AgreeStepGoods, orders.CustomGoodsMax+1, 0); errCodeOf(err) != "custom_goods_too_high" {

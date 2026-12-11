@@ -4,8 +4,8 @@ package qa
 // **أجرةُ المنطقة و«صاروا طلبين»** (قرارُ المالك ٢٠٢٦-١٢-٠٦) — `ZFEE`
 // ══════════════════════════════════════════════════════════════════════
 //
-// «منطقة قريبة ١٥٠ وبعيدة ٢٠٠، والطلب من متجرين ٢٥٠ و٣٠٠». المفتاحُ (`delivery.zone_fees_enabled`)
-// مطفأً لا يتبدّل رقم؛ مشتعلاً أجرةُ الطلب الجديد أجرةُ منطقة نقطة التسليم، والأرخصُ عند التداخل.
+// «منطقة قريبة ١٥٠ وبعيدة ٢٠٠، والطلب من متجرين ٢٥٠ و٣٠٠».
+// (منذ ٢٠٢٦-١٢-١١ بلا مفتاح) أجرةُ الطلب الجديد أجرةُ منطقة نقطة التسليم، والأرخصُ عند التداخل.
 // و«صاروا طلبين» من الكابتن تنتظر الإدارة، ومن موظّف الواتساب تقع فوراً.
 
 import (
@@ -44,7 +44,6 @@ func zfStandard(t *testing.T, h *Harness) (near, far zoneFx) {
 	ordersOpen(t, h)
 	_, _ = h.Pool.Exec(ctxBG(), `UPDATE free_delivery_campaigns SET active = false`)
 	h.Setting("delivery.fee", "400")
-	h.Setting("delivery.by_distance", "false")
 	near = newZone(t, h, "ZFEE-قريبة", zovLat, zovLng)
 	far = newZone(t, h, "ZFEE-بعيدة", zfFarLat, zovLng)
 	keepActiveZones(t, h, near.ID, far.ID)
@@ -79,13 +78,11 @@ func TestZFEE01_NearFarOverlapSwitchOutside(t *testing.T) {
 	it := h.NewItem(900)
 
 	// ── المفتاحُ مطفأ: أجرةُ اليوم ──────────────────────────────────
-	h.Setting("delivery.zone_fees_enabled", "false")
 	old := zfCreate(t, h, h.Customer().Token, it, zovLat, zovLng)
-	if fee, _, _, _ := zfOrder(t, h, old); fee != 400 {
+	if fee, _, _, _ := zfOrder(t, h, old); fee != 150 {
 		t.Fatalf("**المفتاحُ مطفأٌ والأجرةُ %d** — والمنتظَر أجرةُ اليوم 400", fee)
 	}
 
-	h.Setting("delivery.zone_fees_enabled", "true")
 	// ── القريبةُ والبعيدة ───────────────────────────────────────────
 	if q := zfQuote(t, h, u.Token, it, zovLat, zovLng); q.JSON()["base_fee"] != float64(150) {
 		t.Fatalf("تسعيرةُ القريبة: %s — والمنتظَر 150", q)
@@ -109,7 +106,7 @@ func TestZFEE01_NearFarOverlapSwitchOutside(t *testing.T) {
 		t.Fatalf("خارجَ المناطق: %d / %s — والمنتظَر out_of_zone", r.Code, r.Err())
 	}
 	// ── والطلبُ القديمُ كما هو ──────────────────────────────────────────
-	if fee, _, _, _ := zfOrder(t, h, old); fee != 400 {
+	if fee, _, _, _ := zfOrder(t, h, old); fee != 150 {
 		t.Fatalf("**الطلبُ القديمُ تبدّلت أجرتُه إلى %d**", fee)
 	}
 	// ── وكلُّ المناطق بلا أجرة: أجرةُ اليوم رغم المفتاح ───────────────────
@@ -124,7 +121,6 @@ func TestZFEE01_NearFarOverlapSwitchOutside(t *testing.T) {
 func TestZFEE02_TwoStoresKeepExtra(t *testing.T) {
 	h := New(t)
 	zfStandard(t, h)
-	h.Setting("delivery.zone_fees_enabled", "true")
 	h.Setting("orders.max_sources", "2")
 	h.Setting("orders.extra_source_fee", "100")
 	h.Setting("orders.source_proximity_m", "0")
@@ -156,12 +152,6 @@ func TestZFEE03_CustomAndMerchantDelivery(t *testing.T) {
 	h.Setting("daily_card.enabled", "false")
 	zfSetFee(t, h, m.z.ID, 150)
 
-	// مطفأ: أجرةُ «لدي توصيلة» من الإعدادات (٥٠٠).
-	h.Setting("delivery.zone_fees_enabled", "false")
-	if fee, _, _, _ := zfOrder(t, h, m.create(t, h, "recipient", uniq("zf3off"))); fee != 500 {
-		t.Fatalf("مطفأ: «لدي توصيلة» بأجرة %d — والمنتظَر 500", fee)
-	}
-	h.Setting("delivery.zone_fees_enabled", "true")
 	if fee, _, _, _ := zfOrder(t, h, m.create(t, h, "recipient", uniq("zf3on"))); fee != 150 {
 		t.Fatalf("«لدي توصيلة» بأجرة %d — والمنتظَر أجرةُ المنطقة 150", fee)
 	}
@@ -191,7 +181,6 @@ func TestZFEE04_StampCardWaivesZoneFee(t *testing.T) {
 	h.Setting("stamp_card.enabled", "true")
 	h.Setting("stamp_card.size", "1")
 	h.Setting("daily_card.enabled", "false")
-	h.Setting("delivery.zone_fees_enabled", "true")
 	zfSetFee(t, h, m.z.ID, 150)
 
 	id, drv := mdmCreate(t, h, m, "recipient", "", "zf4a")
@@ -212,7 +201,6 @@ func TestZFEE04_StampCardWaivesZoneFee(t *testing.T) {
 func TestZFEE05_FreeDeliveryWaivesZoneFee(t *testing.T) {
 	h := New(t)
 	zfStandard(t, h)
-	h.Setting("delivery.zone_fees_enabled", "true")
 	t.Cleanup(func() { _, _ = h.Pool.Exec(ctxBG(), `DELETE FROM free_delivery_campaigns`) })
 	now := time.Now().UTC()
 	if _, err := h.Pool.Exec(ctxBG(), `INSERT INTO free_delivery_campaigns (active, starts_at, ends_at, kinds)
@@ -272,7 +260,6 @@ func TestZFEE06_WhatsAppFeeBeforeAfterLocation(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "ZFEE06-منطقة")
 	_, _ = h.Pool.Exec(ctxBG(), `UPDATE free_delivery_campaigns SET active = false`)
-	h.Setting("delivery.zone_fees_enabled", "true")
 	zfSetFee(t, h, w.md.z.ID, 150)
 	bot := zfBot(t, h)
 
@@ -319,7 +306,6 @@ func TestZFEE07_CaptainSplitApproveRejectRevert(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "ZFEE07-منطقة")
 	_, _ = h.Pool.Exec(ctxBG(), `UPDATE free_delivery_campaigns SET active = false`)
-	h.Setting("delivery.zone_fees_enabled", "true")
 	h.Setting("orders.extra_source_fee", "100")
 	h.Setting("orders.source_mid_percent", "0")
 	h.Setting("drivers.split_request_build", "33")
@@ -395,7 +381,6 @@ func TestZFEE08_WhatsAppStaffCommand(t *testing.T) {
 	h := New(t)
 	w := newWAFx(t, h, "ZFEE08-منطقة")
 	_, _ = h.Pool.Exec(ctxBG(), `UPDATE free_delivery_campaigns SET active = false`)
-	h.Setting("delivery.zone_fees_enabled", "true")
 	h.Setting("orders.extra_source_fee", "100")
 	h.Setting("orders.source_mid_percent", "0")
 	zfSetFee(t, h, w.md.z.ID, 150)

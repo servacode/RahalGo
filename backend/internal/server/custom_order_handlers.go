@@ -128,15 +128,8 @@ func (s *Server) handleCreateCustomOrder(w http.ResponseWriter, r *http.Request)
 				o.ID, orders.CustomModeAmanah); err != nil {
 				return IdempotentBody{}, err
 			}
-			// **وأجرتُها أجرتُها** (٢٠٢٦-١٠-١٣) — تُلقَط بدل أجرة المشتريات إن ضُبطت.
-			// **إلّا أجرةَ المنطقة** (٢٠٢٦-١٢-٠٦) — تسبقها، و«أبعت» تُعاد بنقطة المستلِم تحت.
-			if fee := s.orders.AmanahFeeSnapshot(ctx, q); fee != nil && !o.ZoneFeeApplied {
-				if _, err := q.Exec(ctx, `UPDATE orders SET custom_fee_snapshot = $2
-					WHERE id = $1 AND custom_fee_source = 'admin_defined'`, o.ID, *fee); err != nil {
-					return IdempotentBody{}, err
-				}
-				o.CustomFeeSnapshot = fee
-			}
+			// **وأجرتُها أجرةُ منطقة التسليم كالمشتريات** (قرارُ المالك ٢٠٢٦-١٢-١١) — لُقطت عند الإنشاء،
+			// و«أبعت» تُعاد بنقطة المستلِم تحت.
 			o.CustomMode = orders.CustomModeAmanah
 			holderName := strings.TrimSpace(req.HolderName)
 			if _, err := q.Exec(ctx, `UPDATE orders SET amanah_holder_name = $2, amanah_holder_phone = $3

@@ -286,8 +286,8 @@ func (s *Service) createWABotAmanah(ctx context.Context, in WABotOrderInput) (*W
 				}
 			}
 		}
-		// **و«أبعت» بلا موقع المستلِم: أجرةُ المنطقة تنتظره** (قرارُ المالك ٢٠٢٦-١٢-٠٦، `zone_fee.go`).
-		if send && s.zoneFeesOn(ctx, tx) {
+		// **و«أبعت» بلا موقع المستلِم: أجرةُ المنطقة تنتظره** (قرارُ المالك ٢٠٢٦-١٢-٠٦، ودائماً منذ ٢٠٢٦-١٢-١١).
+		if send {
 			if _, err := tx.Exec(ctx, `UPDATE orders SET zone_fee_pending = true WHERE id = $1`, out.ID); err != nil {
 				return err
 			}
@@ -313,9 +313,9 @@ func (s *Service) createWABotAmanah(ctx context.Context, in WABotOrderInput) (*W
 
 // ApproveWABotOrder **الموظّفُ يكتب الأجرةَ ويوافق** ⇒ مقبولٌ ثمّ الطابور (فالكباتن).
 //
-// **ومفتاحُ أجرة المنطقة مشتعلاً الأجرةُ اختياريّة** (`fee` صفر) — من موقع الزبون، أو ينتظره (٢٠٢٦-١٢-٠٩).
+// **والأجرةُ اختياريّة** (`fee` صفر) — من موقع الزبون، أو ينتظره (٢٠٢٦-١٢-٠٩، ودائماً منذ ٢٠٢٦-١٢-١١).
 //
-// **الأجرةُ بحدّي أجرة الطلب الخاصّ وحصّةِ «طلب واتساب»** كما في نموذج الواتساب، **واسمُ المتجر
+// **والأجرةُ المكتوبةُ بحدّيها وحصّةُ المنصّة الواحدة** كما في نموذج الواتساب، **واسمُ المتجر
 // يُصحَّح إن كُتب.** والتدقيقُ (`audit`) في معاملة الأجرة نفسِها.
 func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string, fee int64, storeName string,
 	audit func(ctx context.Context, q pgx.Tx) error) (*Order, error) {
@@ -335,20 +335,17 @@ func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string
 			return err
 		}
 		// ══════════════════════════════════════════════════════════════
-		// **ومفتاحُ أجرة المنطقة مشتعلاً: الأجرةُ من موقع الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٩)
+		// **والأجرةُ من موقع الزبون** (قرارُ المالك ٢٠٢٦-١٢-٠٩، ودائماً منذ ٢٠٢٦-١٢-١١)
 		// ══════════════════════════════════════════════════════════════
 		//
 		//	أجرةٌ مكتوبة                ⇐ يدويّةٌ نهائيّة، وينزل كما اليوم
 		//	بلا أجرة وموقعُ التسليم معروف ⇐ أجرةُ منطقته — موقعٌ بعثه هو للبوت (الطلب، و«أستقبل»)
 		//	                                أو بعثه المستلِمُ قبل الموافقة («أبعت»)؛ ومنطقةٌ بلا أجرة:
-		//	                                يكتبها الموظّف كما اليوم
+		//	                                الافتراضيّةُ الواحدة
 		//	بلا أجرة وموقعُ المستلِم لم يصل («أبعت») ⇐ ينتظره «مقبولاً» بأجرةٍ مؤقّتةٍ لا تُقال للزبون
-		//
-		// **والمفتاحُ مطفأً لا يتبدّل شيء.**
-		zoneOn := s.zoneFeesOn(ctx, tx)
 		typed := fee > 0
 		var hold bool
-		if zoneOn && !typed {
+		if !typed {
 			var known bool
 			var dLat, dLng, pLat, pLng *float64
 			if err := tx.QueryRow(ctx, `
@@ -367,7 +364,7 @@ func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string
 				}
 				fee = zf
 			} else {
-				// **أجرةٌ مؤقّتةٌ لا تُقال** — منطقةُ نقطة الاستلام أو أساسُ «طلب واتساب»؛ وتُكتب حين يصل.
+				// **أجرةٌ مؤقّتةٌ لا تُقال** — منطقةُ نقطة الاستلام أو الافتراضيّة؛ وتُكتب حين يصل.
 				hold = true
 				if pLat != nil && pLng != nil {
 					if zf, ok, err := s.ZoneFeeAt(ctx, tx, *pLat, *pLng); err != nil {
@@ -377,7 +374,7 @@ func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string
 					}
 				}
 				if fee <= 0 {
-					fee = s.whatsAppFeeRule(ctx, tx).Base
+					fee = s.DefaultFee(ctx, tx)
 				}
 			}
 		}
@@ -390,7 +387,7 @@ func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string
 				return &WAFeeRangeError{Min: lo, Max: hi}
 			}
 		}
-		pct, fixed := s.platformShare(ctx, tx, ShareWhatsApp)
+		pct, fixed := s.platformShare(ctx, tx)
 		if fixed > 0 && fixed >= fee {
 			return ErrWAFeeBelowShare
 		}
@@ -402,12 +399,10 @@ func (s *Service) ApproveWABotOrder(ctx context.Context, actorID, orderID string
 			 WHERE id = $1`, orderID, fee, driverFee, pct, fixed, storeName); err != nil {
 			return err
 		}
-		if zoneOn {
-			if _, err := tx.Exec(ctx, `
-				UPDATE orders SET zone_fee_pending = $2, wa_location_hold = $2, fee_manual = (fee_manual OR $3)
-				 WHERE id = $1`, orderID, hold, typed); err != nil {
-				return err
-			}
+		if _, err := tx.Exec(ctx, `
+			UPDATE orders SET zone_fee_pending = $2, wa_location_hold = $2, fee_manual = (fee_manual OR $3)
+			 WHERE id = $1`, orderID, hold, typed); err != nil {
+			return err
 		}
 		if audit != nil {
 			return audit(ctx, tx)

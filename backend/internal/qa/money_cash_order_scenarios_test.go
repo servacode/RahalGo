@@ -63,8 +63,7 @@ func TestCASHORD_FullChainMarginShareRepDrawer(t *testing.T) {
 	treasury(t, h)
 	waiverSettings(h)
 	h.Setting("pricing.margin_fixed", "100")
-	h.Setting("delivery.share_standard", "10")
-	h.Setting("delivery.share_standard_mode", `"percent"`)
+	h.Setting("delivery.share_all", "10")
 	base := financialBaseline(t, h, coFamilies...)
 	fin := h.NewUser("finance")
 

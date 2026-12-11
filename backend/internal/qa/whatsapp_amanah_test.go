@@ -81,8 +81,9 @@ func TestWAAMN001_Validations(t *testing.T) {
 	}
 	b = waAmanahBody(sender, recipient, 600)
 	delete(b, "fee")
-	if r := waPost(t, h, ops.Token, b); r.Err() != "wa_fee_required" {
-		t.Fatalf("**أمانةٌ بلا نقطتين بلا أجرة**: %d / %s", r.Code, r.Err())
+	// (منذ ٢٠٢٦-١٢-١١ انتظارُ موقع الزبون دائم: بلا أجرةٍ مكتوبةٍ ولا موقعٍ منه يُنشأ محجوزاً لا يُردّ.)
+	if r := waPost(t, h, ops.Token, b); r.Code >= 400 || r.JSON()["location_hold"] != true {
+		t.Fatalf("**أمانةٌ بلا نقطتين بلا أجرة**: %d / %s — والمنتظَر محجوزة", r.Code, r.Body)
 	}
 }
 

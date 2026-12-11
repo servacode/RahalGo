@@ -4,15 +4,13 @@ package qa
 // **أجرةُ طلب الواتساب من موقع الزبون وحدَه** (قرارُ المالك ٢٠٢٦-١٢-٠٩) — `WAZF`
 // ══════════════════════════════════════════════════════════════════════
 //
-// والمفتاحُ (`delivery.zone_fees_enabled`) مشتعل:
+// ومنذ ٢٠٢٦-١٢-١١ بلا مفتاح — القاعدةُ دائمة:
 //
 //	١ دبّوسُ الموظّف لا يحدّد الأجرة — الطلبُ «مقبول» ينتظر موقعَ الزبون (`wa_location_hold`)
 //	٢ لا أجرةَ تُقال للزبون قبل موقعه — رسالةُ التسجيل وموافقةُ البوت بلا أجرة
 //	٣ لا ينزل للكباتن حتّى يصل الموقع — ثمّ أجرةُ منطقته ورسالتُها والنزول
 //	٤ الأجرةُ المكتوبةُ يدويّةٌ نهائيّة وينزل فوراً
 //	٥ الأمانة: موقعُ المستلِم في «أبعت»، وموقعُ الزبون في «أستقبل»
-//
-// والمفتاحُ مطفأً كلُّ شي متل اليوم.
 
 import (
 	"net/http"
@@ -40,16 +38,13 @@ type wzFx struct {
 func newWZFx(t *testing.T, h *Harness, name string, on bool) wzFx {
 	t.Helper()
 	w := newWAFx(t, h, name)
-	h.Setting("delivery.custom_fee_min", "10")
-	h.Setting("delivery.custom_fee_max", "5000")
 	_, _ = h.Pool.Exec(ctxBG(), `UPDATE free_delivery_campaigns SET active = false`)
 	far := newZone(t, h, name+"-بعيدة", w.md.z.Lat+0.03, w.md.z.Lng)
 	keepActiveZones(t, h, w.md.z.ID, far.ID)
 	zfSetFee(t, h, w.md.z.ID, 150)
 	zfSetFee(t, h, far.ID, 200)
-	if on {
-		h.Setting("delivery.zone_fees_enabled", "true")
-	} else {
+	if !on {
+		// **مفتاحٌ قديمٌ محذوف** (٢٠٢٦-١٢-١١) — يُكتب ليُثبت أنّ أحداً لا يقرؤه.
 		h.Setting("delivery.zone_fees_enabled", "false")
 	}
 	return wzFx{w: w, far: far, farLat: far.Lat + 0.002, farLng: far.Lng,
@@ -384,8 +379,8 @@ func TestWAZF07_AmanahReceiveAndDashboardAmanah(t *testing.T) {
 	}
 }
 
-// TestWAZF08_SwitchOffAsToday **المفتاحُ مطفأ: دبّوسُ الموظّف يحسب الأجرة كما اليوم، والطلبُ ينزل فوراً
-// ورسالتُه بالأجرة، والموافقةُ بلا أجرة تُردّ.**
+// TestWAZF08_SwitchOffAsToday **الحجزُ دائمٌ بلا مفتاح** (٢٠٢٦-١٢-١١ · UFEE07): حتّى والمفتاحُ القديمُ
+// مكتوبٌ «مطفأ»، دبّوسُ الموظّف لا يحدّد الأجرة — الطلبُ محجوزٌ لا ينزل ولا تُقال أجرة.
 func TestWAZF08_SwitchOffAsToday(t *testing.T) {
 	h := New(t)
 	z := newWZFx(t, h, "WAZF08", false)
@@ -394,25 +389,19 @@ func TestWAZF08_SwitchOffAsToday(t *testing.T) {
 	r := waPost(t, h, z.admin.Token, b)
 	id := waCreated(t, r)
 	o := wzOrder(t, h, id)
-	if o.fee != z.baseWhatsAppFee || o.hold || o.pending || o.manual || o.status != orders.StDispatching {
-		t.Fatalf("**المفتاحُ مطفأ**: %+v — والمنتظَر 500 ونزل", o)
+	if !o.hold || o.manual || o.status == orders.StDispatching || wzOffers(t, h, id) != 0 {
+		t.Fatalf("**دبّوسُ الموظّف حدّد الأجرة والمفتاحُ القديمُ مطفأ**: %+v — والمنتظَر محجوز", o)
 	}
-	if r.JSON()["location_hold"] == true {
-		t.Fatalf("الردّ: %s", r)
+	if r.JSON()["location_hold"] != true {
+		t.Fatalf("الردّ بلا location_hold: %s", r)
 	}
-	if !wzSent(z.bot, "أجرة التوصيل: 500 ل.س.") {
-		t.Fatalf("رسالةُ التسجيل: %v", z.bot.sent)
+	if told := wzFeeTold(z.bot, wzPhoneOf(t, h, id, "recipient_phone")); len(told) != 0 {
+		t.Fatalf("**قيلت أجرةٌ قبل موقع الزبون**: %v", told)
 	}
-	if r := waPost(t, h, z.admin.Token, waNoPointBody(z.w, uniqPhone(), "", 0)); r.Err() != "wa_fee_required" {
-		t.Fatalf("بلا موقع ولا أجرة: %d / %s — والمنتظَر wa_fee_required", r.Code, r.Err())
-	}
-	c, err := h.Orders.CreateWABotOrder(ctxBG(), orders.WABotOrderInput{Phone: uniqPhone(), Details: "شي",
-		Lat: z.farLat, Lng: z.farLng})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r := h.POST(waURL+"/"+c.ID+"/approve", z.admin.Token, map[string]any{"fee": 0}); r.Code == http.StatusOK {
-		t.Fatal("**وافق بلا أجرة والمفتاحُ مطفأ**")
+	// **وبلا موقعٍ ولا أجرة: محجوزٌ أيضاً لا مرفوض.**
+	r = waPost(t, h, z.admin.Token, waNoPointBody(z.w, uniqPhone(), "", 0))
+	if r.Code >= 400 || r.JSON()["location_hold"] != true {
+		t.Fatalf("بلا موقع ولا أجرة: %d / %s — والمنتظَر محجوز", r.Code, r.Err())
 	}
 }
 

@@ -8,17 +8,13 @@ import (
 )
 
 // handlePublicCustomFee `GET /public/custom-fee?lat=&lng=&mode=purchase|amanah` — **أجرةُ الطلب الخاصّ
-// قبل الطلب لنقطة التسليم** (٢٠٢٦-١٢-٠٧). كانت الشاشةُ تقرأ الإعدادَ العامّ (`custom_delivery`) وحدَه،
-// **ومفتاحُ أجرة المنطقة مشتعلٌ ⇒ يُعرض رقمٌ غيرُ الذي يُلقَط عند الإنشاء.** فالجوابُ هنا بحسبة الإنشاء
-// نفسِها: أجرةُ المنطقة إن وجبت، وإلّا سياسةُ الإعدادات كما كانت. **وعرضٌ لا حكم** — اللقطةُ عند الإنشاء.
+// قبل الطلب لنقطة التسليم** (٢٠٢٦-١٢-٠٧) بحسبة الإنشاء نفسِها. **ومنذ ٢٠٢٦-١٢-١١ هي أجرةُ المنطقة
+// لكلّ الأنواع** (`orders.ZoneFeeAt`): أجرةُ منطقة النقطة أو الافتراضيّةُ الواحدة، والمشترياتُ والأمانةُ
+// سواء، والمنصّةُ تحدّدها دائماً. **وبلا نقطةٍ الافتراضيّة.** والشكلُ كما كان (`source`, `admin_defined`,
+// `fee`, `zone`) — التطبيقاتُ القديمةُ تقرؤه. **وعرضٌ لا حكم** — اللقطةُ عند الإنشاء.
 func (s *Server) handlePublicCustomFee(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	source := s.settings.GetString(ctx, "delivery.custom_fee_source")
-	fee := s.settings.GetInt(ctx, "delivery.custom_fee")
-	amanah := s.settings.GetInt(ctx, "delivery.custom_fee_amanah")
-	if r.URL.Query().Get("mode") == "amanah" && amanah > 0 {
-		fee = amanah
-	}
+	fee := s.orders.DefaultFee(ctx, s.pg)
 	zone := false
 	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
@@ -29,13 +25,10 @@ func (s *Server) handlePublicCustomFee(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if ok {
-			source, fee, zone = "admin_defined", zf, true
+			fee, zone = zf, true
 		}
 	}
-	if source != "admin_defined" {
-		fee = 0
-	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
-		"source": source, "admin_defined": source == "admin_defined", "fee": fee, "zone": zone,
+		"source": "admin_defined", "admin_defined": true, "fee": fee, "zone": zone,
 	})
 }

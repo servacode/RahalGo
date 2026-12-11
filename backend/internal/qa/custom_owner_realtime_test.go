@@ -109,6 +109,7 @@ func TestD22_OwnerPayloadObeysCustomerPrivacy(t *testing.T) {
 	f := h.Factory()
 
 	capOwner := h.Listen("customer:" + owner.ID)
+	h.Setting("delivery.fee", "1000") // **أجرةُ الطلب الخاصّ الافتراضيّة = ما يوثّقه الكابتن** (الكابتنُ لا يغيّرها منذ ٢٠٢٦-١٢-١١)
 	oid := newCustomOrder(t, h, owner)
 	_ = capOwner.Drain(2 * time.Second)
 
