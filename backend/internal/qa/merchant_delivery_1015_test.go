@@ -267,6 +267,8 @@ func TestMD1015_04_RecipientFaultRecipientPayer(t *testing.T) {
 // **فخيارُ «على السائق» لا يكتب شيئاً.**
 func TestMD1015_05_DriverFaultDriverFull(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	m := newMDFx(t, h, "منطقةُ MD1015-05")
 	owner := m.fx.M.Owner.ID
 	fundWallet(t, h, m.admin, owner, 2000)

@@ -103,6 +103,8 @@ func TestEDITREQ01_DriverAsksOfficeDecides(t *testing.T) {
 // **وعلى الشيفرة القديمة يسقط**: الكتابة بعد «استلمت» بالطريق بتنرد `fetch_amount_stage`.
 func TestWACOMM_CorrectedAfterPickup(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	c := newWAComm(t, h, "منطقةُ WA-COMM-FIX", 1000)
 	n := armFeedback(t, h, true)
 	phone := uniqPhone()

@@ -4,7 +4,7 @@ package qa
 // **النموذج ٢: البضاعةُ خارجَ كلّ حساب** (خطّةُ المال ٢٠٢٦-١١-١٠، الدفعات B4…B9)
 // ══════════════════════════════════════════════════════════════════════
 //
-// المفتاحُ `finance.goods_outside` مشغَّلٌ هنا وحدَه (مطفأٌ افتراضاً في كلّ مكان). وكلُّ سيناريو
+// النموذج ٢ صار الوحيد (قرارُ المالك ٢٠٢٦-١٢-١١ — المفتاحُ حُذف). وكلُّ سيناريو
 // يُختم بثوابت المال كلِّها (النموذج ١ والنموذج ٢ معاً) بلا خرقٍ جديد.
 
 import (
@@ -21,7 +21,6 @@ func m2Prep(t *testing.T, h *Harness) (item *Item, tid string) {
 	t.Helper()
 	wsPrep(t, h)
 	tid = treasury(t, h)
-	h.Setting("finance.goods_outside", "true")
 	m := h.Factory().Merchant(Commission(10))
 	return h.NewItemPriced(m, 10_000, 11_000), tid
 }
@@ -250,7 +249,6 @@ func TestModel2_RefundAfterDeliveryFeeOnly(t *testing.T) {
 func TestModel2_WhatsAppCommissionViaBox(t *testing.T) {
 	h := New(t)
 	c := newWAComm(t, h, "منطقةُ النموذج ٢ واتساب", 1000)
-	h.Setting("finance.goods_outside", "true")
 	base := financialBaseline(t, h, m2Checks...)
 	id := c.ourStore(t, h, nil)
 	if m := moneyModelOf(t, h, id); m != 2 {

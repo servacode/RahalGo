@@ -84,6 +84,8 @@ func prizeOrderBody(it *Item, qty int) map[string]any { return orderBody(it, qty
 // كاملاً. **والدفترُ متوازنٌ** (`FI-*`) بلا قيدٍ جديد — الخصمُ تتحمّله الخزينةُ كخصم الكود.
 func TestPRZ01_PrizeOrderMoney(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	mpsSettings(h)
 	mpsNoCampaign(t, h)

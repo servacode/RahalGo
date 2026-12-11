@@ -189,6 +189,13 @@
         "FI-17.g",
         "FI-17.h"
       ]
+    },
+    {
+      "id": "FI-18",
+      "checks": [
+        "FI-18.a",
+        "FI-18.b"
+      ]
     }
   ],
   "checks": [
@@ -712,7 +719,8 @@
         "platform_expense",
         "order_payment",
         "refund",
-        "commission"
+        "commission",
+        "driver_fee_cash"
       ]
     },
     {
@@ -1462,7 +1470,7 @@
     {
       "id": "FI-17.d",
       "family": "FI-17",
-      "name": "صندوقُ الكابتن يقبض نقدَ الطلب ناقصَ ما دفعه للمتجر — من صفوف السجلّ",
+      "name": "صناديقُ الكباتن تقبض نقدَ الطلب ناقصَ ما دُفع للمتجر — من صفوف السجلّ",
       "status": "PROVABLE_NOW",
       "ops": true,
       "flows": [
@@ -1515,6 +1523,34 @@
       "flows": [
         "F-01",
         "F-14"
+      ]
+    },
+    {
+      "id": "FI-18.a",
+      "family": "FI-18",
+      "name": "أجرةٌ انصرفت كاش = سطرُ صندوقها، لكلّ طلبٍ وكابتن",
+      "status": "PROVABLE_NOW",
+      "ops": true,
+      "flows": [
+        "F-14",
+        "F-27"
+      ],
+      "kinds": [
+        "driver_fee_cash"
+      ]
+    },
+    {
+      "id": "FI-18.b",
+      "family": "FI-18",
+      "name": "ما انصرف كاش لا يتجاوز صافي الأجر، وعلى طلبٍ يوميٍّ وحدَه",
+      "status": "PROVABLE_NOW",
+      "ops": true,
+      "flows": [
+        "F-14"
+      ],
+      "kinds": [
+        "driver_fee_cash",
+        "driver_earning"
       ]
     }
   ],
@@ -1629,6 +1665,25 @@
         "FI-05.f",
         "FI-06.c",
         "FI-13.e"
+      ],
+      "reachable": true
+    },
+    {
+      "kind": "driver_fee_cash",
+      "semantics": "أجرُ كابتنٍ دورتُه يوميّة انصرف له كاشاً من نقد الطلب (قرارُ المالك ٢٠٢٦-١٢-٠٧) — سالبٌ بقدر ما بقي بجيبه، ويقابله سطرُ `driver_fee_kept` بصندوقه بالمقدار نفسِه؛ والموجبُ عكسُه.",
+      "sign": "±",
+      "ref_required": true,
+      "ref_target": "orders",
+      "path": "تسويةُ التسليم · وتصحيحُ تسليمٍ خاطئ",
+      "creators": [
+        "internal/orders/payout_cycle.go"
+      ],
+      "invariants": [
+        "FI-06.a",
+        "FI-06.e",
+        "FI-17.e",
+        "FI-18.a",
+        "FI-18.b"
       ],
       "reachable": true
     },
@@ -1935,13 +1990,13 @@
     }
   ],
   "counts": {
-    "families": 17,
-    "checks": 105,
-    "provable_now": 99,
+    "families": 18,
+    "checks": 107,
+    "provable_now": 101,
     "not_implemented": 3,
     "deferred_p5": 1,
     "deferred_p6": 2,
-    "kinds": 21
+    "kinds": 22
   },
   "financial_settings": [
     "merchants.commission_percent",
@@ -1949,22 +2004,8 @@
     "sales.commission_percent",
     "pricing.margin_fixed",
     "delivery.fee",
-    "delivery.merchant_fee",
+    "delivery.share_all",
     "delivery.merchant_debt_open",
-    "delivery.merchant_base_fee",
-    "delivery.merchant_by_distance",
-    "delivery.merchant_per_km",
-    "delivery.merchant_max_fee",
-    "delivery.whatsapp_base_fee",
-    "delivery.whatsapp_by_distance",
-    "delivery.whatsapp_per_km",
-    "delivery.whatsapp_max_fee",
-    "delivery.per_km",
-    "delivery.max_fee",
-    "delivery.by_distance",
-    "delivery.custom_fee_source",
-    "delivery.custom_fee",
-    "delivery.custom_driver_may_change_fee",
     "drivers.cash_limit",
     "customers.cod_limit",
     "payouts.min_amount",
@@ -1996,22 +2037,8 @@
     "orders.extra_source_fee",
     "orders.route_margin_pct",
     "drivers.failed_compensation_percent",
-    "delivery.share_standard",
-    "delivery.share_standard_mode",
-    "delivery.share_merchant",
-    "delivery.share_merchant_mode",
-    "delivery.share_purchase",
-    "delivery.share_purchase_mode",
-    "delivery.share_amanah",
-    "delivery.share_amanah_mode",
-    "delivery.share_whatsapp",
-    "delivery.share_whatsapp_mode",
-    "delivery.custom_fee_amanah",
-    "delivery.custom_fee_min",
-    "delivery.custom_fee_max",
     "delivery.driver_price_edit_max_percent",
     "finance.manual_wallet_max",
-    "finance.goods_outside",
     "compensations.cap_driver",
     "compensations.cap_merchant_goods",
     "compensations.cap_complaint",

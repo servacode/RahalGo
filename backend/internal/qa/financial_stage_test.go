@@ -24,6 +24,8 @@ import (
 //	التسليم      ← النقدُ والأجرُ وعمولةُ المندوب
 func TestFIN_MoneyTimingByStatus(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	base := financialBaseline(t, h)
 	f := h.Factory()

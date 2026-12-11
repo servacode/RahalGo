@@ -198,6 +198,10 @@ func build(t *testing.T, pool *pgxpool.Pool, opts ...server.Option) *Harness {
 
 func buildEnv(t *testing.T, pool *pgxpool.Pool, env string, opts ...server.Option) *Harness {
 	t.Helper()
+	// **ولا يبقى ختمُ النموذج ١ من تشغيلٍ انقطع** (`LegacyMoneyModel`) — وإلّا صار كلُّ طلبٍ بعده قديماً بصمت.
+	if _, err := pool.Exec(context.Background(), `DROP TRIGGER IF EXISTS qa_legacy_money_model ON orders`); err != nil {
+		t.Fatalf("qa: تعذّر رفعُ ختم النموذج ١: %v", err)
+	}
 
 	// ══════════════════════════════════════════════════════════════
 	// **وذاكرةٌ حقيقيّةٌ حين تُطلَب** — `P-0` البند ٣٠
@@ -685,6 +689,30 @@ func (h *Harness) Setting(key, value string) {
 		}
 		_, _ = h.Pool.Exec(ctx,
 			`UPDATE app_settings SET value = $2::jsonb WHERE key = $1`, key, *old)
+	})
+}
+
+// LegacyMoneyModel **طلباتُ هذا الاختبار تُختم بالنموذج ١** — كطلبٍ أُنشئ قبل ٢٠٢٦-١٢-١١.
+//
+// **النموذج ٢ صار الوحيد** (قرارُ المالك ٢٠٢٦-١٢-١١) والمفتاحُ حُذف، **وفروعُ النموذج ١ باقيةٌ لطلبٍ
+// قديمٍ مفتوحٍ ساعةَ النشر** — فاختباراتُها تبقى بزنادٍ في القاعدة يختم الطلبَ ١ عند إدراجه (لا شيفرةَ
+// اختبارٍ في الإنتاج). **ويُرفع في الخاتمة** وعند بناء كلّ حزام (`buildEnv`).
+func (h *Harness) LegacyMoneyModel() {
+	h.T.Helper()
+	ctx := context.Background()
+	for _, q := range []string{
+		`CREATE OR REPLACE FUNCTION qa_legacy_money_model() RETURNS trigger LANGUAGE plpgsql AS $$
+		 BEGIN NEW.money_model := 1; RETURN NEW; END $$`,
+		`DROP TRIGGER IF EXISTS qa_legacy_money_model ON orders`,
+		`CREATE TRIGGER qa_legacy_money_model BEFORE INSERT ON orders
+		 FOR EACH ROW EXECUTE FUNCTION qa_legacy_money_model()`,
+	} {
+		if _, err := h.Pool.Exec(ctx, q); err != nil {
+			h.T.Fatalf("qa: تعذّر ختمُ النموذج ١: %v", err)
+		}
+	}
+	h.T.Cleanup(func() {
+		_, _ = h.Pool.Exec(ctx, `DROP TRIGGER IF EXISTS qa_legacy_money_model ON orders`)
 	})
 }
 

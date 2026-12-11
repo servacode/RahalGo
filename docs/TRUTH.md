@@ -838,7 +838,6 @@ kosom` |
 | `security.temp_password_hours` | المنصة | int | `72` |
 | `security.phone_change_approval_balance` | المنصة | money | `1000` |
 | `finance.manual_wallet_max` | المنصة | money | `5000` |
-| `finance.goods_outside` | المنصة | bool | `false` |
 | `shamcash.topup_enabled` | المنصة | bool | `false` |
 | `shamcash.pay_on_delivery_enabled` | المنصة | bool | `false` |
 | `shamcash.min_topup` | المنصة | money | `500` |

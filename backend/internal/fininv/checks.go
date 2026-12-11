@@ -483,11 +483,13 @@ var All = []Check{
 		Name:  "لا تحصيلَ نقدٍ مكرَّرٌ لطلب",
 		Why:   "طلبٌ حُصّل نقدُه مرّتين — **وصندوقُ السائق يحمل ضِعفَ ما قبض.**",
 		Flows: []string{"F-14", "F-27"},
+		// **مرّةً لكلّ كابتن** (قرارُ المالك ٢٠٢٦-١٢-١١): طلبٌ انتقل بعد الاستلام في النموذج ٢ له سطرا
+		// تحصيل — عمولةُ مَن دفع للمتجر، وأجرةُ من سلّم. والمكرَّرُ سطران للكابتن نفسِه.
 		SQL: `
-			SELECT e.ref, count(*)::bigint AS مرّات
+			SELECT e.ref, e.driver_id::text, count(*)::bigint AS مرّات
 			FROM driver_cash_entries e
 			WHERE e.kind = 'order_collection' AND e.ref <> ''
-			GROUP BY e.ref HAVING count(*) > 1`,
+			GROUP BY e.ref, e.driver_id HAVING count(*) > 1`,
 	},
 	{
 		ID: "FI-05.m", Family: FI05, Status: ProvableNow, Ops: true,
@@ -1861,9 +1863,11 @@ var All = []Check{
 	},
 	{
 		ID: "FI-17.d", Family: FI17, Status: ProvableNow, Ops: true,
-		Name: "صندوقُ الكابتن يقبض نقدَ الطلب ناقصَ ما دفعه للمتجر — من صفوف السجلّ",
+		Name: "صناديقُ الكباتن تقبض نقدَ الطلب ناقصَ ما دُفع للمتجر — من صفوف السجلّ",
 		Why: "**نظيرُ FI-10.b للنموذج ٢**: الكابتنُ يقبض من الزبون ويدفع للمتجر من جيبه، فصندوقُه يحمل " +
-			"الأجرةَ والعمولةَ والهامشَ وحدَها. **والمدفوعُ يُقرأ من صفوف السجلّ** (`off_ledger`) لا من قيدٍ.",
+			"الأجرةَ والعمولةَ والهامشَ وحدَها. **والمدفوعُ يُقرأ من صفوف السجلّ** (`off_ledger`) لا من قيدٍ. " +
+			"**ومجموعُ صناديق الطلب** لا صندوقٌ صندوق: طلبٌ انتقل بعد الاستلام يقسم المقبوضَ — العمولةُ لمن دفع " +
+			"للمتجر والأجرةُ لمن سلّم (قرارُ المالك ٢٠٢٦-١٢-١١).",
 		Flows: []string{"F-14", "F-27"},
 		// **وثمنُ مشترياتٍ بالدولار** يمرّ بيده ويخرج منها للمتجر (`custom_store_paid` بمعادله) —
 		// فالمعادلُ يُضاف ويُطرح معاً، **والباقي عمولةُ المتجر التابع بالليرة.**
@@ -1873,15 +1877,13 @@ var All = []Check{
 			JOIN driver_cash_entries e
 			  ON e.ref = o.id::text AND e.kind = 'order_collection'
 			WHERE o.money_model = 2
-			GROUP BY o.id, o.number, o.cash_due, o.custom_store_paid, o.goods_usd_syp, e.driver_id
+			GROUP BY o.id, o.number, o.cash_due, o.custom_store_paid, o.goods_usd_syp
 			HAVING sum(e.amount) <> GREATEST(o.cash_due + o.goods_usd_syp
 			       - COALESCE((SELECT sum(ms.amount - ms.reversed_amount) FROM merchant_settlements ms
-			                    WHERE ms.order_id = o.id AND ms.off_ledger AND ms.paid_via = 'driver'
-			                      AND ms.paid_by = e.driver_id), 0)
+			                    WHERE ms.order_id = o.id AND ms.off_ledger AND ms.paid_via = 'driver'), 0)
 			       - COALESCE((SELECT sum(a.delta) FROM merchant_settlement_adjustments a
 			                    JOIN merchant_settlements ms ON ms.id = a.settlement_id
-			                    WHERE a.order_id = o.id AND ms.off_ledger AND a.paid_via = 'driver'
-			                      AND a.paid_by = e.driver_id), 0)
+			                    WHERE a.order_id = o.id AND ms.off_ledger AND a.paid_via = 'driver'), 0)
 			       - COALESCE(o.custom_store_paid, 0)
 			       -- **وعمولةُ متجرنا في طلب الواتساب تُقبض عبر الصندوق** (القرار ٢).
 			       + CASE WHEN o.origin = 'whatsapp' THEN o.platform_commission

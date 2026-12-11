@@ -21,13 +21,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/servacode/rahalgo/backend/internal/dbtx"
 	"github.com/servacode/rahalgo/backend/internal/httpx"
 	"github.com/servacode/rahalgo/backend/internal/notifications"
-	"github.com/servacode/rahalgo/backend/internal/obligations"
 	"github.com/servacode/rahalgo/backend/internal/pricing"
 	"github.com/servacode/rahalgo/backend/internal/wallet"
 )
@@ -50,14 +50,15 @@ func goodsOutside(ctx context.Context, q wallet.Querier, orderID string) (bool, 
 
 // settleMerchantRecord **صفُّ تسويةٍ سجلٌّ بلا دفتر** — النموذج ٢ (انظر رأسَ الملفّ).
 //
-//   - يُنشأ نقداً `cash_due` بلا قيد، **ودينُ متجرٍ قديمٍ يُقتطع منه** (قرارُ المالك: الاقتطاعُ
-//     التلقائيُّ عند الاستلام يستمرّ حتّى يُسدَّد الدينُ القديم) — سطرُ عكسٍ بلا قيد وسطرُ
-//     تسويةِ التزام. **فيدفع الكابتنُ للمتجر أقلَّ ويقبض صندوقُه الفرقَ للمكتب.**
-//   - **والكابتنُ دفع الباقي الآن** ⇒ `cash_paid` بجهة `driver` — سجلٌّ يقرؤه تطبيقُه وصندوقُه.
+//   - يُنشأ نقداً `cash_due` بلا قيد — **والكابتنُ دفع حقَّ المتجر كاملاً** ⇒ `cash_paid` بجهة `driver`،
+//     سجلٌّ يقرؤه تطبيقُه وصندوقُه.
+//   - **ودينُ المتجر القديم لا يُقتطع من دفعة الكابتن** (قرارُ المالك ٢٠٢٦-١٢-١١، يلغي اقتطاعَ
+//     ٢٠٢٦-١١-١٠): الإدارةُ تحصّله من المتجر لحالها — فمن الكابتن لا يدخل الحساباتِ إلّا العمولةُ
+//     والأجرة. (وصفوفٌ قديمةٌ اقتُطع منها تبقى كما هي — `reversed_amount`.)
 //
 // **ومُعادُ النداء لا يكرّر** (هُويّةُ `(order_id, merchant_id)`) — ويُتحقَّق مبلغُه.
 func (s *Service) settleMerchantRecord(ctx context.Context, q wallet.Querier, orderID string,
-	sh sourceShare, driverID *string, actorID string) error {
+	sh sourceShare, driverID *string) error {
 	var settleID string
 	err := q.QueryRow(ctx, `
 		INSERT INTO merchant_settlements
@@ -72,38 +73,8 @@ func (s *Service) settleMerchantRecord(ctx context.Context, q wallet.Querier, or
 	if err != nil {
 		return err
 	}
-
-	// ── دينُ المتجر القديم يُقتطع من حقّه (بلا قيد) ──
-	debt, err := obligations.Balance(ctx, q, obligations.PartyMerchant, sh.merchantID)
-	if err != nil {
-		return err
-	}
-	take := min(max(debt, 0), sh.due)
-	if take > 0 {
-		if _, err := q.Exec(ctx, `
-			INSERT INTO merchant_settlement_reversals (settlement_id, tx_id, amount, cause, event_ref)
-			VALUES ($1, NULL, $2, 'debt_offset', $3)`, settleID, take, "debt:"+orderID); err != nil {
-			return err
-		}
-		if _, err := q.Exec(ctx, `
-			UPDATE merchant_settlements
-			   SET reversed_amount = reversed_amount + $2,
-			       state = CASE WHEN reversed_amount + $2 >= amount THEN 'cash_reversed' ELSE state END
-			 WHERE id = $1`, settleID, take); err != nil {
-			return err
-		}
-		applied, err := obligations.Settle(ctx, q, obligations.PartyMerchant,
-			sh.merchantID, take, orderID, 0, &actorID)
-		if err != nil {
-			return err
-		}
-		if applied != take {
-			return fmt.Errorf("تسويةُ دَينِ متجرٍ (سجلّ) لم تُطابق: اقتُطع %d وسُوّي %d", take, applied)
-		}
-	}
-
-	// ── والكابتنُ دفع الباقي من جيبه ──
-	if driverID != nil && sh.due-take > 0 {
+	// ── والكابتنُ دفع حقَّ المتجر من جيبه ──
+	if driverID != nil && sh.due > 0 {
 		if _, err := q.Exec(ctx, `
 			UPDATE merchant_settlements ms
 			   SET state = 'cash_paid', paid_by = $2, paid_via = 'driver', paid_at = now(),
@@ -403,13 +374,15 @@ func (s *Service) collectWhatsAppGoodsOutside(ctx context.Context, q wallet.Quer
 		return err
 	}
 	// **ومحلٌّ غيرُ تابعٍ أعطى الكابتنَ عمولةً** — للمنصّة (قرارُ المالك ٢٠٢٦-١٢-٠٢).
-	var commission int64
+	var commission, storeCash int64
+	var payer string
 	if cut == nil {
 		sc, err := storeCommissionOf(ctx, q, in.orderID)
 		if err != nil {
 			return err
 		}
 		if sc != nil {
+			payer = sc.driverID
 			if commission = sc.otherReceived(sc.Received); sc.MerchantID == "" {
 				if err := bookStoreCommission(ctx, q, in.orderID, "", commission, commission, in.actorID); err != nil {
 					return err
@@ -418,7 +391,8 @@ func (s *Service) collectWhatsAppGoodsOutside(ctx context.Context, q wallet.Quer
 		}
 	} else {
 		commission = cut.realized
-		// **ودينُ متجرنا القديمُ المقتطَعُ من دفعته** — صندوقُه يقبضه مع العمولة.
+		// **ودينُ متجرنا القديمُ المقتطَعُ من دفعته** — لطلبٍ لُقط اقتطاعُه قبل ٢٠٢٦-١٢-١١ وحدَه
+		// (`storeDebtCut`): صندوقُ من دفع يقبضه مع العمولة.
 		pay := int64(0)
 		if cut.currency != CurrencyUSD {
 			pay = cut.goods - cut.commission
@@ -427,9 +401,12 @@ func (s *Service) collectWhatsAppGoodsOutside(ctx context.Context, q wallet.Quer
 		if err != nil {
 			return err
 		}
-		in.cashDue += took
+		storeCash = took
 		if err := bookStoreCommission(ctx, q, in.orderID, cut.merchantID, cut.commission, commission, in.actorID); err != nil {
 			return err
+		}
+		if cut.answer != nil {
+			payer = cut.answer.driverID
 		}
 	}
 	if commission > 0 {
@@ -437,9 +414,21 @@ func (s *Service) collectWhatsAppGoodsOutside(ctx context.Context, q wallet.Quer
 			in.orderID, commission); err != nil {
 			return err
 		}
-		in.cashDue += commission
+		storeCash += commission
 	}
-	return s.collectMerchantDeliveryCash(ctx, q, in)
+	// **وطلبٌ انتقل بعد الاستلام** (قرارُ المالك ٢٠٢٦-١٢-١١): مَن دفع لمتجرنا صندوقُه يقبض العمولة،
+	// والمُسلِّمُ الأجرةَ وحدَها — وثمنُ البضاعة بين الاثنين برّا الحسابات.
+	if payer == "" || in.driverID == nil || strings.EqualFold(payer, *in.driverID) {
+		in.cashDue += storeCash
+		return s.collectMerchantDeliveryCash(ctx, q, in)
+	}
+	if err := s.collectMerchantDeliveryCash(ctx, q, in); err != nil {
+		return err
+	}
+	if storeCash <= 0 {
+		return nil
+	}
+	return s.cashbox.CollectTx(ctx, q, payer, storeCash, in.orderID, &in.actorID)
 }
 
 // payWhatsAppStoreFor **ما يدفعه الكابتنُ لمتجرنا في طلب واتساب من النموذج ٢** — الثمنُ ناقصَ العمولة.
@@ -501,6 +490,131 @@ func takeFromStoresFor(ctx context.Context, q dbtx.Querier, orderID string) ([]S
 	for rows.Next() {
 		var p StorePay
 		if err := rows.Scan(&p.MerchantID, &p.MerchantName, &p.Amount); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// **نقدُ التسليم في النموذج ٢ — كلُّ كابتنٍ بما يخصّه** (قرارُ المالك ٢٠٢٦-١٢-١١)
+// ══════════════════════════════════════════════════════════════════════
+//
+// **من الكابتن لا يدخل الحساباتِ إلّا عمولةُ المتجر وأجرةُ التوصيل.** وطلبٌ انتقل بعد الاستلام:
+//
+//	الكابتن الأوّل (دفع للمتجر)  صندوقُه يقبض **عمولةَ المتاجر التي دفع لها**
+//	الكابتن الثاني (سلّم)        صندوقُه يقبض **الأجرة** (وما زاد عن ثمن البضاعة) — وأجرُه له
+//	ثمنُ البضاعة بين الاثنين     برّا الحسابات
+//
+// **كان صندوقُ الثاني يقبض نقدَ الطلب كلَّه** (ثمنَ البضاعة معه) والأوّلُ لا شيء — فيظهر في كشف
+// النقد «زيادة» بثمن البضاعة. **ونقدُ الزبون يغطّي أوّلاً ما دفعه المُسلِّم، ثمّ ما دفعه غيرُه**؛
+// وما لم يغطّه (زبونٌ دفع من محفظته) دينٌ عالمنصّة لمن دفع (`order_driver_debts`).
+//
+// **والمجموعُ كما كان**: ما قبضته الصناديقُ كلُّها = نقدُ الطلب − ما دُفع للمتاجر — فالخزينةُ
+// (`creditTreasuryGoodsOutside`) لا تتغيّر.
+func (s *Service) collectGoodsOutside(ctx context.Context, q wallet.Querier, orderID string,
+	driverID *string, cashDue int64, actorID string) error {
+	if driverID == nil {
+		return nil
+	}
+	payers, err := goodsPayersFor(ctx, q, orderID)
+	if err != nil {
+		return err
+	}
+	var usd int64
+	if err := q.QueryRow(ctx, `SELECT goods_usd_syp FROM orders WHERE id = $1`, orderID).Scan(&usd); err != nil {
+		return err
+	}
+	var mine int64
+	var others []goodsPayer
+	for _, p := range payers {
+		if p.driverID == *driverID {
+			mine += p.paid
+		} else {
+			others = append(others, p)
+		}
+	}
+	if len(others) > 0 {
+		shares, _, err := s.merchantShares(ctx, q, orderID)
+		if err != nil {
+			return err
+		}
+		byMerchant := map[string]int64{}
+		for _, sh := range shares {
+			byMerchant[strings.ToLower(sh.merchantID)] = sh.commission
+		}
+		for i := range others {
+			for _, m := range others[i].merchants {
+				others[i].commission += byMerchant[strings.ToLower(m)]
+			}
+		}
+	}
+	return s.postGoodsOutsideCash(ctx, q, orderID, *driverID, cashDue, usd, mine, others, actorID)
+}
+
+// postGoodsOutsideCash **يقسم نقدَ الزبون على الكباتن** — يغطّي ما دفعه المُسلِّمُ أوّلاً، ثمّ ثمنَ ما
+// دفعه غيرُه (ما دفعه + عمولتُه): **مَن دفع صندوقُه يقبض المغطّى ناقصَ ما دفعه** (العمولة)، وما لم يُغطَّ
+// دينٌ له عالمنصّة؛ **والمُسلِّمُ يقبض الباقي** (الأجرة) ودينُه إن دفع أكثرَ ممّا قبض.
+func (s *Service) postGoodsOutsideCash(ctx context.Context, q wallet.Querier, orderID, driverID string,
+	cashDue, usd, mine int64, others []goodsPayer, actorID string) error {
+	cashIn := cashDue + usd
+	rem := cashIn - min(cashIn, mine)
+	for _, p := range others {
+		cover := min(rem, max(p.paid+p.commission, 0))
+		rem -= cover
+		if net := cover - p.paid; net > 0 {
+			if err := s.cashbox.CollectTx(ctx, q, p.driverID, net, orderID, &actorID); err != nil {
+				return err
+			}
+		}
+		id := p.driverID
+		if err := recordOrderDriverDebt(ctx, q, orderID, &id, p.paid, cover, MoneyModelGoodsOutside); err != nil {
+			return err
+		}
+	}
+	if collect := min(rem, cashDue-min(cashDue, mine)); collect > 0 {
+		if err := s.cashbox.CollectTx(ctx, q, driverID, collect, orderID, &actorID); err != nil {
+			return err
+		}
+	}
+	return recordOrderDriverDebt(ctx, q, orderID, &driverID, mine, cashIn, MoneyModelGoodsOutside)
+}
+
+// goodsPayer **كابتنٌ دفع لمتاجر الطلب** — ما دفعه، والمتاجرُ التي دفع لها، وعمولتُها.
+type goodsPayer struct {
+	driverID   string
+	paid       int64
+	merchants  []string
+	commission int64
+}
+
+// goodsPayersFor **مَن دفع للمتاجر في طلبٍ من النموذج ٢** — من صفوف السجلّ وتصحيحاتها (`driverPaidFor`
+// نفسُه مقسوماً على الدافع).
+func goodsPayersFor(ctx context.Context, q wallet.Querier, orderID string) ([]goodsPayer, error) {
+	rows, err := q.Query(ctx, `
+		SELECT p.paid_by::text, sum(p.amount)::bigint,
+		       COALESCE(array_agg(DISTINCT p.merchant_id::text) FILTER (WHERE p.is_row), '{}')
+		FROM (
+			SELECT ms.amount - ms.reversed_amount AS amount, ms.paid_by, ms.merchant_id, true AS is_row
+			FROM merchant_settlements ms
+			WHERE ms.order_id = $1 AND ms.off_ledger AND ms.paid_via = 'driver' AND ms.paid_by IS NOT NULL
+			UNION ALL
+			SELECT a.delta, a.paid_by, ms.merchant_id, false
+			FROM merchant_settlement_adjustments a
+			JOIN merchant_settlements ms ON ms.id = a.settlement_id
+			WHERE a.order_id = $1 AND ms.off_ledger AND a.paid_via = 'driver' AND a.paid_by IS NOT NULL
+		) p
+		GROUP BY p.paid_by
+		ORDER BY p.paid_by`, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []goodsPayer
+	for rows.Next() {
+		var p goodsPayer
+		if err := rows.Scan(&p.driverID, &p.paid, &p.merchants); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

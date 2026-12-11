@@ -215,6 +215,8 @@ func TestOBLX_TopupPaysDebtFirst(t *testing.T) {
 
 func TestOBLX_OffsetNoteNamesTheRealCause(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	_, item := repFixture(t, h)
 	legacyDebt(t, h, "merchant", item.MerchantID, 100)

@@ -183,6 +183,8 @@ func treasury(t *testing.T, h *Harness) string {
 // TestFIN_OrderEconomicConservation **`FI-06.a` — قانونُ الحفظ الأكبر.**
 func TestFIN_OrderEconomicConservation(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	base := financialBaseline(t, h)
 
@@ -331,6 +333,8 @@ func TestFIN_MissingReferenceSelfTest(t *testing.T) {
 // **لا حسابان لكلّ حركة.** والتكرارُ يُعرَّف بالمرجع والنوع — وهو حتميّ.
 func TestFIN_DuplicateEffectSelfTest(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	cust := h.Customer()
 	item := h.NewItem(800)

@@ -52,6 +52,7 @@ func undeliverPlaced(t *testing.T, h *Harness, f *Factory, payment string) undel
 	if payment == "wallet" {
 		fundWallet(t, h, h.NewUser("admin"), cust.ID, 1200)
 		body["payment_method"] = "wallet"
+		body["wallet_scope"] = "full" // «الكل» صريحاً (النموذج ٢ يجعل المحفظةَ بلا نطاقٍ «التوصيل بس»)
 	}
 	made := h.POSTKey("/api/v1/orders", cust.Token, uniq("undeliver"), body)
 	if made.Code >= 400 {
@@ -149,6 +150,8 @@ func boxOf(t *testing.T, h *Harness, oid string) int64 {
 //	             الزبونُ لم يُمسّ · الدرجُ يردّ ١٠٨٠ سلفةً · ربحُ المنصّة −١٠٨٠ — كالتوأم بالضبط
 func TestUNDELIVER_1099ShapeMatchesCancelAfterPickup(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	undeliverSettings(t, h)
 	f := h.Factory()
 	base := financialBaseline(t, h)
@@ -259,6 +262,8 @@ func TestUNDELIVER_1099ShapeMatchesCancelAfterPickup(t *testing.T) {
 // TestUNDELIVER_WalletPaidRefundsCustomer **دفع الزبونُ من محفظته** — فيُردّ له ما دفع، والباقي كالنقد.
 func TestUNDELIVER_WalletPaidRefundsCustomer(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	undeliverSettings(t, h)
 	f := h.Factory()
 	base := financialBaseline(t, h)
@@ -351,6 +356,8 @@ func TestUNDELIVER_RefusesOtherKinds(t *testing.T) {
 //	والسائقُ سلّم ١٢٠ لم يقبضها من الزبون ⇒ الدرجُ يردّها له مع السلفة (١٠٨٠ + ١٢٠)
 func TestUNDELIVER_PartiesAlreadyWithdrew(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	undeliverSettings(t, h)
 	f := h.Factory()
 	base := financialBaseline(t, h)

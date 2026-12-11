@@ -272,7 +272,7 @@ func (s *Service) CreateMerchantDeliveryIn(ctx context.Context, tx dbtx.Querier,
 		charge, driverFee, cashDue, strings.TrimSpace(in.DriverNote), // **و`notes` NOT NULL** — فراغٌ لا NULL
 		snap.MerchantCommission, snap.RepCommissionPercent,
 		snap.CommissionSource, snap.ActivationOrders, pct, dropoffKnown, fixed,
-		mode, in.CollectAmount, in.Currency, free.waive, s.newOrderMoneyModel(ctx, tx)).Scan(&id)
+		mode, in.CollectAmount, in.Currency, free.waive, int16(MoneyModelGoodsOutside)).Scan(&id)
 	if err != nil {
 		return "", err
 	}

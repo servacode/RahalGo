@@ -30,11 +30,11 @@
       "ops",
       "user"
     ],
-    "setting_defs": 318,
-    "behaviour_settings": 271,
+    "setting_defs": 317,
+    "behaviour_settings": 270,
     "order_fields": 158,
-    "test_files": 902,
-    "test_funcs": 3471
+    "test_files": 903,
+    "test_funcs": 3475
   },
   "flows": [
     {
@@ -5148,24 +5148,6 @@
       "kind": "money",
       "sensitive": true,
       "money": true,
-      "flows": [
-        "F-33"
-      ],
-      "apps": [
-        "customer",
-        "driver",
-        "merchant",
-        "rep"
-      ],
-      "tests": null,
-      "status": "NO_REGRESSION_TEST_YET"
-    },
-    {
-      "key": "finance.goods_outside",
-      "group": "platform",
-      "kind": "bool",
-      "sensitive": true,
-      "money": false,
       "flows": [
         "F-33"
       ],
@@ -20772,6 +20754,30 @@
       "orphan": true
     },
     {
+      "name": "TestGOUT01_EveryNewOrderIsModel2",
+      "file": "internal/qa/goods_outside_only_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestGOUT02_StoreDebtNotTakenFromCaptainPayment",
+      "file": "internal/qa/goods_outside_only_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestGOUT03_ReassignedOrderSplitsCommissionAndFee",
+      "file": "internal/qa/goods_outside_only_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
+      "name": "TestGOUT04_CashStatementPartsPerCaptain",
+      "file": "internal/qa/goods_outside_only_test.go",
+      "package": "qa",
+      "orphan": true
+    },
+    {
       "name": "TestHours24h_API",
       "file": "internal/qa/hours_24h_test.go",
       "package": "qa",
@@ -29316,7 +29322,7 @@
       "orphan": true
     },
     {
-      "name": "TestPCOMM02_NextOrderTakesDebt",
+      "name": "TestPCOMM02_NextOrderKeepsDebt",
       "file": "internal/qa/store_commission_ask_test.go",
       "package": "qa",
       "orphan": true
@@ -35370,7 +35376,7 @@
       "orphan": true
     },
     {
-      "name": "TestM2Bridge_SettingAllowlistOneMoneyKey",
+      "name": "TestM2Bridge_SettingAllowlistNoMoneyKey",
       "file": "internal/server/qa_money_model2_guard_test.go",
       "package": "server",
       "orphan": true

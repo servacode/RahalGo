@@ -171,29 +171,17 @@ func (sc *StoreCommission) debtToTake(merchantID string) int64 {
 	return 0
 }
 
-// storeDebtCut **كم يُقتطع من دفعة المتجر عن دينه** — الملقوطُ بعد الاستلام، وتقديرُ اليوم قبله.
+// storeDebtCut **كم يُقتطع من دفعة المتجر عن دينه** — الملقوطُ بعد الاستلام وحدَه.
+//
+// **ولا اقتطاعَ جديد** (قرارُ المالك ٢٠٢٦-١٢-١١): دينُ المتجر القديم لا يُسدّ من دفعة الكابتن — الإدارةُ
+// تحصّله لحالها. **وما لُقط عند استلامٍ سابقٍ يبقى** (`debt_cut` في الجواب): دفع الكابتنُ أقلَّ ساعتَها،
+// فالتسليمُ يُكمل ما بدأ ولا يُعاد كتابةُ مالٍ قائم.
 func storeDebtCut(ctx context.Context, q dbtx.Querier, orderID, merchantID string, pay int64) (int64, error) {
 	sc, err := storeCommissionOf(ctx, q, orderID)
-	if err != nil {
+	if err != nil || sc == nil {
 		return 0, err
 	}
-	if sc != nil {
-		return min(sc.debtToTake(merchantID), max(pay, 0)), nil
-	}
-	// **وما استُلم قبل هذه الميزة لا يُقتطع منه** — دفعه الكابتنُ بالرقم القديم. **والخطوةُ نفسُها** (حالُه
-	// صار `picked_up` في معاملة «استلمت») **تُحسب قبلَه** — يُعرف من حدثِ استلامٍ سابق.
-	var before bool
-	if err := q.QueryRow(ctx, `
-		SELECT o.status IN ('pending', 'accepted', 'preparing', 'dispatching', 'assigned', 'at_pickup')
-		    OR (o.status = 'picked_up' AND o.updated_at >= now())
-		  FROM orders o WHERE o.id = $1`, orderID).Scan(&before); err != nil || !before {
-		return 0, err
-	}
-	debt, err := obligations.Balance(ctx, q, obligations.PartyMerchant, merchantID)
-	if err != nil {
-		return 0, err
-	}
-	return min(max(debt, 0), max(pay, 0)), nil
+	return min(sc.debtToTake(merchantID), max(pay, 0)), nil
 }
 
 // takeStoreDebt **يسدّ دينَ المتجر بما اقتُطع من دفعته** — عند التسليم، ويُرجع ما سُدّ فعلاً.

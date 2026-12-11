@@ -53,6 +53,8 @@ func gbExpect(t *testing.T, body map[string]any, key, id string, amount int64) {
 
 func TestGoodsBalances_ReportListsEachSource(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	h.Setting("customers.require_whatsapp", "false")
 	treasury(t, h)
 	fin := h.NewUser("finance")

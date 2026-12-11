@@ -59,6 +59,8 @@ func coSettlement(t *testing.T, h *Harness, oid, merchantID string) (amount int6
 //	الدرج      لا سلفةَ تُردّ · ثمّ يسلّم السائقُ ٧٠١ ⇒ داخلٌ ٧٠١ وصندوقُه صفر
 func TestCASHORD_FullChainMarginShareRepDrawer(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	h.oldScaleMoney()
 	treasury(t, h)
 	waiverSettings(h)

@@ -102,6 +102,7 @@ func (s *msShop) walletOrder(t *testing.T) string {
 	s.f.Credit(s.cust.ID, 100_000, "topup")
 	body := twoStoreBody(s.a, s.b)
 	body["payment_method"] = "wallet"
+	body["wallet_scope"] = "full" // «الكل» صريحاً — بلا نطاقٍ «التوصيل بس» (النموذج ٢)
 	r := s.h.POSTKey("/api/v1/orders", s.cust.Token, uniq("ms2w"), body)
 	if r.Code >= 400 {
 		t.Fatalf("إنشاءُ طلب محفظة: %s", r)
@@ -249,6 +250,7 @@ func TestMultiStop_RemovePartKeepsCashRemainder(t *testing.T) {
 	s := newMSShop(t, "merchants")
 	body := twoStoreBody(s.a, s.b)
 	body["payment_method"] = "wallet"
+	body["wallet_scope"] = "full" // «الكل» صريحاً (النموذج ٢)
 	// **الرصيدُ يساوي المجموعَ تماماً** — فزيادةُ التعديل تبقى نقداً.
 	r := s.h.POST("/api/v1/public/quote", s.cust.Token, map[string]any{
 		"items": body["items"], "lat": raqqaLat, "lng": raqqaLng,

@@ -164,7 +164,7 @@ func (s *Service) CreateWABotOrder(ctx context.Context, in WABotOrderInput) (*WA
 			in.StoreName, in.Lat, in.Lng, zoneID,
 			customerOr(in.CustomerName, WhatsAppRecipientName), in.Phone, in.Details,
 			snap.MerchantCommission, snap.RepCommissionPercent, snap.CommissionSource, snap.ActivationOrders,
-			s.newOrderMoneyModel(ctx, tx)).Scan(&out.ID, &out.Number); err != nil {
+			int16(MoneyModelGoodsOutside)).Scan(&out.ID, &out.Number); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `
@@ -271,7 +271,7 @@ func (s *Service) createWABotAmanah(ctx context.Context, in WABotOrderInput) (*W
 			in.Direction, pickName, pickPhone, in.Lat, in.Lng, zoneID,
 			recName, recPhone, in.Details,
 			snap.MerchantCommission, snap.RepCommissionPercent, snap.CommissionSource, snap.ActivationOrders,
-			s.newOrderMoneyModel(ctx, tx), in.GoodsAmount, in.Currency, feePayer).Scan(&out.ID, &out.Number); err != nil {
+			int16(MoneyModelGoodsOutside), in.GoodsAmount, in.Currency, feePayer).Scan(&out.ID, &out.Number); err != nil {
 			return err
 		}
 		// **ومبلغٌ بالدولار يُلقط سعرُه الآن** — كما في نموذج اللوحة (قرارُ المالك ٢٠٢٦-١١-٠٩).

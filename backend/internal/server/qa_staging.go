@@ -205,9 +205,6 @@ var qaFlagAllowlist = map[string]bool{
 	"launch.customer_custom_orders": true,
 	"launch.merchant_orders":        true,
 	"hours.platform_enforced":       true,
-	// **الاستثناءُ الماليُّ الوحيد** (موافقةُ المالك ٢٠٢٦-١١-١٠): مفتاحُ النموذج ٢ — لشهادته الحيّة
-	// على التجهيز (`qa_money_model2.go`). يُقلب ويرجع السابقَ فيُستعاد في خاتمة السكربت.
-	qaMoneyModel2Key: true,
 	// **مفتاحا بطاقتَي الولاء** (طلبُ المالك ٢٠٢٦-١١-٢٧: «انت لازم تقدر تشغلها») — منطقيّان على التجهيز
 	// وحدَه؛ مبلغُ الإعفاء وحدُّه يبقيان من اللوحة.
 	"stamp_card.enabled": true,
@@ -217,9 +214,8 @@ var qaFlagAllowlist = map[string]bool{
 // handleQAStagingSetting يقرأ رايةً مسموحةً ويقلبها — على التجهيز وحدَه.
 //
 // **يُرجع القيمةَ السابقةَ** (لـ`RESTORE`) ثمّ يضع الجديدة. **قائمةُ سماحٍ
-// صارمة** (رايات الإطلاق/الدوام فقط) — لا مفتاحَ ماليّ ولا سواه، **إلّا استثناءً
-// واحداً وافق عليه المالك (٢٠٢٦-١١-١٠): `finance.goods_outside`** لشهادة النموذج ٢ على
-// التجهيز. **يسقط مغلقاً في الإنتاج** (المسارُ غيرُ مسجَّل + حارسٌ ثانٍ).
+// صارمة** (رايات الإطلاق/الدوام فقط) — لا مفتاحَ ماليّ. (ومفتاحُ النموذج ٢ حُذف ٢٠٢٦-١٢-١١:
+// صار النموذجَ الوحيد.) **يسقط مغلقاً في الإنتاج** (المسارُ غيرُ مسجَّل + حارسٌ ثانٍ).
 func (s *Server) handleQAStagingSetting(w http.ResponseWriter, r *http.Request) {
 	if !s.qaStagingEnabled() {
 		s.respondErr(w, httpx.ErrNotFound)

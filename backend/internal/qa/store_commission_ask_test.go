@@ -108,7 +108,6 @@ func TestPCOMM01_WhatsAppAnswers(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := New(t)
 			w := newWAComm(t, h, "منطقةُ PCOMM-01", 0)
-			h.Setting("finance.goods_outside", "true")
 			base := financialBaseline(t, h, m2Checks...)
 			id := w.ourStore(t, h, nil)
 			pcommDrive(t, h, id, 2400, c.ans)
@@ -141,12 +140,12 @@ func TestPCOMM01_WhatsAppAnswers(t *testing.T) {
 	}
 }
 
-// TestPCOMM02_NextOrderTakesDebt **دينُ العمولة ينقص من دفعة الطلب الجاي** — يُعرض على الكابتن، ويقبضه صندوقُه،
-// ويُسدّ الدين، ويصير ربحاً للمنصّة.
-func TestPCOMM02_NextOrderTakesDebt(t *testing.T) {
+// TestPCOMM02_NextOrderKeepsDebt **دينُ العمولة لا ينقص من دفعة الطلب الجاي** (قرارُ المالك ٢٠٢٦-١٢-١١،
+// يلغي اقتطاعَ ٢٠٢٦-١٢-٠٢): الكابتنُ يدفع للمتجر الثمنَ ناقصَ العمولة وحدَها، وصندوقُه الأجرةُ والعمولة، **والدينُ
+// يبقى مفتوحاً تحصّله الإدارةُ لحالها.**
+func TestPCOMM02_NextOrderKeepsDebt(t *testing.T) {
 	h := New(t)
 	w := newWAComm(t, h, "منطقةُ PCOMM-02", 0)
-	h.Setting("finance.goods_outside", "true")
 	base := financialBaseline(t, h, m2Checks...)
 	first := w.ourStore(t, h, nil)
 	pcommDrive(t, h, first, 2400, map[string]any{"answer": "refused"})
@@ -161,17 +160,17 @@ func TestPCOMM02_NextOrderTakesDebt(t *testing.T) {
 	if r := h.POST("/api/v1/driver/orders/"+second+"/fetch-amount", drv.Token, map[string]any{"amount": 1000}); r.Code != http.StatusOK {
 		t.Fatal(r)
 	}
-	// الثمنُ ١٠٠٠ − العمولة ١٠٠ − الدين ٢٤٠ = ٦٦٠، والسؤالُ عن ٣٤٠.
+	// الثمنُ ١٠٠٠ − العمولة ١٠٠ = ٩٠٠ بلا دين، والسؤالُ عن العمولة ١٠٠ وحدَها.
 	var ask map[string]any
 	if m := pcommFind(h.GET("/api/v1/driver/orders", drv.Token).JSON(), second); m != nil {
 		ask, _ = m["commission_ask"].(map[string]any)
 		pays, _ := m["pay_merchants"].([]any)
-		if len(pays) != 1 || pays[0].(map[string]any)["amount"].(float64) != 660 {
-			t.Fatalf("**ادفع للمتجر**: %v والمنتظَر 660", pays)
+		if len(pays) != 1 || pays[0].(map[string]any)["amount"].(float64) != 900 || pays[0].(map[string]any)["debt_cut"] != nil {
+			t.Fatalf("**ادفع للمتجر**: %v والمنتظَر 900 بلا اقتطاع دين", pays)
 		}
 	}
-	if ask == nil || ask["amount"].(float64) != 340 || ask["kind"] != "partner" {
-		t.Fatalf("**السؤال**: %v والمنتظَر 340", ask)
+	if ask == nil || ask["amount"].(float64) != 100 || ask["kind"] != "partner" {
+		t.Fatalf("**السؤال**: %v والمنتظَر 100", ask)
 	}
 	for _, b := range []map[string]any{
 		{"to": "picked_up", "store_commission": map[string]any{"answer": "full"}},
@@ -185,14 +184,14 @@ func TestPCOMM02_NextOrderTakesDebt(t *testing.T) {
 	if r := h.POST("/api/v1/driver/orders/"+second+"/transition", drv.Token, map[string]any{"to": "delivered"}); r.Code >= 400 {
 		t.Fatal(r)
 	}
-	if got := pcommBox(t, h, second); got != 600+100+240 {
-		t.Errorf("**الصندوق** %d والمنتظَر 940", got)
+	if got := pcommBox(t, h, second); got != 600+100 {
+		t.Errorf("**الصندوق** %d والمنتظَر 700 (الأجرة والعمولة)", got)
 	}
-	if _, open := pcommDebt(t, h, first); open != 0 {
-		t.Errorf("**الدينُ ما انسدّ**: %d", open)
+	if _, open := pcommDebt(t, h, first); open != 240 {
+		t.Errorf("**الدينُ تغيّر**: %d — يُنتظر 240 مفتوحاً للإدارة", open)
 	}
-	if got := pcommProfit(t, h, second); got != 60+100+240 {
-		t.Errorf("**حصّةُ المنصّة** %d والمنتظَر 400", got)
+	if got := pcommProfit(t, h, second); got != 60+100 {
+		t.Errorf("**حصّةُ المنصّة** %d والمنتظَر 160", got)
 	}
 	assertNewViolations(t, h, base, m2Checks...)
 }
@@ -201,7 +200,6 @@ func TestPCOMM02_NextOrderTakesDebt(t *testing.T) {
 func TestPCOMM03_RequiredForNewBuild(t *testing.T) {
 	h := New(t)
 	w := newWAComm(t, h, "منطقةُ PCOMM-03", 0)
-	h.Setting("finance.goods_outside", "true")
 	h.Setting("drivers.commission_ask_build", "32")
 	id := w.ourStore(t, h, nil)
 	drv := h.driverOf(id)
@@ -228,7 +226,6 @@ func TestPCOMM03_RequiredForNewBuild(t *testing.T) {
 func TestPCOMM04_FixAfterDelivery(t *testing.T) {
 	h := New(t)
 	w := newWAComm(t, h, "منطقةُ PCOMM-04", 0)
-	h.Setting("finance.goods_outside", "true")
 	base := financialBaseline(t, h, m2Checks...)
 	id := w.ourStore(t, h, nil)
 	pcommDrive(t, h, id, 2400, map[string]any{"answer": "forgot"})

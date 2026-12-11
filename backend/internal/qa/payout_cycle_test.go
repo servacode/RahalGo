@@ -51,10 +51,9 @@ func paycAssign(t *testing.T, h *Harness, oid string, drv *User) {
 func paycPrep(t *testing.T, h *Harness, model int) *Item {
 	t.Helper()
 	wsPrep(t, h)
-	if model == 2 {
-		h.Setting("finance.goods_outside", "true")
-	} else {
-		h.Setting("finance.goods_outside", "false")
+	// **النموذج ٢ الوحيدُ للجديد** (٢٠٢٦-١٢-١١)؛ والنموذج ١ طلبٌ قديم (`LegacyMoneyModel`).
+	if model == 1 {
+		h.LegacyMoneyModel()
 	}
 	m := h.Factory().Merchant(Commission(10))
 	return h.NewItemPriced(m, 10_000, 11_000)
@@ -448,7 +447,6 @@ func TestPAYC07_CustomOrder(t *testing.T) {
 func TestPAYC07b_WhatsAppOrder(t *testing.T) {
 	h := New(t)
 	wsPrep(t, h)
-	h.Setting("finance.goods_outside", "true")
 	base := financialBaseline(t, h, paycChecks...)
 	c := newWAComm(t, h, "PAYC-واتساب", 1_000)
 	wd := paycDriver(t, h, "daily")

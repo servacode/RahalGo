@@ -15,6 +15,8 @@ import (
 // رُفض قبل الاستلام كان يُسقط `moneycheck` بلا ذنب.
 func TestFIN_FI06d_RejectedWalletOrderIsNotAViolation(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	base := financialBaseline(t, h, "FI-06.d")
 
@@ -25,6 +27,7 @@ func TestFIN_FI06d_RejectedWalletOrderIsNotAViolation(t *testing.T) {
 
 	body := orderBody(item, 2)
 	body["payment_method"] = "wallet"
+	body["wallet_scope"] = "full" // «الكل» صريحاً — بلا نطاقٍ «التوصيل بس» (النموذج ٢، ٢٠٢٦-١٢-١١)
 	made := h.POSTKey("/api/v1/orders", cust.Token, uniq("k"), body)
 	if made.Code >= 400 {
 		t.Fatalf("إنشاءُ الطلب: %s", made)

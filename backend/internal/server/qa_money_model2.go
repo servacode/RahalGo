@@ -10,7 +10,6 @@ package server
 //
 // # ما يضيفه
 //
-//	/qa/setting  finance.goods_outside   المفتاحُ يُقلب ويرجع السابق (استثناءٌ ماليٌّ وحيد)
 //	/qa/seed     m2_store_setup          متجرُ QA للنموذج ٢: عمولة ١٠٪، صنفٌ بهامش، مفتوحٌ ٢٤ ساعة
 //	/qa/seed     order_advance           الطلبُ العاديُّ بالنموذج ٢ للسُّلّم كلِّه حتّى «سُلّم»
 //	/qa/orders/{id}/…                    أفعالُ المكتب الحقيقيّة على طلب QA (استرجاع، باب، بضاعة،
@@ -48,9 +47,6 @@ import (
 	"github.com/servacode/rahalgo/backend/internal/identity"
 	"github.com/servacode/rahalgo/backend/internal/orders"
 )
-
-// qaMoneyModel2Key **مفتاحُ النموذج ٢** — الاستثناءُ الماليُّ الوحيد في قائمة `/qa/setting`.
-const qaMoneyModel2Key = "finance.goods_outside"
 
 // qaM2StoreName **متجرُ QA للنموذج ٢** — اسمٌ ثابتٌ يُعاد استعمالُه ولا يُضاعَف.
 const qaM2StoreName = "QA-Money-Model2"
@@ -759,13 +755,14 @@ func (s *Server) handleQAMoneyReadback(w http.ResponseWriter, r *http.Request) {
 			"rows": settlements, "net_paid_by_driver": settledNet,
 			"adjustments": adjRows, "adjustments_with_ledger_tx": adjWithTx,
 		},
-		"driver_box":     map[string]any{"by_kind": box, "collection": box["order_collection"]},
-		"office_cash":    office,
-		"platform_cash":  platformCash,
-		"driver":         driver,
-		"obligations":    obligations,
-		"invariants":     map[string]any{"families": qaM2Families, "checked": checked, "violations": violations},
-		"setting_model2": s.settings.GetBool(ctx, qaMoneyModel2Key),
+		"driver_box":    map[string]any{"by_kind": box, "collection": box["order_collection"]},
+		"office_cash":   office,
+		"platform_cash": platformCash,
+		"driver":        driver,
+		"obligations":   obligations,
+		"invariants":    map[string]any{"families": qaM2Families, "checked": checked, "violations": violations},
+		// **النموذج ٢ صار الوحيد** (٢٠٢٦-١٢-١١) — المفتاحُ حُذف، والحقلُ يبقى صادقاً لقارئه القديم.
+		"setting_model2": true,
 	})
 }
 

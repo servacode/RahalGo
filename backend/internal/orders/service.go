@@ -430,7 +430,7 @@ func (s *Service) CreateTx(ctx context.Context, tx dbtx.Querier, actorID string,
 	// **وفي النموذج ٢ المحفظةُ تدفع التوصيلَ وحدَه** (قرارُ المالك ٢٠٢٦-١١-١٠، الدفعة B3):
 	// `full` صريحاً يُردّ، **والتطبيقُ القديمُ الذي يرسل `wallet` بلا نطاق** يصير `delivery`
 	// ويُخبَر الزبونُ بإشعار — الأجرةُ من المحفظة والبضاعةُ كاش للكابتن.
-	moneyModel := s.newOrderMoneyModel(ctx, tx)
+	moneyModel := int16(MoneyModelGoodsOutside)
 	walletMapped := false
 	{
 		legacyWallet := in.PaymentMethod == "wallet" && in.WalletScope == ""

@@ -82,6 +82,8 @@ func merchantOrderJSON(t *testing.T, h *Harness, m *Merchant, oid string) map[st
 //	١٢٬٣٤٥ × ١٥٠ ÷ ١٠٬٠٠٠ = ١٨٥٫١٧٥ ⇒ ١٨٥ (بترٌ كما كان) · والمتجرُ ١٢٬١٦٠
 func TestCommission2_GlobalOnePointFive(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	h.Setting("merchants.commission_percent", "1.5")
 	m := h.Factory().Merchant()
@@ -118,6 +120,8 @@ func TestCommission2_GlobalOnePointFive(t *testing.T) {
 //	١٠٬٠٠٠ × ٢٢٥ ÷ ١٠٬٠٠٠ = ٢٢٥ · والمتجرُ ٩٬٧٧٥ — **والعامّةُ ١٠٪ لا تمسّه.**
 func TestCommission2_MerchantOverride(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	h.Setting("merchants.commission_percent", "10")
 	m := h.Factory().Merchant()
@@ -159,6 +163,8 @@ func TestCommission2_MerchantOverride(t *testing.T) {
 //	١٢٬٣٤٥ × ١٠ ÷ ١٠٠ = ١٢٣٤٫٥ ⇒ ١٢٣٥ (النصفُ يصعد) · والمتجرُ ١١٬١١٠
 func TestCommission2_IntegerUnchanged(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	h.Setting("merchants.commission_percent", "10")
 	m := h.Factory().Merchant()

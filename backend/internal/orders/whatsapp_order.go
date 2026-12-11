@@ -621,7 +621,7 @@ func (s *Service) CreateWhatsAppOrderIn(ctx context.Context, tx dbtx.Querier,
 		fee, driverFee, in.DriverNote,
 		snap.MerchantCommission, snap.RepCommissionPercent, snap.CommissionSource, snap.ActivationOrders,
 		p.pct, p.fixed,
-		in.GoodsAmount, in.Currency, hasPoint, s.newOrderMoneyModel(ctx, tx),
+		in.GoodsAmount, in.Currency, hasPoint, int16(MoneyModelGoodsOutside),
 		status, in.Amanah).Scan(&out.ID, &out.Number); err != nil {
 		return nil, err
 	}

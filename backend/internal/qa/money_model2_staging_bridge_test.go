@@ -34,15 +34,14 @@ func m2bMap(m map[string]any, k string) map[string]any {
 }
 
 type m2bFx struct {
-	h        *Harness
-	itemID   string
-	storeID  string
-	custTok  string
-	drvTok   string
-	previous bool
+	h       *Harness
+	itemID  string
+	storeID string
+	custTok string
+	drvTok  string
 }
 
-// m2bSetup **ما يفعله السكربت أوّلاً** — المفتاحُ يُشغَّل (ويُحفظ السابق)، ومتجرُ QA، والجلستان.
+// m2bSetup **ما يفعله السكربت أوّلاً** — متجرُ QA والجلستان (والنموذج ٢ الوحيدُ بلا مفتاح).
 func m2bSetup(t *testing.T) *m2bFx {
 	t.Helper()
 	h := NewStaging(t)
@@ -52,14 +51,10 @@ func m2bSetup(t *testing.T) *m2bFx {
 	h.Setting("delivery.fee", "300")
 	fx := &m2bFx{h: h}
 
-	sw := h.POST(m2bAPI+"/qa/setting", "", map[string]any{"key": "finance.goods_outside", "value": true})
-	if sw.Code != http.StatusOK {
-		t.Fatalf("قلبُ المفتاح: %s", sw)
+	// **ومفتاحُ النموذج ٢ حُذف** (٢٠٢٦-١٢-١١ — صار الوحيد): `/qa/setting` يرفضه كأيّ مفتاحٍ ماليّ.
+	if sw := h.POST(m2bAPI+"/qa/setting", "", map[string]any{"key": "finance.goods_outside", "value": true}); sw.Code != http.StatusForbidden {
+		t.Fatalf("قلبُ مفتاحٍ محذوف: %s — يُنتظر 403", sw)
 	}
-	fx.previous, _ = sw.JSON()["previous"].(bool)
-	t.Cleanup(func() {
-		h.POST(m2bAPI+"/qa/setting", "", map[string]any{"key": "finance.goods_outside", "value": fx.previous})
-	})
 
 	st := h.POST(m2bAPI+"/qa/seed", "", map[string]any{"kind": "m2_store_setup"})
 	if st.Code != http.StatusOK {
@@ -403,9 +398,6 @@ func TestM2Bridge_NotRegisteredOutsideStaging(t *testing.T) {
 		if r := h.Call(c.method, m2bAPI+c.path, "", map[string]any{"key": "finance.goods_outside", "value": true, "kind": "m2_store_setup"}, nil); r.Code != http.StatusNotFound {
 			t.Errorf("%s %s خارجَ التجهيز ردّ %d — يُنتظر 404", c.method, c.path, r.Code)
 		}
-	}
-	if h.Settings.GetBool(t.Context(), "finance.goods_outside") {
-		t.Error("المفتاحُ انقلب خارجَ التجهيز")
 	}
 }
 

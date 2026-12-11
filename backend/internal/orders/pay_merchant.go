@@ -114,7 +114,13 @@ func (s *Service) payMerchantsFor(ctx context.Context, q dbtx.Querier, orderID s
 			if sh.method != "cash" {
 				continue
 			}
-			// **تقديرٌ بدَين اليوم** — والاقتطاعُ الفعليُّ لحظةَ الاستلام.
+			// **النموذج ٢: حقُّ المتجر كاملاً** — دينُه القديم لا يُقتطع من دفعة الكابتن (قرارُ المالك
+			// ٢٠٢٦-١٢-١١)؛ الإدارةُ تحصّله لحالها.
+			if model == MoneyModelGoodsOutside {
+				p.Amount = sh.due
+				break
+			}
+			// **تقديرٌ بدَين اليوم** (طلبٌ قديمٌ من النموذج ١) — والاقتطاعُ الفعليُّ لحظةَ الاستلام.
 			debt, err := obligations.Balance(ctx, q, obligations.PartyMerchant, sh.merchantID)
 			if err != nil {
 				return nil, err

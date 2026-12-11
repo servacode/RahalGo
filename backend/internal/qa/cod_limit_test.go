@@ -276,6 +276,8 @@ func TestCOD08_WalletAllowedWhenCashBlocked(t *testing.T) {
 
 	body := orderBody(item, 1)
 	body["payment_method"] = "wallet"
+	// **«الكل من المحفظة» صريحاً** — والمحفظةُ بلا نطاقٍ «التوصيل بس» والباقي نقد (النموذج ٢، الوحيد منذ ٢٠٢٦-١٢-١١).
+	body["wallet_scope"] = "full"
 	r := h.POSTKey("/api/v1/orders", cust.Token, uniq("cod8"), body)
 	t.Logf("COD-08: السقفُ 1 · دفعٌ بالمحفظة ⇒ %d", r.Code)
 	if r.Code >= 400 {
@@ -375,7 +377,7 @@ func TestCOD11_CustomWalletConfirmUnaffected(t *testing.T) {
 		t.Fatalf("قراءةُ نسخة العرض: %v", err)
 	}
 	confirm := h.POST("/api/v1/orders/"+oid+"/confirm-quote", cust.Token,
-		map[string]any{"payment_method": "wallet", "expected_total": c, "expected_quote_version": ver})
+		map[string]any{"payment_method": "wallet", "wallet_scope": "full", "expected_total": c, "expected_quote_version": ver})
 	t.Logf("COD-11: السقفُ 1 · تأكيدٌ بالمحفظة ⇒ %d", confirm.Code)
 	if confirm.Code >= 400 {
 		t.Errorf("**مُنع تأكيدُ الخاصِّ بالمحفظة وسقفُ النقد لا يمسّها**: %s", confirm)

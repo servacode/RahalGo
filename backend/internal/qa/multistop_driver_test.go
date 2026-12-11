@@ -655,11 +655,24 @@ func TestMultiStop_EmergencyBetweenStops(t *testing.T) {
 	if st := s.h.statusOf(oid); st != "delivered" {
 		t.Fatalf("الحال %q", st)
 	}
-	var advance int64
+	// **النموذج ٢ (الوحيد منذ ٢٠٢٦-١٢-١١): لا سلفةَ درج** — الأوّلُ دفع للمتجر الأوّل من جيبه، **فصندوقُه
+	// يقبض عمولةَ ذلك المتجر وحدَها**، وثمنُ بضاعته بينه وبين الثاني برّا الحسابات.
+	var advance, boxX, commA int64
 	_ = s.h.Pool.QueryRow(ctxBG(), `SELECT COALESCE(sum(amount), 0) FROM office_cash_entries
 		WHERE source = 'advance_return' AND ref = $1`, oid).Scan(&advance)
-	if advance != 900 {
-		t.Errorf("سلفةُ الأوّل المردودة %d — يُنتظر ٩٠٠ (ما دفعه للمتجر الأوّل)", advance)
+	_ = s.h.Pool.QueryRow(ctxBG(), `
+		SELECT COALESCE((SELECT sum(amount) FROM driver_cash_entries
+		                  WHERE ref = $1 AND kind = 'order_collection' AND driver_id = $2::uuid), 0),
+		       COALESCE((SELECT sum(oi.merchant_price * oi.qty) FROM order_items oi
+		                  WHERE oi.order_id = $1::uuid AND oi.merchant_id = $3::uuid), 0)
+		       - COALESCE((SELECT amount FROM merchant_settlements
+		                    WHERE order_id = $1::uuid AND merchant_id = $3::uuid), 0)`,
+		oid, x.ID, s.mA.ID).Scan(&boxX, &commA)
+	if advance != 0 {
+		t.Errorf("سلفةُ درجٍ مردودة %d — يُنتظر صفر (النموذج ٢)", advance)
+	}
+	if boxX != commA {
+		t.Errorf("**صندوقُ الأوّل %d** — يُنتظر عمولةُ المتجر الأوّل %d (دفع له ولم يسلّم)", boxX, commA)
 	}
 
 	// ── ٢ · شيلُ المحطّات الباقية ──────────────────────────────────────

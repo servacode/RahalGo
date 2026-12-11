@@ -11,7 +11,7 @@
     "InApp": 8
   },
   "derived": {
-    "emit_sites": 151,
+    "emit_sites": 159,
     "realtime_publishers": 34,
     "rooms": 5,
     "untargeted_user_sites": 42
@@ -65,7 +65,7 @@
     },
     {
       "file": "internal/orders/custom_quote.go",
-      "line": 745,
+      "line": 741,
       "call": "Notify",
       "kind": "Order",
       "entity": "order",
@@ -74,7 +74,7 @@
     },
     {
       "file": "internal/orders/custom_quote.go",
-      "line": 752,
+      "line": 748,
       "call": "Notify",
       "kind": "Order",
       "entity": "order",
@@ -83,7 +83,7 @@
     },
     {
       "file": "internal/orders/custom_quote.go",
-      "line": 833,
+      "line": 829,
       "call": "NotifyOps",
       "kind": "Order",
       "entity": "order",
@@ -92,7 +92,7 @@
     },
     {
       "file": "internal/orders/custom_quote.go",
-      "line": 842,
+      "line": 838,
       "call": "Notify",
       "kind": "Order",
       "entity": "order",
@@ -502,6 +502,15 @@
       "has_entity_id": true
     },
     {
+      "file": "internal/orders/party_fee.go",
+      "line": 185,
+      "call": "Notify",
+      "kind": "Order",
+      "entity": "order",
+      "has_app_targeting": true,
+      "has_entity_id": true
+    },
+    {
       "file": "internal/orders/sameroute.go",
       "line": 209,
       "call": "Notify",
@@ -565,7 +574,7 @@
     },
     {
       "file": "internal/orders/whatsapp_order.go",
-      "line": 896,
+      "line": 910,
       "call": "NotifyOps",
       "kind": "Order",
       "entity": "order",
@@ -574,7 +583,7 @@
     },
     {
       "file": "internal/orders/whatsapp_order.go",
-      "line": 965,
+      "line": 943,
       "call": "NotifyOps",
       "kind": "Order",
       "entity": "order",
@@ -583,7 +592,16 @@
     },
     {
       "file": "internal/orders/whatsapp_order.go",
-      "line": 1176,
+      "line": 1093,
+      "call": "NotifyOps",
+      "kind": "Order",
+      "entity": "order",
+      "has_app_targeting": false,
+      "has_entity_id": true
+    },
+    {
+      "file": "internal/orders/whatsapp_order.go",
+      "line": 1304,
       "call": "Notify",
       "kind": "Order",
       "entity": "order",
@@ -691,7 +709,7 @@
     },
     {
       "file": "internal/server/admin_orders_handlers.go",
-      "line": 489,
+      "line": 500,
       "call": "Notify",
       "kind": "Order",
       "entity": "order",
@@ -794,6 +812,15 @@
       "has_entity_id": false
     },
     {
+      "file": "internal/server/captain_payout.go",
+      "line": 367,
+      "call": "Notify",
+      "kind": "Wallet",
+      "entity": "payout",
+      "has_app_targeting": true,
+      "has_entity_id": true
+    },
+    {
       "file": "internal/server/chat_media_scan.go",
       "line": 105,
       "call": "Notify",
@@ -855,7 +882,7 @@
     },
     {
       "file": "internal/server/custom_order_handlers.go",
-      "line": 254,
+      "line": 260,
       "call": "Notify",
       "kind": "Order",
       "entity": "order",
@@ -872,7 +899,7 @@
     },
     {
       "file": "internal/server/driver_handlers.go",
-      "line": 1810,
+      "line": 1863,
       "call": "NotifyOps",
       "kind": "Order",
       "entity": "order",
@@ -894,6 +921,15 @@
       "kind": "Account",
       "entity": "driver",
       "has_app_targeting": false,
+      "has_entity_id": true
+    },
+    {
+      "file": "internal/server/driver_shift_lock.go",
+      "line": 316,
+      "call": "Notify",
+      "kind": "Account",
+      "entity": "shift_close_request",
+      "has_app_targeting": true,
       "has_entity_id": true
     },
     {
@@ -1201,11 +1237,45 @@
       "has_entity_id": true
     },
     {
+      "file": "internal/server/order_split.go",
+      "line": 181,
+      "call": "Notify",
+      "kind": "Order",
+      "entity": "order",
+      "has_app_targeting": true,
+      "has_entity_id": true
+    },
+    {
+      "file": "internal/server/order_split.go",
+      "line": 233,
+      "call": "NotifyOps",
+      "kind": "Order",
+      "has_app_targeting": false,
+      "has_entity_id": false
+    },
+    {
       "file": "internal/server/order_transfer.go",
       "line": 329,
       "call": "Notify",
       "kind": "Order",
       "entity": "order",
+      "has_app_targeting": true,
+      "has_entity_id": true
+    },
+    {
+      "file": "internal/server/party_live.go",
+      "line": 347,
+      "call": "NotifyOps",
+      "kind": "Order",
+      "entity": "order",
+      "has_app_targeting": false,
+      "has_entity_id": true
+    },
+    {
+      "file": "internal/server/party_live.go",
+      "line": 583,
+      "call": "Notify",
+      "kind": "Order",
       "has_app_targeting": true,
       "has_entity_id": true
     },
@@ -1237,14 +1307,14 @@
     },
     {
       "file": "internal/server/qa_staging.go",
-      "line": 605,
+      "line": 601,
       "call": "Notify",
       "has_app_targeting": false,
       "has_entity_id": true
     },
     {
       "file": "internal/server/qa_staging.go",
-      "line": 777,
+      "line": 773,
       "call": "Notify",
       "kind": "Account",
       "entity": "user",
@@ -1797,13 +1867,8 @@
     },
     {
       "file": "internal/orders/service.go",
-      "line": 175,
+      "line": 178,
       "room": "ops"
-    },
-    {
-      "file": "internal/orders/service.go",
-      "line": 194,
-      "room": "merchant:*"
     },
     {
       "file": "internal/orders/service.go",
@@ -1812,23 +1877,23 @@
     },
     {
       "file": "internal/orders/service.go",
-      "line": 202,
-      "room": "customer:*"
-    },
-    {
-      "file": "internal/orders/service.go",
-      "line": 208,
-      "room": "customer:*"
-    },
-    {
-      "file": "internal/orders/service.go",
-      "line": 214,
+      "line": 200,
       "room": "merchant:*"
     },
     {
       "file": "internal/orders/service.go",
-      "line": 230,
-      "room": "driver:*"
+      "line": 205,
+      "room": "customer:*"
+    },
+    {
+      "file": "internal/orders/service.go",
+      "line": 211,
+      "room": "customer:*"
+    },
+    {
+      "file": "internal/orders/service.go",
+      "line": 217,
+      "room": "merchant:*"
     },
     {
       "file": "internal/orders/service.go",
@@ -1837,7 +1902,12 @@
     },
     {
       "file": "internal/orders/service.go",
-      "line": 1650,
+      "line": 236,
+      "room": "driver:*"
+    },
+    {
+      "file": "internal/orders/service.go",
+      "line": 1653,
       "room": "user:*"
     },
     {
@@ -1852,7 +1922,7 @@
     },
     {
       "file": "internal/orders/whatsapp_order.go",
-      "line": 1182,
+      "line": 1310,
       "room": "driver:*"
     },
     {
@@ -2127,7 +2197,7 @@
     },
     {
       "file": "internal/server/custom_order_handlers.go",
-      "line": 254,
+      "line": 260,
       "call": "Notify",
       "kind": "Order",
       "entity": "order",
@@ -2207,14 +2277,14 @@
     },
     {
       "file": "internal/server/qa_staging.go",
-      "line": 605,
+      "line": 601,
       "call": "Notify",
       "has_app_targeting": false,
       "has_entity_id": true
     },
     {
       "file": "internal/server/qa_staging.go",
-      "line": 777,
+      "line": 773,
       "call": "Notify",
       "kind": "Account",
       "entity": "user",

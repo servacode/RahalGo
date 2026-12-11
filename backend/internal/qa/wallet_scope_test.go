@@ -129,6 +129,8 @@ func wsConserved(t *testing.T, h *Harness, oid string) {
 // ── الإنشاء: «التوصيل من المحفظة» يخصم الأجرةَ وحدَها، والتسليمُ يقبض البضاعة ──
 func TestWScope_RegularDelivery_CreateAndDeliver(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	wsPrep(t, h)
 	base := financialBaseline(t, h, wsChecks...)
 	cust := h.Customer()
@@ -162,9 +164,11 @@ func TestWScope_RegularDelivery_CreateAndDeliver(t *testing.T) {
 	assertNewViolations(t, h, base, wsChecks...)
 }
 
-// ── «الكل» والكاش كما كانا، والتطبيقُ القديمُ (wallet بلا نطاق) = «الكل» ──────
+// ── «الكل» والكاش كما كانا، والتطبيقُ القديمُ (wallet بلا نطاق) = «التوصيل بس» (النموذج ٢ عند الإنشاء) ──
 func TestWScope_RegularFullCashAndOldApp(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	wsPrep(t, h)
 	base := financialBaseline(t, h, wsChecks...)
 	item := h.NewItem(1500)
@@ -172,7 +176,7 @@ func TestWScope_RegularFullCashAndOldApp(t *testing.T) {
 	for _, c := range []struct {
 		name, method, scope, want string
 	}{
-		{"old-app-wallet", "wallet", "", "full"},
+		{"old-app-wallet", "wallet", "", "delivery"},
 		{"full", "", "full", "full"},
 		{"cash", "cash", "", "none"},
 		{"none", "", "none", "none"},
@@ -183,6 +187,8 @@ func TestWScope_RegularFullCashAndOldApp(t *testing.T) {
 		wantPaid := int64(0)
 		if c.want == "full" {
 			wantPaid = o.total
+		} else if c.want == "delivery" {
+			wantPaid = o.fee
 		}
 		if o.scope != c.want || o.walletPaid != wantPaid || o.cashDue != o.total-wantPaid || o.paid != wantPaid {
 			t.Errorf("%s: %+v — يُنتظر نطاق %s ومحفظة %d", c.name, o, c.want, wantPaid)
@@ -202,6 +208,8 @@ func TestWScope_RegularFullCashAndOldApp(t *testing.T) {
 // ── التبديلُ قبل الاستلام: الفرقُ يُخصم أو يُردّ، ونفسُ الاختيار لا شيء ─────────
 func TestWScope_ChangeBeforePickup(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	wsPrep(t, h)
 	base := financialBaseline(t, h, wsChecks...)
 	cust := h.Customer()
@@ -306,6 +314,8 @@ func TestWScope_ChangeAfterPickupThenLockedAtDropoff(t *testing.T) {
 // ── الإلغاءُ يردّ الأجرةَ المدفوعة، والاستردادُ بعد التسليم يردّ المجموع ──────────
 func TestWScope_CancelAndRefund(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	wsPrep(t, h)
 	base := financialBaseline(t, h, wsChecks...)
 	item := h.NewItem(1800)

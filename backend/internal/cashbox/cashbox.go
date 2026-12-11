@@ -65,6 +65,13 @@ type Entry struct {
 	WaivedReason *string `json:"waived_reason,omitempty"`
 	// FreeWaived **ما أعفاه عرضُ/كودُ التوصيل المجانيّ** (`promo_delivery_waived`) — صفرٌ إن لا عرض.
 	FreeWaived *int64 `json:"free_waived,omitempty"`
+	// PlatformShare **حصّةُ المنصّة من أجرة التوصيل** (قرارُ المالك ٢٠٢٦-١٢-١١) —
+	// `delivery_fee + promo_delivery_waived − driver_fee`، على سطر تحصيل الكابتن الذي سلّم وحدَه.
+	// **و`CommissionPart + PlatformShare` = صافي ربح المنصّة من الطلب.**
+	PlatformShare *int64 `json:"platform_share,omitempty"`
+	// MoneyModel **نموذجُ مال الطلب** — ٢ (البضاعةُ برّا الحسابات) لكلّ طلبٍ بعد ٢٠٢٦-١٢-١١،
+	// و١ لطلبٍ قديم: كشفُ النقد يسمّي ما زاد على الأجرة والعمولة بحسبه.
+	MoneyModel *int16 `json:"money_model,omitempty"`
 }
 
 type Statement struct {
@@ -167,6 +174,11 @@ func (s *Service) StatementPage(ctx context.Context, driverID string, limit, pag
 		return nil, err
 	}
 	// **وتفصيلُ الطلب لسطور التحصيل والمحو وردِّ نقد المستلِم وحدَها** — والتسليمُ بلا طلب.
+	//
+	// **وكلُّ كابتنٍ بما يخصّه** (قرارُ المالك ٢٠٢٦-١٢-١١): طلبٌ انتقل بعد الاستلام فيه سطرا تحصيل —
+	// سطرُ مَن دفع للمتجر (`p.payer`) **عمولةٌ كلُّه**، وسطرُ كابتنٍ سابقٍ لم يدفع لمتجر (أجرةٌ قبضها عند
+	// الاستلام) **أجرةٌ كلُّه**؛ وسطرُ المُسلِّم الأجرةُ والعمولةُ ناقصَ ما قُيّد على غيره. فلا يُعرض لكلٍّ
+	// منهم تفصيلُ الطلب كلِّه.
 	rows, err := s.db.Query(ctx, `
 		SELECT e.id, e.amount, e.kind, e.ref, o.number,
 		       e.note, e.created_by, e.created_at,
@@ -184,15 +196,44 @@ func (s *Service) StatementPage(ctx context.Context, driverID string, limit, pag
 		           -- **وطلبُ الواتساب باسم متجره المكتوب** (٢٠٢٦-١١-٠٥).
 		           NULLIF(o.pickup_name, ''),
 		           '') END,
-		       o.delivery_fee,
-		       o.platform_commission + o.commission_waived,
+		       CASE WHEN o.id IS NULL THEN NULL
+		            WHEN p.other_driver THEN CASE WHEN p.payer THEN 0 ELSE e.amount END
+		            ELSE o.delivery_fee - p.others_fee END,
+		       CASE WHEN o.id IS NULL THEN NULL
+		            WHEN p.other_driver THEN CASE WHEN p.payer THEN e.amount ELSE 0 END
+		            ELSE o.platform_commission + o.commission_waived - p.others_commission END,
 		       o.commission_waived,
 		       CASE WHEN o.id IS NULL THEN NULL ELSE COALESCE(o.commission_waived_reason, '') END,
-		       o.promo_delivery_waived
+		       o.promo_delivery_waived,
+		       CASE WHEN o.id IS NULL OR e.kind <> 'order_collection' OR p.other_driver THEN NULL
+		            ELSE o.delivery_fee + o.promo_delivery_waived - o.driver_fee END,
+		       o.money_model
 		FROM driver_cash_entries e
 		LEFT JOIN orders o ON e.kind IN ('order_collection', 'commission_waived', 'recipient_cash_returned',
 		                                 'collection_reversed', 'store_commission_fix', 'driver_fee_kept')
 		                  AND o.id::text = e.ref
+		LEFT JOIN LATERAL (
+			SELECT
+				e.kind = 'order_collection' AND o.driver_id IS DISTINCT FROM e.driver_id AS other_driver,
+				(EXISTS (SELECT 1 FROM merchant_settlements ms WHERE ms.order_id = o.id AND ms.paid_by = e.driver_id)
+				 OR EXISTS (SELECT 1 FROM order_store_commissions sc
+				             WHERE sc.order_id = o.id AND sc.driver_id = e.driver_id)) AS payer,
+				COALESCE((SELECT sum(x.amount) FROM driver_cash_entries x
+				           WHERE x.ref = e.ref AND x.kind = 'order_collection' AND x.driver_id <> e.driver_id
+				             AND (EXISTS (SELECT 1 FROM merchant_settlements ms
+				                           WHERE ms.order_id = o.id AND ms.paid_by = x.driver_id)
+				                  OR EXISTS (SELECT 1 FROM order_store_commissions sc
+				                              WHERE sc.order_id = o.id AND sc.driver_id = x.driver_id))), 0)
+				AS others_commission,
+				COALESCE((SELECT sum(x.amount) FROM driver_cash_entries x
+				           WHERE x.ref = e.ref AND x.kind = 'order_collection' AND x.driver_id <> e.driver_id
+				             AND NOT EXISTS (SELECT 1 FROM merchant_settlements ms
+				                              WHERE ms.order_id = o.id AND ms.paid_by = x.driver_id)
+				             AND NOT EXISTS (SELECT 1 FROM order_store_commissions sc
+				                              WHERE sc.order_id = o.id AND sc.driver_id = x.driver_id)), 0)
+				AS others_fee
+			WHERE o.id IS NOT NULL
+		) p ON true
 		LEFT JOIN users cu ON cu.id = o.customer_id
 		WHERE e.driver_id = $1
 		ORDER BY e.id DESC LIMIT $2 OFFSET $3`, driverID, limit, (page-1)*limit)
@@ -204,7 +245,7 @@ func (s *Service) StatementPage(ctx context.Context, driverID string, limit, pag
 		var e Entry
 		if err := rows.Scan(&e.ID, &e.Amount, &e.Kind, &e.Ref, &e.OrderNumber, &e.Note, &e.CreatedBy, &e.CreatedAt,
 			&e.OrderID, &e.CustomerName, &e.MerchantName, &e.FeePart, &e.CommissionPart,
-			&e.CommissionWaived, &e.WaivedReason, &e.FreeWaived); err != nil {
+			&e.CommissionWaived, &e.WaivedReason, &e.FreeWaived, &e.PlatformShare, &e.MoneyModel); err != nil {
 			return nil, err
 		}
 		st.Entries = append(st.Entries, e)

@@ -124,6 +124,8 @@ func mpsPlace(t *testing.T, h *Harness, cust *User, item *Item, code string) str
 // السائقُ ٤٥٠، المندوبُ ١٠٪ من (١٠٠ − ٥٠) = ٥، والمنصّةُ ١٠٠ + ٥٠ − ٥٠ − ٥ = ٩٥.
 func TestMPS01_FixedCouponMoneyMovements(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	mpsSettings(h)
 	mpsNoCampaign(t, h)
@@ -169,6 +171,8 @@ func TestMPS01_FixedCouponMoneyMovements(t *testing.T) {
 // (قرارُ ٢٠٢٦-١٠-٢٦)، والمنصّةُ −٣٦٠.
 func TestMPS02_FreeDeliveryCodeVsCampaign(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	treasury(t, h)
 	mpsSettings(h)
 	mpsCampaign(t, h)
@@ -228,6 +232,8 @@ func TestMPS03_ItemOfferWhoBears(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.by, func(t *testing.T) {
 			h := New(t)
+			// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+			h.LegacyMoneyModel()
 			treasury(t, h)
 			mpsSettings(h)
 			mpsNoCampaign(t, h)

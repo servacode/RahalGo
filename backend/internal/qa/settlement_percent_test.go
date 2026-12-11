@@ -57,6 +57,8 @@ func TestCommissionChangeAfterPickupStillDelivers(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := New(t)
+			// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+			h.LegacyMoneyModel()
 			treasury(t, h)
 			h.Setting("merchants.commission_percent", "10")
 			f := h.Factory()

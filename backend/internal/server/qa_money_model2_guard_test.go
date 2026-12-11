@@ -82,11 +82,11 @@ func TestM2Bridge_RoutesInsideStagingGateBehindActor(t *testing.T) {
 }
 
 // TestM2Bridge_SettingAllowlistOneMoneyKey **مفتاحٌ ماليٌّ واحدٌ في قائمة الرايات** — والقائمةُ محصورة.
-func TestM2Bridge_SettingAllowlistOneMoneyKey(t *testing.T) {
+func TestM2Bridge_SettingAllowlistNoMoneyKey(t *testing.T) {
 	want := map[string]bool{
 		"launch.customer_signup": true, "launch.customer_browse": true, "launch.customer_orders": true,
 		"launch.customer_custom_orders": true, "launch.merchant_orders": true, "hours.platform_enforced": true,
-		"finance.goods_outside": true, "stamp_card.enabled": true, "daily_card.enabled": true,
+		"stamp_card.enabled": true, "daily_card.enabled": true,
 	}
 	if len(qaFlagAllowlist) != len(want) {
 		t.Fatalf("qaFlagAllowlist size = %d, want %d — the flag allowlist must stay bounded", len(qaFlagAllowlist), len(want))
@@ -100,8 +100,10 @@ func TestM2Bridge_SettingAllowlistOneMoneyKey(t *testing.T) {
 			money++
 		}
 	}
-	if money != 1 {
-		t.Errorf("money keys in the flag allowlist = %d, want exactly 1 (finance.goods_outside, owner 2026-11-10)", money)
+	// finance.goods_outside was the one exception (owner 2026-11-10); it was deleted when money
+	// model 2 became the only model (owner 2026-12-11), so no money key is left.
+	if money != 0 {
+		t.Errorf("money keys in the flag allowlist = %d, want 0", money)
 	}
 	if !qaSeedAllowlist["m2_store_setup"] || !qaStateSeed["m2_store_setup"] {
 		t.Error("m2_store_setup must be an allowlisted state seed")

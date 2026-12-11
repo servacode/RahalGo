@@ -116,6 +116,8 @@ func goldenDiff(want, got string) string {
 func singleStoreJourney(t *testing.T, mode string) string {
 	t.Helper()
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — الذهبيّةُ صورةُ مساره، وفرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	f := h.Factory()
 	treasuryID := treasury(t, h)
 	h.Setting("platform.orders_mode", `"`+mode+`"`)
@@ -158,6 +160,7 @@ func singleStoreJourney(t *testing.T, mode string) string {
 	if mode == "merchants" {
 		f.Credit(cust.ID, 10000, "topup")
 		body["payment_method"] = "wallet"
+		body["wallet_scope"] = "full" // «الكل» صريحاً — الذهبيّةُ كما سُجّلت (بلا نطاقٍ صار «التوصيل بس»)
 	}
 	created := step("01 customer/create", h.POSTKey("/api/v1/orders", cust.Token, uniq("t23"), body))
 	oid, _ := created["id"].(string)

@@ -467,6 +467,8 @@ func TestFinSections_WalletTopupFromTreasury(t *testing.T) {
 // المتجر»، **والماليّةُ تراها هنا وتكتب التعويضَ بلا لوح الطلبات.**
 func TestFinSections_GoodsCompensationFromLosses(t *testing.T) {
 	hh := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	hh.LegacyMoneyModel()
 	treasury(t, hh)
 	fin := hh.NewUser("finance")
 	oid, _ := activeOrderFor(t, hh)

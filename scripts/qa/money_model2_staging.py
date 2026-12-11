@@ -5,9 +5,10 @@
 
 # ماذا يفعل
 
-يشغّل المفتاحَ `finance.goods_outside` (ويحفظ قيمتَه السابقة)، ثمّ يمشي ثمانيةَ سيناريوهاتٍ عبر جسر
+يمشي ثمانيةَ سيناريوهاتٍ عبر جسر
 QA وحدَه (`/api/v1/qa/*` — غيرُ موجودٍ في الإنتاج)، ويحكم على كلّ واحدٍ من قراءة `GET /qa/money`،
-ويطبع سطرَ `PASS`/`FAIL` لكلّ سيناريو، **ثمّ يعيد المفتاحَ كما كان** (إلّا مع `--keep-on`).
+ويطبع سطرَ `PASS`/`FAIL` لكلّ سيناريو. (**ومفتاحُ `finance.goods_outside` حُذف** ٢٠٢٦-١٢-١١ — النموذج ٢
+صار الوحيد، فلا شيءَ يُقلب.)
 
     standard_cash        طلبٌ عاديٌّ نقداً — البضاعةُ لا تدخل الدفتر، والكابتنُ يدفع المتجرَ عند الاستلام
     standard_wallet      أجرةٌ من المحفظة — المحفظةُ تدفع التوصيلَ وحدَه
@@ -23,8 +24,7 @@ QA وحدَه (`/api/v1/qa/*` — غيرُ موجودٍ في الإنتاج)، �
 
 # التشغيل
 
-    python scripts/qa/money_model2_staging.py                 # الكلّ، والمفتاحُ يرجع كما كان
-    python scripts/qa/money_model2_staging.py --keep-on       # يبقى المفتاحُ مشغَّلاً بعد الشهادة
+    python scripts/qa/money_model2_staging.py                 # الكلّ
     python scripts/qa/money_model2_staging.py --only standard_cash,refund_after_delivery
 
 **والهدفُ من البوّابة** (`target.py`): التجهيزُ افتراضاً، **والإنتاجُ يُرفض** إلّا بالعلَمَين — **ولن
@@ -50,7 +50,6 @@ try:
 except Exception:  # pragma: no cover
     pass
 
-MODEL2_KEY = "finance.goods_outside"
 QA_RECIPIENT = "+963900555001"  # زبونُ QA الثابت — رقمٌ في المدى الوهميّ
 QA_LAT, QA_LNG = 35.9506, 39.0094
 ITEM_COST = 10000          # كلفةُ صنف متجر QA (حقُّ المتجر قبل العمولة)
@@ -463,7 +462,6 @@ RUNNERS = {
 
 def main():
     ap = argparse.ArgumentParser(description="model 2 money witness on staging (QA bridge only)")
-    ap.add_argument("--keep-on", action="store_true", help="leave finance.goods_outside ON at the end")
     ap.add_argument("--no-settle", action="store_true", help="do not hand the QA driver box to the office at the end")
     ap.add_argument("--only", default="", help="comma list of scenarios (default: all)")
     # **تجربةُ السكربت نفسِه على محرّكٍ محلّيٍّ بهويّة التجهيز** (APP_ENV=staging و RAHALGO_STAGING=1)
@@ -491,9 +489,6 @@ def main():
     fee_policy = None
     cod = None
     try:
-        sw = api.post("/qa/setting", {"key": MODEL2_KEY, "value": True})
-        previous = bool(sw.get("previous"))
-        print("switch %s: previous=%s -> ON" % (MODEL2_KEY, previous))
         run.cust = api.post("/qa/session", {})["tokens"]["access_token"]
         run.drv = api.post("/qa/driver-session", {})["tokens"]["access_token"]
         st = run.seed("m2_store_setup")
@@ -564,12 +559,6 @@ def cleanup(api, run, args, previous, shift, fee_policy, cod=None):
     if shift is not None:
         soft("QA driver shift off", lambda: run.seed("driver_shift", value_bool=False,
                                                      value_str=shift.get("previous_mode") or ""))
-    if previous is not None:
-        if args.keep_on:
-            print("switch %s left ON (--keep-on); previous was %s" % (MODEL2_KEY, previous))
-        else:
-            soft("restore switch", lambda: api.post("/qa/setting", {"key": MODEL2_KEY, "value": previous}))
-            print("switch %s restored to %s" % (MODEL2_KEY, previous))
 
 
 if __name__ == "__main__":

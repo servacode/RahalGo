@@ -204,6 +204,8 @@ func TestWAIVE_CommissionWaivedEverywhere(t *testing.T) {
 // **ومتجرُ «محفظة» لا تقع فيه الحالة** — العمولةُ خُصمت من مستحقّه.
 func TestWAIVE_WalletStoreRejected(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	h.oldScaleMoney()
 	treasury(t, h)
 	waiverSettings(h)

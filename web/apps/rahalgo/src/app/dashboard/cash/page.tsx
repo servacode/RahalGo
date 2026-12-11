@@ -226,6 +226,27 @@ interface CashEntry {
   waived_reason?: string;
   /** **ما أُعفي منه الزبونُ من الأجرة** — فوق الصفر: «توصيل مجاني» على الكرت. */
   free_waived?: number;
+  /** **حصّةُ المنصّة من الأجرة** (٢٠٢٦-١٢-١١) — على سطر الكابتن الذي سلّم وحدَه. */
+  platform_share?: number;
+  /** **نموذجُ مال الطلب** — ٢ البضاعةُ برّا الحسابات (كلُّ طلبٍ جديد)، ١ طلبٌ قديم. */
+  money_model?: number;
+}
+
+/**
+ * **ما زاد على الأجرة والعمولة في سطرٍ واحد** — وفي النموذج ٢ (البضاعةُ برّا الحسابات، قرارُ المالك
+ * ٢٠٢٦-١٢-١١) **لا بضاعةَ في صندوق الكابتن**: الزيادةُ فرقُ سعرٍ للمنصّة على المتجر، فتُضمّ لعمولة
+ * المتجر ولا تُعرض «زيادة». **والناقصُ يبقى** (خصمٌ أو دفعٌ من المحفظة)، **وزيادةُ طلبٍ قديمٍ ثمنُ بضاعة.**
+ */
+function entryParts(e: CashEntry): { fee: number; commission: number; share: number; other: number } {
+  const waived = e.commission_waived ?? 0;
+  const fee = e.fee_part ?? 0;
+  let commission = (e.commission_part ?? 0) - waived;
+  let other = e.amount - waived - fee - commission;
+  if (e.money_model === 2 && other > 0) {
+    commission += other;
+    other = 0;
+  }
+  return { fee, commission, share: e.platform_share ?? 0, other };
 }
 
 type Statement = { held: number; limit: number; entries: CashEntry[]; open_cash: number; total?: number };
@@ -287,26 +308,30 @@ function sinceLabel(iso: string | null): string {
 function heldSplit(
   entries: CashEntry[],
   held: number,
-): { fee: number; commission: number; other: number; orders: number; free: number } | null {
+): { fee: number; commission: number; share: number; other: number; orders: number; free: number } | null {
   if (held <= 0) return null;
   let sum = 0;
   let fee = 0;
   let commission = 0;
+  let share = 0;
+  let other = 0;
   let orders = 0;
   let free = 0;
   for (const e of entries) {
     if (e.fee_part == null && e.commission_part == null && e.commission_waived == null) continue;
     if (e.kind === "order_collection") {
-      const waived = e.commission_waived ?? 0;
-      sum += e.amount - waived;
-      fee += e.fee_part ?? 0;
-      commission += (e.commission_part ?? 0) - waived;
+      const p = entryParts(e);
+      sum += e.amount - (e.commission_waived ?? 0);
+      fee += p.fee;
+      commission += p.commission;
+      share += p.share;
+      other += p.other;
       orders += 1;
       if ((e.free_waived ?? 0) > 0) free += 1;
     }
     if (sum >= held) break;
   }
-  return sum === held ? { fee, commission, other: sum - fee - commission, orders, free } : null;
+  return sum === held ? { fee, commission, share, other, orders, free } : null;
 }
 
 function DriversCash({ filter, setFilter }: { filter: Filter; setFilter: (f: Filter) => void }) {
@@ -637,9 +662,9 @@ function DriverPanel({
             )}
             {split && (
               <span className="mt-1 block text-sm">
-                {C.splitFee} <b className="tabular-nums">{fmtMoney(split.fee)}</b>
-                <span className="text-ink-muted"> · </span>
                 {C.splitCommission} <b className="tabular-nums">{fmtMoney(split.commission)}</b>
+                <span className="text-ink-muted"> · </span>
+                {C.splitFee} <b className="tabular-nums">{fmtMoney(split.fee)}</b>
                 {split.other !== 0 && (
                   <>
                     <span className="text-ink-muted"> · </span>
@@ -648,6 +673,13 @@ function DriverPanel({
                     </b>
                   </>
                 )}
+              </span>
+            )}
+            {split && (
+              <span className="mt-1 block text-sm">
+                {C.splitShare} <b className="tabular-nums">{fmtMoney(split.share)}</b>
+                <span className="text-ink-muted"> · </span>
+                {C.splitNet} <b className="tabular-nums text-success">{fmtMoney(split.commission + split.share)}</b>
               </span>
             )}
             <span className="mt-1 block text-xs text-ink-muted">
@@ -1028,13 +1060,16 @@ function OrderCashCard({
   canWaive: boolean;
   onWaive: () => void;
 }) {
+  const hasSplit = e.fee_part != null || e.commission_part != null;
+  // **وما زاد على الأجرة والعمولة أو نقص يُقال** — انظر `entryParts`: لا «بضاعة» في النموذج ٢.
+  const parts = entryParts(e);
   const commission = e.commission_part ?? 0;
   const waived = e.commission_waived ?? 0;
-  const hasSplit = e.fee_part != null || e.commission_part != null;
   const total = e.amount - waived;
-  const fee = e.fee_part ?? 0;
-  // **وما زاد على الأجرة والعمولة أو نقص يُقال** — بضاعةُ متجرٍ «نقد» أو فرقُ سعرٍ أو خصم.
-  const other = hasSplit ? total - fee - (commission - waived) : 0;
+  const fee = parts.fee;
+  const other = hasSplit ? parts.other : 0;
+  // **حصّةُ المنصّة من الأجرة وصافي ربحها** (قرارُ المالك ٢٠٢٦-١٢-١١) — على سطر الكابتن الذي سلّم.
+  const hasShare = hasSplit && e.platform_share != null;
   // **التوصيلةُ المجانيّة تُقال** (المالك ٢٠٢٦-١٠-٢٦: «لازم يذكر التوصيلة ويكتب مجانية 0»).
   const free = (e.free_waived ?? 0) > 0;
   return (
@@ -1072,7 +1107,7 @@ function OrderCashCard({
           </span>
           <span className="rounded-control bg-surface px-2 py-1.5">
             <span className="block text-2xs text-ink-muted">{C.splitCommission}</span>
-            <b className="tabular-nums">{fmtMoney(commission - waived)}</b>
+            <b className="tabular-nums">{fmtMoney(parts.commission)}</b>
           </span>
           {other !== 0 && (
             <span className="rounded-control bg-surface px-2 py-1.5">
@@ -1084,6 +1119,18 @@ function OrderCashCard({
             <span className="block text-2xs text-ink-muted">{C.rowOwed}</span>
             <b className="tabular-nums text-warning">{fmtMoney(total)}</b>
           </span>
+          {hasShare && (
+            <span className="rounded-control bg-surface px-2 py-1.5">
+              <span className="block text-xs text-ink-muted">{C.splitShare}</span>
+              <b className="tabular-nums">{fmtMoney(parts.share)}</b>
+            </span>
+          )}
+          {hasShare && (
+            <span className="rounded-control bg-success-tint px-2 py-1.5">
+              <span className="block text-xs text-ink-muted">{C.splitNet}</span>
+              <b className="tabular-nums text-success">{fmtMoney(parts.commission + parts.share)}</b>
+            </span>
+          )}
         </div>
       ) : (
         <p className="flex justify-between">

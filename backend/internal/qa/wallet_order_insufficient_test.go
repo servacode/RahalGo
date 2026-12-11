@@ -32,6 +32,7 @@ func TestCUST12023_WalletOrderRejectedWhenInsufficient(t *testing.T) {
 	item := h.NewItem(20_000)
 	body := orderBody(item, 1)
 	body["payment_method"] = "wallet"
+	body["wallet_scope"] = "full" // «الكل» صريحاً — بلا نطاقٍ «التوصيل بس» (النموذج ٢، ٢٠٢٦-١٢-١١)
 
 	res := h.POSTKey("/api/v1/orders", cust.Token, uniq("wal-insuf"), body)
 

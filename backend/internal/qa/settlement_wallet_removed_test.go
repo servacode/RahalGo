@@ -52,6 +52,8 @@ func TestSWR01_WalletRejectedAtBothDoors(t *testing.T) {
 
 func TestSWR02_MigrationFlipsWalletStoresBalanceStaysAndNewOrderIsCash(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	h.Setting("customers.require_whatsapp", "false")
 	treasury(t, h)
 	fin := h.NewUser("admin")

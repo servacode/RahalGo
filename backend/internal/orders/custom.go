@@ -272,7 +272,7 @@ func (s *Service) CreateCustom(ctx context.Context, customerID, request,
 		customerID, addressText, lat, lng, request, payment,
 		snap.MerchantCommission, snap.RepCommissionPercent,
 		snap.CommissionSource, snap.ActivationOrders, notes,
-		feeSource, feeSnap, feeMayChange, s.newOrderMoneyModel(ctx, s.db)).Scan(&id)
+		feeSource, feeSnap, feeMayChange, int16(MoneyModelGoodsOutside)).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -470,7 +470,7 @@ func (s *Service) CreateCustomTx(ctx context.Context, q dbtx.Querier, customerID
 		customerID, addressText, lat, lng, request, payment,
 		snap.MerchantCommission, snap.RepCommissionPercent,
 		snap.CommissionSource, snap.ActivationOrders, notes,
-		feeSource, feeSnap, feeMayChange, s.newOrderMoneyModel(ctx, q)).Scan(&id)
+		feeSource, feeSnap, feeMayChange, int16(MoneyModelGoodsOutside)).Scan(&id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1095,7 +1095,16 @@ func (s *Service) settleCustomStore(ctx context.Context, q wallet.Querier, in se
 		 WHERE id = $1`, in.orderID, storePaid, commission); err != nil {
 		return err
 	}
-	if in.driverID != nil {
+	// **وطلبٌ انتقل بعد الشراء — النموذج ٢** (قرارُ المالك ٢٠٢٦-١٢-١١): مَن دفع للمتجر التابع صندوقُه
+	// يقبض العمولة، والمُسلِّمُ الأجرة — وثمنُ البضاعة بين الاثنين برّا الحسابات (`postGoodsOutsideCash`).
+	if in.driverID != nil && in.moneyModel == MoneyModelGoodsOutside && cut.answer != nil &&
+		cut.answer.driverID != "" && !strings.EqualFold(cut.answer.driverID, *in.driverID) {
+		if err := s.postGoodsOutsideCash(ctx, q, in.orderID, *in.driverID, in.cashDue, usdSYP, 0,
+			[]goodsPayer{{driverID: cut.answer.driverID, paid: storePaid, commission: commission + took}},
+			in.actorID); err != nil {
+			return err
+		}
+	} else if in.driverID != nil {
 		collect := cashIn - storePaid
 		if collect < 0 {
 			collect = 0

@@ -113,6 +113,8 @@ func waRefund(t *testing.T, h *Harness, admin *User, id string) {
 // **وعلى الشيفرة القديمة يسقط**: الدفترُ أجرُ السائق وحصّةُ المنصّة لا غير، والمحفظةُ لا تتحرّك.
 func TestWACOMM01_OurStoreWalletPays(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	c := newWAComm(t, h, "منطقةُ WA-COMM-01", 1000)
 	base := mdaBaseline(t, h)
 	id := c.ourStore(t, h, nil)
@@ -157,6 +159,8 @@ func TestWACOMM01_OurStoreWalletPays(t *testing.T) {
 // `whatsapp_order_commission`، **والمحفظةُ لا تتحرّك** (لا سالب). ثمّ الاسترجاعُ يُسقط الدين.
 func TestWACOMM02_EmptyWalletBecomesDebt(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	c := newWAComm(t, h, "منطقةُ WA-COMM-02", 0)
 	base := mdaBaseline(t, h)
 	id := c.ourStore(t, h, nil)
@@ -231,6 +235,8 @@ func TestWACOMM03_NoCommissionCases(t *testing.T) {
 // TestWACOMM04_USDGoodsUseMerchantRate **ثمنٌ ١٠$ وسعرُ المتجر ١٥٠** ⇒ ١٥٠٠ ل.س ⇒ عمولةٌ ١٥٠.
 func TestWACOMM04_USDGoodsUseMerchantRate(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	c := newWAComm(t, h, "منطقةُ WA-COMM-04", 1000)
 	if _, err := h.Pool.Exec(ctxBG(), `UPDATE merchants SET exchange_rate = 150 WHERE id = $1`, c.w.md.fx.M.ID); err != nil {
 		t.Fatal(err)
@@ -421,6 +427,8 @@ func TestWAORD051_ChangeDriver(t *testing.T) {
 // (متجرٌ بلا سعر) ١٠٠ ⇒ ١٢٥٠ ل.س ⇒ عمولةٌ ١٢٥. **وتبديلُ المرجعيّ قبل التسليم لا يمسّها.**
 func TestWACOMM07_DriverPicksUSD_SnapshotRate(t *testing.T) {
 	h := New(t)
+	// **طلبٌ قديمٌ من النموذج ١** — فرعُه باقٍ لما فُتح قبل ٢٠٢٦-١٢-١١ (`LegacyMoneyModel`).
+	h.LegacyMoneyModel()
 	c := newWAComm(t, h, "منطقةُ WA-COMM-07", 1000)
 	if _, err := h.Pool.Exec(ctxBG(), `UPDATE merchants SET exchange_rate = NULL WHERE id = $1`, c.w.md.fx.M.ID); err != nil {
 		t.Fatal(err)
