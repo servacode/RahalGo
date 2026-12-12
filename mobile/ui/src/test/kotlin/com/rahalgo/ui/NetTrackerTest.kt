@@ -223,4 +223,41 @@ class NetTrackerTest {
         t.onCapabilitiesChanged("wifi2", internet = true, validated = true)
         assertTrue("**عاد الاتّصالُ وبقي «مقطوع»**", t.online)
     }
+
+    // ── ١٠ · أندرويد لا يُصدّق الشبكةَ وخادمُنا يردّ (سيريتل، ٢٠٢٦-١٢-١٢) ──
+    @Test
+    fun serverAnswerBeatsAndroidDoubt() {
+        val t = NetTracker<String>(initialOnline = false)
+        t.onAvailable("cell")
+        t.onCapabilitiesChanged("cell", internet = true, validated = false)
+        assertFalse(t.online)
+        assertTrue(t.doubtful)
+        t.onServer(true)
+        assertTrue("**الخادمُ ردّ وبقي «مقطوع»**", t.online)
+        // **وحدثُ قدرةٍ جديدٌ لا يُسقط ما شهد به الخادم.**
+        t.onCapabilitiesChanged("cell", internet = true, validated = false)
+        assertTrue(t.online)
+        t.onServer(false)
+        assertFalse("**صمت الخادمُ على شبكةٍ لا تُصدَّق وبقي «متّصل»**", t.online)
+    }
+
+    @Test
+    fun oldAnswerDoesNotVouchForTheNextNetwork() {
+        val t = NetTracker<String>(initialOnline = true)
+        t.onCapabilitiesChanged("wifi", internet = true, validated = true)
+        t.onServer(true)
+        t.onLost("wifi")
+        assertFalse(t.online)
+        t.onCapabilitiesChanged("cell", internet = true, validated = false)
+        assertFalse("**جوابٌ على الواي فاي شهد للبيانات**", t.online)
+    }
+
+    @Test
+    fun serverSilenceDoesNotOverrideValidatedNetwork() {
+        val t = NetTracker<String>(initialOnline = true)
+        t.onCapabilitiesChanged("wifi", internet = true, validated = true)
+        t.onServer(false)
+        assertTrue(t.online)
+        assertFalse(t.doubtful)
+    }
 }

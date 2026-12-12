@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -56,7 +55,7 @@ fun Avatar(url: String?, name: String, size: Int = 28) {
         val u = url ?: return@LaunchedEffect
         bitmap = withContext(Dispatchers.IO) {
             runCatching {
-                URL(u).openStream().use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
+                com.rahalgo.shared.net.RahalHttp.bytes(u).let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
             }.onFailure {
                 // **وصورةٌ لا تصل تقول لماذا** — كانت تسقط إلى الحرف
                 // صامتةً، **فيُقرأ «لا صورةَ له» وهو قد رفعها.**

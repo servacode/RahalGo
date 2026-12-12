@@ -7,7 +7,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import java.net.URL
 import android.util.Log
 import com.rahalgo.map.data.MapArchiveLease
 import com.rahalgo.map.data.MapConfig
@@ -189,8 +188,7 @@ object MapStyleRepository {
             // **ولا يُعاد الفحصُ هنا** — **من نادى هذه أرادها جلباً**،
             // والحارسُ من التكرار في `ensureManifest` فوقَها.
             try {
-                val text = URL(url).openStream()
-                    .use { it.readBytes().toString(Charsets.UTF_8) }
+                val text = com.rahalgo.shared.net.RahalHttp.bytes(url).toString(Charsets.UTF_8)
                 acceptManifest(text)
             } catch (e: CancellationException) {
                 // **والإلغاءُ يُمرَّر لا يُبتلع** — يمسكه `check-cancellation`.
@@ -240,31 +238,26 @@ object MapStyleRepository {
         val rt = runtime ?: return
         for ((region, url) in rt.regionsToVerify(m)) {
             val verdict = try {
-                val c = URL(url).openConnection() as java.net.HttpURLConnection
-                c.connectTimeout = PROBE_TIMEOUT_MS
-                c.readTimeout = PROBE_TIMEOUT_MS
-                c.setRequestProperty("Range", "bytes=0-15")
-                try {
-                    val code = c.responseCode
+                com.rahalgo.shared.net.RahalHttp.get(
+                    url, PROBE_TIMEOUT_MS.toLong(), PROBE_TIMEOUT_MS.toLong(), range = "bytes=0-15",
+                ).use { res ->
+                    val code = res.code
                     val head = if (code == 200 || code == 206) {
                         // **ستّ عشرةَ بايتاً لا أكثر** — ولو تجاهل الخادمُ
                         // المدى وردّ الملفَّ كلَّه لا يُقرأ منه سواها.
-                        c.inputStream.use { s ->
-                            val b = ByteArray(16)
-                            var n = 0
-                            while (n < b.size) {
-                                val r = s.read(b, n, b.size - n)
-                                if (r < 0) break
-                                n += r
-                            }
-                            b.copyOf(n)
+                        val s = res.body.byteStream()
+                        val b = ByteArray(16)
+                        var n = 0
+                        while (n < b.size) {
+                            val r = s.read(b, n, b.size - n)
+                            if (r < 0) break
+                            n += r
                         }
+                        b.copyOf(n)
                     } else {
                         null
                     }
                     com.rahalgo.map.data.RegionPicker.verdictOf(code, head)
-                } finally {
-                    c.disconnect()
                 }
             } catch (_: Exception) {
                 // **انقطاعٌ لا حكم** — يُقرأ الأساسُ ويُعاد الفحصُ مع الفهرس التالي.

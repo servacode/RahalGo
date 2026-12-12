@@ -34,8 +34,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * ══════════════════════════════════════════════════════════════════════
@@ -72,10 +70,9 @@ object UpdateOffer {
     suspend fun check() {
         val latest = withContext(Dispatchers.IO) {
             runCatching {
-                val c = URL(BuildConfig.API_BASE_URL + "/api/v1/public/releases").openConnection() as HttpURLConnection
-                c.connectTimeout = 8_000
-                c.readTimeout = 8_000
-                c.inputStream.bufferedReader().use { it.readText() }
+                com.rahalgo.shared.net.RahalHttp
+                    .bytes(BuildConfig.API_BASE_URL + "/api/v1/public/releases", 8_000, 8_000)
+                    .toString(Charsets.UTF_8)
             }.mapCatching { body ->
                 json.decodeFromString(Releases.serializer(), body).data.apps.firstOrNull { it.key == "customer" }?.version
             }.getOrNull()

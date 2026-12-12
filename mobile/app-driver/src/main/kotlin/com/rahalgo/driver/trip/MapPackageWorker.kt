@@ -24,8 +24,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * ══════════════════════════════════════════════════════════════════
@@ -141,7 +139,7 @@ class MapPackageWorker(
     private fun refreshManifest(ctx: Context): MapFailure? {
         val url = "${mapConfig(ctx).baseUrl.trimEnd('/')}/$MANIFEST_PATH"
         try {
-            val text = URL(url).openStream().use { it.readBytes().toString(Charsets.UTF_8) }
+            val text = com.rahalgo.shared.net.RahalHttp.bytes(url).toString(Charsets.UTF_8)
             return when (MapStyleRepository.acceptManifest(text)) {
                 is MapManifestClient.Result.Fresh -> null
                 is MapManifestClient.Result.Cached -> MapFailure.INVALID_CONTRACT
@@ -272,7 +270,7 @@ class MapPackageWorker(
 }
 
 /**
- * **منفذُ الشبكة الحقيقيّ** — `HttpURLConnection` بلا مكتبة.
+ * **منفذُ الشبكة الحقيقيّ** — عبر `RahalHttp` فيعرف رقمَ خادمنا حين تصمت الأسماء.
  *
  * **والاستئنافُ عقدٌ يُقرأ من الردّ لا يُفترض** (البند ١١): حالةُ
  * `206` و`Content-Range` **هما وحدَهما ما يسمح باللصق.**
@@ -280,18 +278,14 @@ class MapPackageWorker(
 class UrlHttpSource : com.rahalgo.map.data.HttpSource {
 
     override fun open(url: String, rangeStart: Long?): com.rahalgo.map.data.HttpSource.Response {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 60_000
-            requestMethod = "GET"
-            if (rangeStart != null && rangeStart > 0) {
-                setRequestProperty("Range", "bytes=$rangeStart-")
-            }
-        }
+        val res = com.rahalgo.shared.net.RahalHttp.get(
+            url, connectMs = 20_000, readMs = 60_000,
+            range = rangeStart?.takeIf { it > 0 }?.let { "bytes=$it-" },
+        )
 
-        val status = connection.responseCode
+        val status = res.code
         if (status !in 200..299) {
-            connection.disconnect()
+            res.close()
             // **والرقمُ لاتينيٌّ** — `%1$s` لا `%1$d`؛ انظر `TripPanel`.
             throw com.rahalgo.map.data.HttpSource.HttpException(
                 com.rahalgo.ui.AppCore.get().app.getString(
@@ -306,27 +300,23 @@ class UrlHttpSource : com.rahalgo.map.data.HttpSource {
          * `Content-Range: bytes 1024-9999/10000` — **والرقمُ الأوّلُ
          * هو ما بدأ الخادمُ منه فعلاً**، وقد يخالف ما طُلب.
          */
-        val contentRange = connection.getHeaderField("Content-Range")
+        val contentRange = res.header("Content-Range")
         val start = contentRange
             ?.substringAfter("bytes ", "")
             ?.substringBefore('-', "")
             ?.toLongOrNull()
             ?: 0L
 
-        val length = connection.getHeaderFieldLong("Content-Length", -1L)
+        val length = res.body.contentLength()
 
         return object : com.rahalgo.map.data.HttpSource.Response {
             override val status: Int = status
             override val rangeStart: Long = start
             override val remainingBytes: Long = length
-            override val body: InputStream = connection.inputStream
+            override val body: InputStream = res.body.byteStream()
             override fun close() {
-                try {
-                    connection.inputStream.close()
-                } catch (e: Exception) {
-                    // **الإغلاقُ لا يُسقط شيئاً** — الاتّصالُ انتهى.
-                }
-                connection.disconnect()
+                // **الإغلاقُ لا يُسقط شيئاً** — الاتّصالُ انتهى.
+                runCatching { res.close() }
             }
         }
     }

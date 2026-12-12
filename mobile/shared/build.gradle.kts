@@ -33,7 +33,7 @@ dependencies {
     testImplementation(libs.coroutines.test)
     api(libs.ktor.core)
     api(libs.kotlinx.serialization.json)
-    implementation(libs.ktor.okhttp)
+    api(libs.ktor.okhttp) // `RahalHttp` يردّ أنواعَ OkHttp — فتُقرأ بنسخةٍ واحدة
     implementation(libs.ktor.content.negotiation)
     implementation(libs.ktor.websockets)
     implementation(libs.ktor.json)

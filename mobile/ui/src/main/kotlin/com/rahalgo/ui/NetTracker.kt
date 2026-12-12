@@ -33,7 +33,7 @@ package com.rahalgo.ui
  *
  * **كلُّ شبكةٍ تُتتبَّع بما قاله حدثُها**: `onCapabilitiesChanged` يقول
  * أهي مُتحقَّقة، و`onLost` يُسقطها. **و«متّصل» = شبكةٌ واحدةٌ على الأقلّ
- * مُتحقَّقة.** **ولا سؤالَ للنظام داخلَ نداء.**
+ * مُتحقَّقة، أو موصولةٌ وخادمُنا يردّ.** **ولا سؤالَ للنظام داخلَ نداء.**
  *
  * **ومنطقٌ خالصٌ بلا أندرويد** — فيُختبَر على الحاسوب (`NetTrackerTest`).
  */
@@ -42,8 +42,33 @@ internal class NetTracker<N : Any>(initialOnline: Boolean) {
     /** **الشبكاتُ الحيّةُ وأهي مُتحقَّقة** — كما قالتها أحداثُها. */
     private val nets = LinkedHashMap<N, Boolean>()
 
+    /** **الشبكاتُ التي تقول «فيَّ إنترنت»** — صدّقها أندرويدُ أم لم يُصدّق. */
+    private val linked = HashSet<N>()
+
+    /**
+     * **ردَّ خادمُنا على هذه الشبكة** — ويغلب حكمَ أندرويد (قرارُ المالك ٢٠٢٦-١٢-١٢):
+     * أندرويد يسأل غوغل، وشبكةٌ لا توصل إلى غوغل قد توصل إلينا.
+     */
+    private var answered = false
+
     var online: Boolean = initialOnline
         private set
+
+    /** **موصولةٌ ولا يُصدّقها أندرويد** — فيُسأل خادمُنا. */
+    val doubtful: Boolean
+        @Synchronized get() = linked.isNotEmpty() && nets.values.none { it }
+
+    private fun settle() {
+        online = nets.values.any { it } || (answered && linked.isNotEmpty())
+    }
+
+    /** **خادمُنا ردّ أو صمت.** */
+    @Synchronized
+    fun onServer(ok: Boolean) {
+        answered = ok
+        // **وقبل أوّل حدثٍ لا حكم** — تبقى القراءةُ الأولى.
+        if (nets.isNotEmpty()) settle()
+    }
 
     /**
      * **شبكةٌ ظهرت — ولا حكمَ قبل قدرتها.**
@@ -60,13 +85,16 @@ internal class NetTracker<N : Any>(initialOnline: Boolean) {
     @Synchronized
     fun onCapabilitiesChanged(n: N, internet: Boolean, validated: Boolean) {
         nets[n] = internet && validated
-        online = nets.values.any { it }
+        if (internet) linked += n else linked -= n
+        settle()
     }
 
     /** **الشبكةُ ذهبت** — ولا يُسأل النظامُ عمّا بقي. */
     @Synchronized
     fun onLost(n: N) {
         nets.remove(n)
-        online = nets.values.any { it }
+        // **وجوابٌ وصل على شبكةٍ ذهبت لا يشهد لغيرها.**
+        if (linked.remove(n)) answered = false
+        settle()
     }
 }

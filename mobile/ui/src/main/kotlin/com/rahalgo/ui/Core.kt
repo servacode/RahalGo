@@ -6,6 +6,7 @@ import com.rahalgo.shared.driver.AccountApi
 import com.rahalgo.shared.driver.MeApi
 import com.rahalgo.shared.net.ApiClient
 import com.rahalgo.shared.net.LiveSocket
+import com.rahalgo.shared.net.RahalDns
 import com.rahalgo.shared.net.RealtimeAuth
 import com.rahalgo.shared.push.DevicesApi
 
@@ -53,6 +54,8 @@ class Core(
         // **وصولُ الخادم يُقرأ من النداءات نفسِها** (`NET-STUCK`) — فشريطُ
         // الانقطاع يظهر حين يصمت الخادمُ والجهازُ يقول «متّصل».
         it.onReach = { ok -> Net.reportReach(ok) }
+        Net.probe = { it.ping() }
+        RahalDns.shared.store = DnsStore(app)
     }
     val auth = AuthApi(api)
     val me = MeApi(api)
@@ -108,6 +111,17 @@ class Core(
      */
     fun mediaSized(path: String?, width: Int, hasSizes: Boolean): String? =
         media(sizedPath(path, width, hasSizes))
+}
+
+/** **آخرُ رقمٍ معروفٍ لخادمنا** — يبقى بعد إغلاق التطبيق (`RahalDns`). */
+private class DnsStore(app: Context) : RahalDns.Store {
+    private val prefs = app.getSharedPreferences("rahalgo_dns", Context.MODE_PRIVATE)
+
+    override fun load(host: String): List<String> =
+        prefs.getString(host, "").orEmpty().split(',').filter { it.isNotEmpty() }
+
+    override fun save(host: String, ips: List<String>) =
+        prefs.edit().putString(host, ips.joinToString(",")).apply()
 }
 
 /**

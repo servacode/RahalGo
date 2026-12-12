@@ -37,8 +37,17 @@ import org.maplibre.android.maps.MapView
  * الشاشةُ لا حين يخرج المستخدم، **والخريطةُ تظلّ ترسم في الخلفيّة.**
  */
 
+private val mapHttp by lazy {
+    com.rahalgo.shared.net.RahalHttp.client.newBuilder()
+        // **وسقفُ المكتبة نفسِه** — البلاطُ كثيرٌ صغير.
+        .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
+        .build()
+}
+
 fun ensureMapLibre(context: Context) {
     MapLibre.getInstance(context.applicationContext, null, WellKnownTileServer.MapLibre)
+    // **وبلاطُ الخريطة يعرف رقمَ خادمنا كالنداءات** — انظر `RahalDns`.
+    org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(mapHttp)
 }
 
 /**

@@ -10,8 +10,6 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * ══════════════════════════════════════════════════════════════════════
@@ -41,39 +39,18 @@ object SelfUpdate {
 
     /**
      * **ينزّل الملفَّ إلى ذاكرة التطبيق** — ويقول التقدّمَ من ٠ إلى ١.
-     * يتبع التحويلات (بين http وhttps أيضاً) حتّى خمس قفزات.
+     * يتبع التحويلات (بين http وhttps أيضاً) .
      */
     suspend fun download(ctx: Context, url: String, onProgress: (Float) -> Unit): File =
         withContext(Dispatchers.IO) {
             val dir = File(ctx.cacheDir, DIR).apply { mkdirs() }
             val out = File(dir, FILE)
             val part = File(dir, "$FILE.part")
-            var target = url
-            var conn: HttpURLConnection? = null
-            for (hop in 0 until 5) {
-                val c = (URL(target).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = false
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                }
-                val code = c.responseCode
-                if (code in 300..399) {
-                    val loc = c.getHeaderField("Location") ?: error("redirect without location")
-                    target = URL(URL(target), loc).toString()
-                    c.disconnect()
-                    continue
-                }
-                if (code != HttpURLConnection.HTTP_OK) {
-                    c.disconnect()
-                    error("http $code")
-                }
-                conn = c
-                break
-            }
-            val c = conn ?: error("too many redirects")
-            try {
-                val total = c.contentLengthLong
-                c.inputStream.use { input ->
+            // **والتحويلاتُ يتبعها العميلُ** — وبين http وhttps أيضاً.
+            com.rahalgo.shared.net.RahalHttp.get(url).use { res ->
+                if (!res.isSuccessful) error("http ${res.code}")
+                val total = res.body.contentLength()
+                res.body.byteStream().use { input ->
                     part.outputStream().use { output ->
                         val buf = ByteArray(64 * 1024)
                         var read = 0L
@@ -86,8 +63,6 @@ object SelfUpdate {
                         }
                     }
                 }
-            } finally {
-                c.disconnect()
             }
             if (out.exists()) out.delete()
             if (!part.renameTo(out)) error("rename failed")

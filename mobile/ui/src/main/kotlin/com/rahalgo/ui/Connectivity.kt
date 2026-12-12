@@ -38,6 +38,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rahalgo.design.Rahal
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * ══════════════════════════════════════════════════════════════════════
@@ -77,7 +83,49 @@ object Net {
 
     fun reportReach(ok: Boolean) {
         if (reachable != ok) reachable = ok
+        // **وعلى الخيط الرئيس** — حيث تُكتب الحالُ وتُقرأ.
+        main.post {
+            tracker?.let {
+                it.onServer(ok)
+                online = it.online
+                watchDoubt()
+            }
+        }
     }
+
+    /** **سؤالُ خادمنا** — يُركّبه `Core`، وجوابُه يصل عبر [reportReach]. */
+    @Volatile var probe: (suspend () -> Unit)? = null
+
+    private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var tracker: NetTracker<Network>? = null
+    private var doubt: Job? = null
+
+    /**
+     * **شبكةٌ لا يُصدّقها أندرويد يُسأل عنها خادمُنا** (قرارُ المالك ٢٠٢٦-١٢-١٢).
+     *
+     * **ويقف حين يُصدّقها أو تذهب أو يردّ الخادم** — فلا يُستنزف الجهاز.
+     */
+    private fun watchDoubt() {
+        val needed = tracker?.let { it.doubtful && !it.online } == true
+        if (!needed) {
+            doubt?.cancel()
+            doubt = null
+            return
+        }
+        if (doubt?.isActive == true) return
+        doubt = scope.launch {
+            while (true) {
+                probe?.let { ask ->
+                    // **وفي نطاقٍ منفصل**: جوابُه يُلغي هذه الحلقة، فلا يُلغى النداءُ في منتصفه.
+                    scope.launch(Dispatchers.IO) { runCatching { ask() } }.join()
+                }
+                delay(if (probe == null) 500L else PROBE_EVERY_MS)
+            }
+        }
+    }
+
+    private const val PROBE_EVERY_MS = 10_000L
 
     @Volatile private var wired = false
 
@@ -98,6 +146,7 @@ object Net {
         // يجعل الفتحَ المقطوعَ صحيحاً: لا حدثَ يأتي إن لم يتغيّر شيء.
         val tracker = NetTracker<Network>(initialOnline = has(cm))
         online = tracker.online
+        this.tracker = tracker
 
         // **والقدرةُ هي المقياسُ لا وجودُ الشبكة**: واي-فايٌ بلا إنترنت
         // **شبكةٌ موصولةٌ لا تُوصِّل** — `VALIDATED` هي ما يفرّق.
@@ -117,7 +166,6 @@ object Net {
         // **والآن يُحكَم بما جاء به الحدثُ نفسُه** (`NetTracker`).
         //
         // **ويُسلَّم النداءُ على الخيط الرئيس** — فتُكتب الحالُ حيث تُقرأ.
-        val main = Handler(Looper.getMainLooper())
         runCatching {
             cm.registerNetworkCallback(
                 req,
@@ -130,6 +178,7 @@ object Net {
                     override fun onLost(network: Network) {
                         tracker.onLost(network)
                         online = tracker.online
+                        watchDoubt()
                     }
 
                     override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) {
@@ -139,6 +188,7 @@ object Net {
                             validated = c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
                         )
                         online = tracker.online
+                        watchDoubt()
                     }
                 },
                 main,

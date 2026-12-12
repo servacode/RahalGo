@@ -67,7 +67,8 @@ class LiveSocket(
     private val maxRetryMs: Long = MAX_RETRY_MS,
 ) {
 
-    private val http = io.ktor.client.HttpClient {
+    private val http = io.ktor.client.HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+        engine { config { dns(RahalDns.shared) } }
         install(WebSockets) {
             // ══════════════════════════════════════════════════════════
             // **نبضٌ يكشف الوصلةَ الميتةَ في زمنٍ محدود** (CUST-DEF-012)

@@ -81,6 +81,7 @@ object Images {
                         OkHttpNetworkFetcherFactory(
                             callFactory = {
                                 OkHttpClient.Builder()
+                                    .dns(com.rahalgo.shared.net.RahalDns.shared)
                                     .dispatcher(
                                         Dispatcher().apply {
                                             maxRequests = 32

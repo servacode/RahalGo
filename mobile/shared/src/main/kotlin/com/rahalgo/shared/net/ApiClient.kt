@@ -106,6 +106,8 @@ class ApiClient(
     // جديداً بدل أن ينتظر على الميّت.
     @PublishedApi internal val okhttp: okhttp3.OkHttpClient = okhttp3.OkHttpClient.Builder()
         .pingInterval(15, java.util.concurrent.TimeUnit.SECONDS)
+        // **والأسماءُ الصامتةُ لا تقطع عن الخادم** — انظر `RahalDns`.
+        .dns(RahalDns.shared)
         .build()
 
     /** **يطرح الاتّصالاتِ القائمة** — بعد مهلةٍ أو عطبِ شبكة. */
@@ -167,6 +169,24 @@ class ApiClient(
             socketTimeoutMillis = 20_000
             requestTimeoutMillis = 20_000
         }
+    }
+
+    /**
+     * **أيردّ خادمُنا الآن؟** — وأيُّ ردٍّ منه جواب. يُسأل حين لا يُصدّق أندرويدُ الشبكة (`Net`).
+     */
+    suspend fun ping(): Boolean = try {
+        http.get("$baseUrl/healthz") {
+            timeout {
+                connectTimeoutMillis = 6_000
+                requestTimeoutMillis = 8_000
+            }
+        }
+        reached()
+        true
+    } catch (e: java.io.IOException) {
+        runCatching { okhttp.connectionPool.evictAll() }
+        runCatching { onReach?.invoke(false) }
+        false
     }
 
     /** خطأ من المحرّك — **يحمل رمزه ومفتاح رسالته كما قالهما.** */
